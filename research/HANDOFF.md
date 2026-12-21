@@ -19,6 +19,10 @@
   - **Preview XSS fixed.** `preview_template.html` builds the tooltip, stats table and layer labels with DOM nodes and `textContent`, and `build_preview.py` writes `<` in the inlined JSON as `\u003c`. Measured: a preview with every OSM building name set to `<img src=x onerror=...>` showed the payload as text (no `<img>`, the handler never ran, 0 console errors). The real preview kept its 16 layers, 15 stats rows, tooltip and toggles. `tests/test_preview.py` bans HTML sinks in the template and checks the inlined JSON; both tests failed on the old code.
   - **N-05 is done.** `osmgeom.is_public_pedestrian` (`foot` overrides `access`) is used by both routing and passage carving, with regression tests.
   - **Tests and lint.** `make verify` exits 0: pytest 34 passed (16 original, 18 new), Ruff check and format clean, web checks unchanged. Before the XSS fix, a clean copy of only the files Git would track also passed `make install` and `make verify` (32 tests).
+- **N-06 is done** (branch `fix/n06-pin-proj-geoid-grids`, 2026-12-21). The CGVD28 → CGVD2013 comparison now uses only the two NRCan grids pinned in `pipeline/sources.json` (`ca_nrc_HT2_2010v70.tif`, `ca_nrc_CGG2013n83.tif`, OGL-Canada), placed by `make fetch`, with PROJ networking off. Measured on 2026-12-21 on one Mac (M-series):
+  - `make verify` exits 0: pytest 42 passed (34 before, 8 new), Ruff clean, Playwright smoke 1 passed.
+  - Clean environment (only the files Git would track, a new venv, an empty `HOME`): `make fetch` downloaded and verified both grids; `make process` then ran with all network egress denied and exited 0. Every output equals `main`'s on the same inputs, except that `crossval.json` adds `datum.geoid_grids`. The campus offset is −0.383 m (−0.3828412734281841, bit-identical to the old EPSG transformer).
+  - With poisoned grids in `PROJ_DATA` and the PROJ user directory and `PROJ_NETWORK=ON`, the output is unchanged. A missing or altered grid stops `crossval.py` with the file named; nothing is downloaded.
 - The review's other navigation defects (N-01–N-04) remain open and block M4. They are in [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md).
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-14 are in [DECISIONS.md](../docs/DECISIONS.md).
@@ -109,7 +113,7 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Next engineering action:** N-06 (pin the PROJ geoid grids) before M2 relies on CGVD28 conversions; then N-01–N-03 in `pipeline/navscene.py::check_path`. Add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first. Then N-04: fresh navigation artifacts with input hashes. Then M2 (terrain bake). M7–M8 can run in parallel with M2–M5.
+1. **Order: N-06 (done) → M2 → M3 → N-01–N-04 → M4.** Next engineering action: M2 (terrain bake). After M3, N-01–N-03 in `pipeline/navscene.py::check_path`: add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first; then N-04, fresh navigation artifacts with input hashes; then M4. M7–M8 can run in parallel with M2–M5.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
@@ -123,7 +127,6 @@ From Phase 2.5 (measured unless marked):
 - Whether the pass-throughs are covered (inferred from lidar roofs).
 - Device performance: the timings come from one Mac run.
 - The licence of OSM2World. GitHub's licence field says MIT; confirm it before any use.
-- `make process` downloads NRCan geoid grids through PROJ (cdn.proj.org) on first use. This is network access outside `fetch`, cached by PROJ but not hash-pinned; tracked as N-06, which blocks M2. Without the grids, `crossval.py` now exits instead of writing `inf`.
 - `analyze.py`, `crossval.py` and `conflicts.py` print Shapely 2.2 `shapely.ops.transform` deprecation warnings. Behaviour is unaffected; migrate them when those stages are rewritten for the bake.
 - `navscene.py` still uses its own envelope-centred frame, not the world origin. It is the research scene, replaced by baked collision in M4.
 - `research/validation/experiments/node_modules/` and `.venv-validation/` are leftover local folders (ignored by Git) and can be deleted.

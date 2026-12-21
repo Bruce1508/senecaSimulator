@@ -1,8 +1,10 @@
 import hashlib
 import json
+import os
 import re
 
 import fetch
+import frame
 
 CONTENT = b"pinned bytes"
 DIGEST = hashlib.sha256(CONTENT).hexdigest()
@@ -34,6 +36,13 @@ def test_live_drift_is_reported_and_fails_only_when_strict(tmp_path):
     assert run(tmp_path, True, "0" * 64)[0] == 0
     code, rec = run(tmp_path, True, "0" * 64, "--strict")
     assert code == 1 and rec["status"] == "drift"
+
+
+def test_every_geoid_grid_proj_uses_is_a_pinned_fetch_source():
+    grids = {os.path.basename(s["dest"]): s for s in json.load(open(fetch.os.path.join(fetch.HERE, "sources.json"))) if s["dest"].endswith(".tif")}
+    assert set(grids) == set(frame.GEOID_GRIDS), "frame.CGVD28_TO_CGVD2013 reads grids that fetch does not place and verify"
+    for name, src in grids.items():
+        assert src["url"] == f"https://cdn.proj.org/{name}" and not src["live"] and "OGL-Canada" in src["licence"]
 
 
 def test_every_source_is_pinned_and_licensed():

@@ -68,5 +68,5 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 - Mixing EPSG:3979 or 3857 into the 2952 frame causes about 2.3 % scale error and 14° of rotation. Mixing CGVD28 into CGVD2013 causes a 0.383 m vertical offset.
 - A committed result JSON used as a test input goes stale silently (N-04). Regenerate it before trusting it.
 - OSM lon/lat is WGS84. Convert only through `frame.lonlat_to_bake`, which applies the WGS84 → NAD83(CSRS) shift (0.99 m on campus); a hand-built projection silently skips it.
-- `make process` needs PROJ's NRCan geoid grids from cdn.proj.org for CGVD28 comparisons. Without them `crossval.py` exits rather than writing `inf`.
+- Convert CGVD28 heights only through `frame.cgvd28_to_cgvd2013` with the grids `fetch` pins. A plain `Transformer.from_crs` silently falls back to a zero-offset ballpark when the grids are missing, or reads unpinned grids from a PROJ cache.
 - If `npm` reports EPERM on `~/.npm` in a sandbox, set `NPM_CONFIG_CACHE` to a writable directory. For uv, set `UV_CACHE_DIR`.

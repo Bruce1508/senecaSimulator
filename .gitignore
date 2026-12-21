@@ -5,6 +5,7 @@ world/
 *.las
 *.laz
 *.tif
+!pipeline/tests/fixtures/geoid/*.tif
 *.zip
 research/CAMPUS_PREVIEW.html
 

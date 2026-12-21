@@ -19,7 +19,7 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 
 - **Inputs and outputs.** Every stage takes its inputs as arguments and writes to `data/processed/` or `world/`, never into the source tree.
 - **Every stage has a check that can fail** (DATA_PIPELINE). A check that only prints is not a check.
-- **Frame.** Convert lon/lat only with `frame.lonlat_to_bake`, and world coordinates only with `frame.to_world` and `frame.from_world`. Never measure in degrees or in EPSG:3857. Heights are CGVD2013 from HRDEM; record the datum in each output.
+- **Frame.** Convert lon/lat only with `frame.lonlat_to_bake`, and world coordinates only with `frame.to_world` and `frame.from_world`. Never measure in degrees or in EPSG:3857. Heights are CGVD2013 from HRDEM; record the datum in each output. Convert CGVD28 heights only with `frame.cgvd28_to_cgvd2013`.
 - **OSM.** Parse it with `defusedxml` and keep OSM ids in outputs for provenance. Never delete a conflicting feature: classify it in `conflicts.json`.
 - **Access policy.** `osmgeom.is_public_pedestrian` is the only definition of public foot access. Routing and passage carving both call it.
 - **Navigation acceptance** comes from `agent.json`. Never weaken it. A path passes only if it:
