@@ -4,7 +4,7 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 
 ## Context, in reading order
 1. [research/HANDOFF.md](research/HANDOFF.md): current status and the next action.
-2. [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): milestones M0–M12 and the scheduled fixes N-01–N-05.
+2. [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): milestones M0–M12 and the open scheduled fixes N-01–N-04.
 3. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md): read these before changing structure.
 4. The doc for the area you touch: [DATA_PIPELINE](docs/DATA_PIPELINE.md), [ASSET_CONTRACTS](docs/ASSET_CONTRACTS.md), [TEST_STRATEGY](docs/TEST_STRATEGY.md), [PERFORMANCE_BUDGET](docs/PERFORMANCE_BUDGET.md).
 5. Before editing under `web/` or `pipeline/`, read that directory's `AGENTS.md`.
@@ -13,8 +13,8 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 | Path | Owns |
 |---|---|
 | `web/` | Browser runtime: TypeScript strict, Vite, Vitest, Playwright, Biome |
-| `pipeline/` | Offline bake: Python 3.13, uv, pytest. Its code arrives in M1. |
-| `research/` | Phase 1–3 evidence plus the validation code that M1 migrates. Change it only to fix a scheduled bug; never refactor or restyle it. |
+| `pipeline/` | Offline bake: Python 3.13, uv, pytest, Ruff. Fetch, frame, OSM geometry, conflicts, cross-validation, navcheck. |
+| `research/` | Phase 1–3 reports and evidence (`validation/results/`). Read-only: correct facts only; never refactor or restyle it. |
 | `docs/` | Engineering docs. Update the doc whose claim your change alters. |
 | `data/` | Local only: `raw/` downloads and `processed/` output. Never in Git. |
 
@@ -24,9 +24,9 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 | `make install` | `npm ci` in web, Playwright Chromium, `uv sync --locked` in pipeline |
 | `make verify` | **The completion gate.** Runs `verify-web` and then `verify-py`. CI runs the same targets. |
 | `make verify-web` | typecheck, Biome lint and format check, Vitest, production build, Playwright smoke test |
-| `make verify-py` | pytest in the pipeline env (currently the 16 research/validation tests) |
+| `make verify-py` | Ruff lint and format check, then pytest, in `pipeline/` (no GIS downloads) |
 | `npm --prefix web run dev` | Dev server |
-| `make -C research/validation navcheck` | Recast navigation check. It needs `data/raw/`, so it runs locally only. |
+| `make -C pipeline fetch process navcheck` | Hash-verified data, cross-validation, Recast check. It needs `data/raw/` and network, so it runs locally only. |
 
 ## Boundaries
 - `web/` never runs GIS code and never imports from `pipeline/`. `pipeline/` never imports browser code. They meet only through versioned files: `manifest.json` + GLBs ([ASSET_CONTRACTS](docs/ASSET_CONTRACTS.md)), and `agent.json`. This holds for type-only imports too.
@@ -53,7 +53,7 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 9. Comments explain *why* only. No TODOs, and no markdown files nobody asked for.
 
 ## Data and Git hygiene
-- Raw data lives in `data/raw/`, hash-pinned in `research/validation/sources.json`; derived data lives in `data/processed/`. Baked worlds (`world/`, `*.glb`) and generated previews stay out of Git.
+- Raw data lives in `data/raw/`, hash-pinned in `pipeline/sources.json`; derived data lives in `data/processed/`. Baked worlds (`world/`, `*.glb`) and generated previews stay out of Git.
 - CI never downloads GIS datasets. Tests use synthetic geometry or small committed fixtures (< 1 MB, with a licence that allows it).
 - Downloaded files are untrusted:
   - give each download its own directory, with scripts kept elsewhere;
@@ -67,4 +67,6 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 - A navmesh agent narrower or lower than the player passes nav checks where the player cannot fit.
 - Mixing EPSG:3979 or 3857 into the 2952 frame causes about 2.3 % scale error and 14° of rotation. Mixing CGVD28 into CGVD2013 causes a 0.383 m vertical offset.
 - A committed result JSON used as a test input goes stale silently (N-04). Regenerate it before trusting it.
+- OSM lon/lat is WGS84. Convert only through `frame.lonlat_to_bake`, which applies the WGS84 → NAD83(CSRS) shift (0.99 m on campus); a hand-built projection silently skips it.
+- `make process` needs PROJ's NRCan geoid grids from cdn.proj.org for CGVD28 comparisons. Without them `crossval.py` exits rather than writing `inf`.
 - If `npm` reports EPERM on `~/.npm` in a sandbox, set `NPM_CONFIG_CACHE` to a writable directory. For uv, set `UV_CACHE_DIR`.

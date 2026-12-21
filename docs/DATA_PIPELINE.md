@@ -1,6 +1,6 @@
 # Data pipeline
 
-Python 3.13 + uv (Shapely 2.2, Rasterio, NumPy, PyProj), run offline. It lives in `pipeline/` once M1 promotes it from `research/validation/` (moved, not copied; research keeps its results JSON as evidence). Make drives it. Network access happens only in `fetch`.
+Python 3.13 + uv (Shapely 2.2, Rasterio, NumPy, PyProj), run offline. It lives in `pipeline/` (moved there from `research/validation/` in M1; research keeps its results JSON as evidence). `pipeline/Makefile` drives it. Network access happens in `fetch`, plus PROJ's geoid-grid download (cdn.proj.org, cached by PROJ) the first time `process` compares CGVD28 heights.
 
 ## Stages
 
@@ -8,7 +8,7 @@ Each stage is a pure function from files to files. It fails the build on its che
 
 | # | Stage | In → out | Check (fails the bake) |
 |---|---|---|---|
-| 0 | fetch | `sources.json` → `data/raw/<id>/` + `provenance.json` | sha256 matches the pin; live drift is reported, and `--strict` fails |
+| 0 | fetch | `sources.json` → `data/raw/<id>/` + `data/raw/provenance.json` | sha256 matches the pin; live drift is reported, and `--strict` fails |
 | 1 | frame | raw → frame fixtures | Round-trip EPSG:4326 ↔ 2952 ↔ world ≤ 1 mm; origin constants match `ARCHITECTURE §2` |
 | 2 | terrain | HRDEM DTM (1 m) → `terrain.glb` (render: 1 m grid in the slice, simplified ≤ 0.1 m) | G4: RMSE vs DTM ≤ 0.3 m, max ≤ 1.0 m outside footprints |
 | 3 | footprints | OSM → polygons with holes and relations (`osmgeom`) | G8: inner rings in = out; no self-intersections |
@@ -21,25 +21,25 @@ Each stage is a pure function from files to files. It fails the build on its che
 | 10 | gameplay | spawn, goal, trigger and fence lines → `gameplay.json` | Spawn on navmesh; goal within 1 m of the K entrance node |
 | 11 | pack | GLBs → `gltf-transform meshopt` → content hash → `manifest.json` | Schema validates; every asset has sources; total ≤ budget |
 
-## Commands (planned)
+## Commands (from `pipeline/`)
 
 ```bash
-make fetch
+make fetch process navcheck
 ```
 
 ```bash
-make bake SLICE=k_cite
+make lint test
 ```
 
-```bash
-make test
-```
+`make bake SLICE=k_cite` arrives with M2.
 
 ## Rules
 - Raw data stays in `data/raw/`, outside Git. Processed data goes to `data/processed/`, also outside Git. Shipped output goes to `web/public/world/<content-hash>/`.
 - Every number a stage prints is also written to `bake_report.json`. CI diffs it against the last accepted report, and changes beyond tolerance need a commit that updates the baseline.
 - Live sources (OSM, City ArcGIS) are pinned by hash for a release. Refreshing is a deliberate `--refresh`, followed by a re-run of every check.
+- **Access policy.** A way is open to the public on foot unless `foot` (or, without `foot`, `access`) is `private` or `no` (`osmgeom.is_public_pedestrian`). Routing and passage carving both use it.
+- **Frame.** Lon/lat enters the bake only through `frame.lonlat_to_bake` (EPSG:4326 → EPSG:2952, including the WGS84 → NAD83(CSRS) shift); world coordinates only through `frame.to_world`.
 - Measured values and estimates carry a flag (`estimated: true`) all the way into the manifest.
 
 ## Current state
-Stages 0, 3, 5 and 8 exist in research form and are tested (`research/validation`, 16 tests). The rest are milestones M1–M3 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Stages 0, 1, 3, 5 and 8 exist in `pipeline/` and are tested (32 tests). Stage 8 still scores the research navscene, not baked collision, and carries the open fixes N-01–N-04. The rest are milestones M2–M3 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).

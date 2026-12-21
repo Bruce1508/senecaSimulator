@@ -25,3 +25,13 @@ def test_closed_way_is_polygon_and_open_way_is_line():
     osm = osmgeom.parse_string(XML)
     assert osmgeom.way_geom(osm, "13")[0].geom_type == "Polygon"
     assert osmgeom.way_geom(osm, "10")[0].geom_type == "LineString"
+
+
+def test_public_pedestrian_access_lets_foot_override_access():
+    assert osmgeom.is_public_pedestrian({})
+    assert osmgeom.is_public_pedestrian({"access": "permissive"})
+    assert not osmgeom.is_public_pedestrian({"access": "private"})
+    assert not osmgeom.is_public_pedestrian({"access": "no"})
+    assert not osmgeom.is_public_pedestrian({"foot": "no"})
+    assert not osmgeom.is_public_pedestrian({"access": "yes", "foot": "private"})
+    assert osmgeom.is_public_pedestrian({"access": "private", "foot": "yes"}), "foot overrides access"

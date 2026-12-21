@@ -98,9 +98,10 @@ scene.add(root);
 const layers = {};
 function layer(key, name, color, visible = true) {
   const g = new THREE.Group(); g.visible = visible; root.add(g); layers[key] = g;
-  const l = document.createElement('label');
-  l.innerHTML = `<input type="checkbox" ${visible ? 'checked' : ''}><span class="sw" style="background:${color}"></span>${name}`;
-  l.querySelector('input').addEventListener('change', e => { g.visible = e.target.checked; });
+  const l = document.createElement('label'), box = document.createElement('input'), sw = document.createElement('span');
+  box.type = 'checkbox'; box.checked = visible; sw.className = 'sw'; sw.style.background = color;
+  l.append(box, sw, name);
+  box.addEventListener('change', e => { g.visible = e.target.checked; });
   document.getElementById('layers').appendChild(l);
   return g;
 }
@@ -290,7 +291,11 @@ const rows = [
   ['Geometry conflicts flagged', E.summary.conflicts],
   ['Campus map fit RMS', `${E.summary.map_fit_rms_m} m`],
 ];
-document.getElementById('stats').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+document.getElementById('stats').replaceChildren(...rows.map(([k, v]) => {
+  const tr = document.createElement('tr');
+  for (const c of [k, v]) tr.insertCell().textContent = c;
+  return tr;
+}));
 
 const tip = document.getElementById('tip'), ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 renderer.domElement.addEventListener('pointermove', e => {
@@ -299,14 +304,16 @@ renderer.domElement.addEventListener('pointermove', e => {
   const hit = ray.intersectObjects(pickables.filter(o => o.parent.visible), false)[0];
   if (!hit) { tip.style.display = 'none'; return; }
   const u = hit.object.userData;
-  const lines = [`<b>${u.kind}</b>`];
+  const title = document.createElement('b'), lines = [];
+  title.textContent = u.kind;
   if (u.name) lines.push(u.name);
   if (u.id) lines.push(`OSM id ${u.id}`);
   if (u.h != null) lines.push(`height ${u.h} m`);
   if (u.th != null) lines.push(`Toronto max piece height ${u.th} m`);
   if (u.mh != null) lines.push(`Massing height ${u.mh} m, difference ${u.diff} m`);
   if (u.area) lines.push(`${u.area} m²`);
-  tip.innerHTML = lines.join('<br>');
+  tip.replaceChildren(title);
+  for (const line of lines) tip.append(document.createElement('br'), line);
   tip.style.display = 'block'; tip.style.left = e.clientX + 14 + 'px'; tip.style.top = e.clientY + 14 + 'px';
 });
 addEventListener('resize', () => {

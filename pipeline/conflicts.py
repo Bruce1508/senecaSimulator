@@ -3,6 +3,7 @@
 Run: python -I conflicts.py <campus.osm> <hrdem_dir> <out.json>
 Geometry is compared in EPSG:2952 (MTM zone 10, scale 0.9999 at the campus), so lengths are ground metres.
 """
+
 import json
 import os
 import sys
@@ -11,8 +12,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 from shapely.geometry import Point
-from shapely.ops import transform as stransform, unary_union
+from shapely.ops import transform as stransform
+from shapely.ops import unary_union
 
+import frame
 import osmgeom
 
 CAMPUS_WAY = "703666033"
@@ -38,8 +41,15 @@ ACTIONS = {
 
 
 def is_passage(t):
-    return (t.get("tunnel") in {"building_passage", "yes"} or t.get("covered") == "yes" or t.get("indoor") == "yes"
-            or t.get("location") == "indoor" or t.get("highway") == "corridor" or t.get("layer", "0") not in {"0", ""} or "level" in t)
+    return (
+        t.get("tunnel") in {"building_passage", "yes"}
+        or t.get("covered") == "yes"
+        or t.get("indoor") == "yes"
+        or t.get("location") == "indoor"
+        or t.get("highway") == "corridor"
+        or t.get("layer", "0") not in {"0", ""}
+        or "level" in t
+    )
 
 
 def classify_path_building(path_tags, building_tags, terminates_inside, entrance_near, roof_frac):
@@ -77,16 +87,28 @@ def detect(buildings, paths, entrances, constructions, roof_sampler=None):
             roof_frac = float(np.mean(vals > ROOF_M)) if vals is not None and vals.size else None
             cls = classify_path_building(pt, bt, bool(inside), ent_near, roof_frac)
             at = inter.representative_point()
-            out.append({"type": "path_building", "class": cls, "path_id": pid, "highway": pt.get("highway"),
-                        "path_tags": {k: pt[k] for k in PASSAGE_KEYS if k in pt}, "building_id": bid,
-                        "building": bt.get("ref") or bt.get("name") or bt.get("building"), "building_tag": bt.get("building"),
-                        "overlap_m": round(inter.length, 2), "terminates_inside": bool(inside),
-                        "depth_m": round(max((e.distance(poly.boundary) for e in inside), default=0.0), 2),
-                        "entrance_within_3m": bool(ent_near), "roof_frac": None if roof_frac is None else round(roof_frac, 2),
-                        "ndsm_p50": None if vals is None else round(float(np.median(vals)), 2), "at": (at.x, at.y)})
+            out.append(
+                {
+                    "type": "path_building",
+                    "class": cls,
+                    "path_id": pid,
+                    "highway": pt.get("highway"),
+                    "path_tags": {k: pt[k] for k in PASSAGE_KEYS if k in pt},
+                    "building_id": bid,
+                    "building": bt.get("ref") or bt.get("name") or bt.get("building"),
+                    "building_tag": bt.get("building"),
+                    "overlap_m": round(inter.length, 2),
+                    "terminates_inside": bool(inside),
+                    "depth_m": round(max((e.distance(poly.boundary) for e in inside), default=0.0), 2),
+                    "entrance_within_3m": bool(ent_near),
+                    "roof_frac": None if roof_frac is None else round(roof_frac, 2),
+                    "ndsm_p50": None if vals is None else round(float(np.median(vals)), 2),
+                    "at": (at.x, at.y),
+                }
+            )
     walls = unary_union([p.boundary for _, p, _ in buildings]) if buildings else None
     sites = unary_union([g for _, g, _ in constructions]) if constructions else None
-    for eid, e, et in entrances:
+    for eid, e, _et in entrances:
         if sites is not None and sites.contains(e):
             out.append({"type": "entrance", "class": "entrance_in_construction", "node_id": eid, "at": (e.x, e.y)})
             continue
@@ -98,21 +120,41 @@ def detect(buildings, paths, entrances, constructions, roof_sampler=None):
             inter = line.intersection(g)
             if inter.length > TOL_M:
                 at = inter.representative_point()
-                out.append({"type": "construction", "class": "path_in_construction_area", "path_id": pid, "highway": pt.get("highway"),
-                            "site_id": cid, "length_m": round(inter.length, 2), "at": (at.x, at.y)})
+                out.append(
+                    {
+                        "type": "construction",
+                        "class": "path_in_construction_area",
+                        "path_id": pid,
+                        "highway": pt.get("highway"),
+                        "site_id": cid,
+                        "length_m": round(inter.length, 2),
+                        "at": (at.x, at.y),
+                    }
+                )
     for bid, poly, bt in buildings:
-        for cid, g, _ in constructions:
+        for _, g, _ in constructions:
             a = poly.intersection(g).area
             if a > 1.0:
                 at = poly.intersection(g).representative_point()
-                out.append({"type": "construction", "class": "building_in_construction_area", "building_id": bid,
-                            "building": bt.get("ref") or bt.get("name"), "area_m2": round(a, 1), "frac": round(a / poly.area, 3), "at": (at.x, at.y)})
+                out.append(
+                    {
+                        "type": "construction",
+                        "class": "building_in_construction_area",
+                        "building_id": bid,
+                        "building": bt.get("ref") or bt.get("name"),
+                        "area_m2": round(a, 1),
+                        "frac": round(a / poly.area, 3),
+                        "at": (at.x, at.y),
+                    }
+                )
     for i, (aid, a, at_) in enumerate(buildings):
-        for bid, b, bt in buildings[i + 1:]:
+        for bid, b, bt in buildings[i + 1 :]:
             ov = a.intersection(b)
             if ov.area > 1.0 and "building:part" not in at_ and "building:part" not in bt:
                 p = ov.representative_point()
-                out.append({"type": "building_overlap", "class": "building_overlap", "building_ids": [aid, bid], "area_m2": round(ov.area, 1), "at": (p.x, p.y)})
+                out.append(
+                    {"type": "building_overlap", "class": "building_overlap", "building_ids": [aid, bid], "area_m2": round(ov.area, 1), "at": (p.x, p.y)}
+                )
     for c in out:
         c["action"] = ACTIONS[c["class"]]
     return out
@@ -123,8 +165,7 @@ def main(osm_path, lid_dir, out_path):
     from rasterio.transform import Affine, rowcol
 
     osm = osmgeom.load(osm_path)
-    to_m = Transformer.from_crs(4326, 2952, always_xy=True).transform
-    to_ll = Transformer.from_crs(2952, 4326, always_xy=True).transform
+    to_m, to_ll = frame.lonlat_to_bake, frame.bake_to_lonlat
     m = lambda g: stransform(to_m, g)
     campus = m(osmgeom.way_geom(osm, CAMPUS_WAY)[0])
     near = campus.buffer(60)
@@ -159,12 +200,33 @@ def main(osm_path, lid_dir, out_path):
     counts = {}
     for c in found:
         counts[c["class"]] = counts.get(c["class"], 0) + 1
-    result = {"tolerance_m": TOL_M, "frame": "EPSG:2952", "inputs": {"buildings": len(buildings), "paths": len(paths), "entrances": len(entrances),
-              "construction_areas": len(constructions)}, "counts": counts, "conflicts": found}
+    result = {
+        "tolerance_m": TOL_M,
+        "frame": "EPSG:2952",
+        "inputs": {"buildings": len(buildings), "paths": len(paths), "entrances": len(entrances), "construction_areas": len(constructions)},
+        "counts": counts,
+        "conflicts": found,
+    }
     json.dump(result, open(out_path, "w"), indent=1)
     print(json.dumps({"inputs": result["inputs"], "counts": counts}))
     for c in sorted((c for c in found if c["type"] == "path_building"), key=lambda c: -c["overlap_m"]):
-        print(c["overlap_m"], c["class"], c["path_id"], c["highway"], c["building_id"], c["building"], c["path_tags"], "roof", c["roof_frac"], "ndsm", c["ndsm_p50"], "depth", c["depth_m"], "ent", c["entrance_within_3m"])
+        print(
+            c["overlap_m"],
+            c["class"],
+            c["path_id"],
+            c["highway"],
+            c["building_id"],
+            c["building"],
+            c["path_tags"],
+            "roof",
+            c["roof_frac"],
+            "ndsm",
+            c["ndsm_p50"],
+            "depth",
+            c["depth_m"],
+            "ent",
+            c["entrance_within_3m"],
+        )
 
 
 if __name__ == "__main__":

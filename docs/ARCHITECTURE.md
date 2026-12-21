@@ -7,7 +7,7 @@ pipeline/ (Python + uv, offline) ──► world/<version>/*.glb, manifest.json 
          sources.json, data/raw (not in Git)       content-hashed, schema v1          Vite + three.js
 ```
 
-The browser never runs GIS code. The pipeline never imports browser code. The only shared file is [`agent.json`](../research/validation/agent.json), which holds player and navmesh dimensions. It is copied into the manifest at bake time, so runtime and pipeline cannot disagree.
+The browser never runs GIS code. The pipeline never imports browser code. The only shared file is [`agent.json`](../pipeline/agent.json), which holds player and navmesh dimensions. It is copied into the manifest at bake time, so runtime and pipeline cannot disagree.
 
 ## 1. Offline pipeline
 See [DATA_PIPELINE.md](DATA_PIPELINE.md). It promotes the validated research code (`osmgeom`, `fetch`, `conflicts`, `navscene` checks) into `pipeline/`, and every stage has a failing check.

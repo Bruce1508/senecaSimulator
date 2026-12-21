@@ -15,12 +15,23 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "pytest",
+    "ruff>=0.17.8",
+]
 
 [tool.uv]
 package = false
 
-# shortcut: runs the research/validation suite in this env until M1 moves that code here; then point both at tests/
 [tool.pytest.ini_options]
-pythonpath = ["../research/validation"]
-testpaths = ["../research/validation/tests"]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# The validated research code names lambdas and uses short geometry names (l, I); rewriting them is churn, not a fix.
+ignore = ["E731", "E741"]

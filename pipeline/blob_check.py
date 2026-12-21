@@ -1,4 +1,6 @@
-import json, sys
+import json
+import sys
+
 import defusedxml.ElementTree as ET
 import numpy as np
 from pyproj import Transformer
@@ -10,15 +12,24 @@ from shapely.ops import transform as st
 osm, lid, x, y = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4])
 meta = json.load(open(f"{lid}/TRCA-GTA_2023_meta.json"))
 T = Affine(*meta["dtm"]["window_transform"])
-dtm = np.load(f"{lid}/TRCA-GTA_2023_dtm.npy"); dsm = np.load(f"{lid}/TRCA-GTA_2023_dsm.npy")
+dtm = np.load(f"{lid}/TRCA-GTA_2023_dtm.npy")
+dsm = np.load(f"{lid}/TRCA-GTA_2023_dsm.npy")
 nd = dsm - dtm
 c, r = [int(v) for v in ~T * (x, y)]
 lab, _ = ndimage.label(nd > 2.5)
 k = lab[r, c]
 ys, xs = np.nonzero(lab == k)
-print("connected >2.5m region area m2", len(ys), "extent m", xs.max() - xs.min() + 1, "x", ys.max() - ys.min() + 1,
-      "ndsm p10/p50/max", *np.round(np.percentile(nd[lab == k], [10, 50, 100]), 1))
-row = nd[r, max(0, c - 80):c + 80]
+print(
+    "connected >2.5m region area m2",
+    len(ys),
+    "extent m",
+    xs.max() - xs.min() + 1,
+    "x",
+    ys.max() - ys.min() + 1,
+    "ndsm p10/p50/max",
+    *np.round(np.percentile(nd[lab == k], [10, 50, 100]), 1),
+)
+row = nd[r, max(0, c - 80) : c + 80]
 print("E-W profile every 8 m:", np.round(row[::8], 1).tolist())
 back = Transformer.from_crs("EPSG:3979", "EPSG:4326", always_xy=True)
 print("lon/lat", [round(v, 6) for v in back.transform(x, y)])
