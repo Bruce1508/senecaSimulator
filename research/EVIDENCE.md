@@ -12,7 +12,7 @@ Labels (as in REFERENCE_ANALYSIS.md):
 
 Workspace paths are temporary; re-run the reproduction steps to rebuild them:
 - `$TMPDIR/miami/` holds the target downloads (`raw/`) and the decompressed copies (`dec/`), which are untrusted;
-- `/private/tmp/claude-501/s/044394855560/scratchpad/` holds my scripts (`tools/`), the REA bundles and the OSM/HRDEM query outputs.
+- A temporary session scratch directory (not in the repo) holds my scripts (`tools/`), the REA bundles and the OSM/HRDEM query outputs.
 
 Hashed file names belong to build `4fd512b3e6b2`. A new deploy changes them, so start reproduction from the current `index.html`.
 
