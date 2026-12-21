@@ -42,4 +42,4 @@ make lint test
 - Measured values and estimates carry a flag (`estimated: true`) all the way into the manifest.
 
 ## Current state
-Stages 0, 1, 2, 3, 5 and 8 exist in `pipeline/` and are tested (50 tests). Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 still scores the research navscene, not baked collision, and carries the open fixes N-01–N-04. The rest are milestones M2–M3 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Stages 0, 1, 2, 3, 5 and 8 exist in `pipeline/` and are tested (50 tests). Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 still scores the research navscene, not baked collision, and carries the open fixes N-01–N-04. The rest are milestones M3 and later in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
