@@ -36,6 +36,6 @@ An independent review found these defects in `navscene.py` (now `pipeline/navsce
 ## Status
 
 - **M0: done (2026-12-21).** Commits `bc8a954` and `7050fb6` on `main` at github.com/Bruce1508/senecaSimulator; GitHub Actions ran green on both (jobs `web` and `python`).
-- **M1: PR #1 (`feat/m1-geospatial-pipeline`).** Code moved with `git mv`; `frame.py`; 34 pytest tests; Ruff; N-05; the preview no longer parses data as HTML. N-06 (PROJ grid pinning) must land before M2 terrain depends on CGVD28 conversions. Measured results are in [research/HANDOFF.md](../research/HANDOFF.md).
+- **M1: done (2026-12-21).** PR #1, squash-merged as `9d8a463`. Code moved with `git mv`; `frame.py`; 34 pytest tests; Ruff; N-05; the preview no longer parses data as HTML. N-06 (PROJ grid pinning) must land before M2 terrain depends on CGVD28 conversions. Measured results are in [research/HANDOFF.md](../research/HANDOFF.md).
 
 **Out of plan until specified:** the full campus, AI, survival systems and façades ([PRODUCT.md](PRODUCT.md) "Later").
