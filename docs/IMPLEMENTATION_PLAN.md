@@ -38,6 +38,6 @@ An independent review found these defects in `navscene.py` (now `pipeline/navsce
 - **M0: done (2026-12-21).** Commits `bc8a954` and `7050fb6` on `main` at github.com/Bruce1508/senecaSimulator; GitHub Actions ran green on both (jobs `web` and `python`).
 - **M1: done (2026-12-21).** PR #1, squash-merged as `9d8a463`. Code moved with `git mv`; `frame.py`; 34 pytest tests; Ruff; N-05; the preview no longer parses data as HTML. Measured results are in [research/HANDOFF.md](../research/HANDOFF.md).
 - **N-06: done (2026-12-21).** PR #3, squash-merged as `96733f2`. 42 pytest tests (8 new); offline `make process` in a clean environment reproduces `main`'s outputs, plus the grid hashes.
-- **M2: done (2026-12-21).** `pipeline/terrain.py` and `make bake`: `terrain.glb` for the K/CITE slice, G4 RMSE < 1e-6 m and max 1.2e-5 m on 57,438 DTM samples outside footprints, recorded in `bake_report.json`; Khronos glTF validator 2.0.0-dev.3.10: 0 errors, 0 warnings. 50 pytest tests (8 new). Next: M3.
+- **M2: done (2026-12-21).** PR #5, squash-merged as `f75fb36`. `pipeline/terrain.py` and `make bake`: `terrain.glb` for the K/CITE slice, G4 RMSE < 1e-6 m and max 1.2e-5 m on 57,438 DTM samples outside footprints, recorded in `bake_report.json`; Khronos glTF validator 2.0.0-dev.3.10: 0 errors, 0 warnings. 50 pytest tests (8 new). Next: M3.
 
 **Out of plan until specified:** the full campus, AI, survival systems and façades ([PRODUCT.md](PRODUCT.md) "Later").
