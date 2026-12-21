@@ -10,7 +10,7 @@ Each stage is a pure function from files to files. It fails the build on its che
 |---|---|---|---|
 | 0 | fetch | `sources.json` → `data/raw/<id>/` + `data/raw/provenance.json` | sha256 matches the pin; live drift is reported, and `--strict` fails |
 | 1 | frame | raw → frame fixtures | Round-trip EPSG:4326 ↔ 2952 ↔ world ≤ 1 mm; origin constants match `ARCHITECTURE §2` |
-| 2 | terrain | HRDEM DTM (1 m) → `terrain.glb` (render: 1 m grid in the slice, simplified ≤ 0.1 m) | G4: RMSE vs DTM ≤ 0.3 m, max ≤ 1.0 m outside footprints |
+| 2 | terrain | HRDEM DTM (1 m) → `terrain.glb` (render: a vertex at every DTM pixel centre in the slice, placed through EPSG:2952; D-15) | G4: RMSE vs DTM ≤ 0.3 m, max ≤ 1.0 m outside footprints, read back from the GLB; Khronos glTF validator 0 errors |
 | 3 | footprints | OSM → polygons with holes and relations (`osmgeom`) | G8: inner rings in = out; no self-intersections |
 | 4 | heights | lidar nDSM per roof tier → prisms | G2: roof vs DSM p50 ≤ 1.0 m per flat tier; G3: base vs DTM p10 ≤ 0.5 m |
 | 5 | conflicts | paths × buildings × entrances × sites (`conflicts.py`) | 0 unclassified; every untagged pass-through has a decision in `passages.json` |
@@ -31,7 +31,7 @@ make fetch process navcheck
 make lint test
 ```
 
-`make bake SLICE=k_cite` arrives with M2.
+`make bake` (after `process`) writes `terrain.glb` and `bake_report.json` to `data/processed/k_cite/`.
 
 ## Rules
 - Raw data stays in `data/raw/`, outside Git. Processed data goes to `data/processed/`, also outside Git. Shipped output goes to `web/public/world/<content-hash>/`.
@@ -42,4 +42,4 @@ make lint test
 - Measured values and estimates carry a flag (`estimated: true`) all the way into the manifest.
 
 ## Current state
-Stages 0, 1, 3, 5 and 8 exist in `pipeline/` and are tested (32 tests). Stage 8 still scores the research navscene, not baked collision, and carries the open fixes N-01–N-04. The rest are milestones M2–M3 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Stages 0, 1, 2, 3, 5 and 8 exist in `pipeline/` and are tested (50 tests). Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 still scores the research navscene, not baked collision, and carries the open fixes N-01–N-04. The rest are milestones M2–M3 in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).

@@ -2,7 +2,7 @@
 
 Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules specific to `pipeline/`.
 
-**State (M1):** fetch (stage 0), frame (1), OSM geometry (3), conflicts (5) and the research navcheck (8). The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
+**State (M2):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), conflicts (5) and the research navcheck (8). The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
 
 ## Commands (from `pipeline/`)
 
@@ -13,6 +13,7 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 | `uv run --locked ruff format .` | Apply formatting |
 | `make fetch` | Download missing inputs into `../data/raw/`, verify every sha256 pin, write `provenance.json` there |
 | `make process navcheck` | Validation outputs and the Recast check into `../data/processed/`. Set `DATA=<dir>` for another location. |
+| `make bake` | After `process`: `terrain.glb` and `bake_report.json` (G4, glTF validator) into `../data/processed/k_cite/`; fails on a failed check |
 | `uv add <pkg>` | Add a dependency and update `uv.lock`; never edit the lock by hand |
 
 ## Rules

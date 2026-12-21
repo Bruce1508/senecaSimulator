@@ -23,9 +23,15 @@
   - `make verify` exits 0: pytest 42 passed (34 before, 8 new), Ruff clean, Playwright smoke 1 passed.
   - Clean environment (only the files Git would track, a new venv, an empty `HOME`): `make fetch` downloaded and verified both grids; `make process` then ran with all network egress denied and exited 0. Every output equals `main`'s on the same inputs, except that `crossval.json` adds `datum.geoid_grids`. The campus offset is −0.383 m (−0.3828412734281841, bit-identical to the old EPSG transformer).
   - With poisoned grids in `PROJ_DATA` and the PROJ user directory and `PROJ_NETWORK=ON`, the output is unchanged. A missing or altered grid stops `crossval.py` with the file named; nothing is downloaded.
+- **M2 is done** on branch `feat/m2-terrain-bake`. `pipeline/terrain.py` (stage 2) and `make -C pipeline bake` write `terrain.glb` and `bake_report.json` to `data/processed/k_cite/`. Measured on 2026-12-21 on one Mac (M-series), after `make fetch process` (all 11 pins `ok`):
+  - **Mesh:** 81,410 vertices, 161,330 triangles, 2,913,904 bytes, sha256 `e4943ac1…e100468`, identical on a re-run. Heights 169.42–181.13 m CGVD2013; node `terrain`, extras record the source, frame and datum.
+  - **G4 passes:** RMSE < 1e-6 m, max 1.2e-5 m, on 57,438 DTM pixel centres inside the slice envelope (20,917 inside OSM footprints excluded, 0 uncovered). G4 reads the GLB back and goes world → EPSG:2952 → EPSG:3979 independently of the writer.
+  - **Why vertices sit on the lidar lattice (D-15):** the first version resampled onto a 1 m grid aligned to EPSG:2952 and failed G4 (max 1.48 m, RMSE 0.03 m): a grid 14.1° off the lidar lattice smears sharp steps, and the slice has 3–6 m walls (for example near E 316903–316935, N 4850690–4850696). The thresholds were not touched.
+  - **Khronos glTF validator** 2.0.0-dev.3.10 (new pinned dev dependency in `pipeline/experiments/`): 0 errors, 0 warnings, 0 infos, 0 hints; recorded in `bake_report.json`.
+  - `make verify` exits 0: pytest 50 passed (42 before, 8 new; each new check was shown to fail under a targeted mutation), Ruff clean, Playwright smoke 1 passed.
 - The review's other navigation defects (N-01–N-04) remain open and block M4. They are in [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md).
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.
-- **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-14 are in [DECISIONS.md](../docs/DECISIONS.md).
+- **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-15 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
 - Phase 3 navmesh findings (`validation/results/navcheck.json`, now `make -C pipeline navcheck`):
 
@@ -113,13 +119,14 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 → M3 → N-01–N-04 → M4.** Next engineering action: M2 (terrain bake). After M3, N-01–N-03 in `pipeline/navscene.py::check_path`: add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first; then N-04, fresh navigation artifacts with input hashes; then M4. M7–M8 can run in parallel with M2–M5.
+1. **Order: N-06 (done) → M2 (done) → M3 → N-01–N-04 → M4.** Next engineering action: M3 (buildings, passages, fence, collision). After M3, N-01–N-03 in `pipeline/navscene.py::check_path`: add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first; then N-04, fresh navigation artifacts with input hashes; then M4. M7–M8 can run in parallel with M2–M5.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
 
 ## Not verified
 
+- `terrain.glb` has not been loaded in three.js yet (M5). It has no normals, so `GLTFLoader` shades it flat, and it is not simplified or meshopt-compressed (stage 11).
 - The lidar flight date (only the TIFF tag says 2023-05-11).
 - The HWC footprint (only published totals exist).
 - What the 7,273 m² Massing-only structure is.
