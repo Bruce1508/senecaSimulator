@@ -4,7 +4,7 @@
 
 **Status (2026-12-21).**
 - **M0 is done.** `main` is at github.com/Bruce1508/senecaSimulator (`bc8a954`, `7050fb6`) and GitHub Actions passed on both. A fresh session starts with the root [AGENTS.md](../AGENTS.md); `make install` then `make verify` is the gate.
-- **M1 is in PR #1 (`feat/m1-geospatial-pipeline`), with three commits: the move, the M1 changes, and the preview XSS fix.** Measured on 2026-12-21 on one Mac (M-series):
+- **M1 is done.** PR #1 was squash-merged into `main` as `9d8a463` on 2026-12-21, after CI passed (`python`, `web`) and an independent review found no blocking issues. It combined the move, the M1 changes and the preview XSS fix. Measured on 2026-12-21 on one Mac (M-series):
   - The `research/validation` code was moved into `pipeline/` with `git mv` and formatted with Ruff 0.17.8 (line length 160). `research/validation/` keeps only evidence; see its README.
   - **Behaviour is preserved.** `make fetch process navcheck` on the pinned inputs reproduced the Phase 3 outputs value for value:
     - `audit.json`: 411 values; `conflicts.json`: 438; `navcheck.json`: 150, timings excepted;
@@ -109,9 +109,8 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Owner:** merge PR #1 once CI is green and the independent review is clean (squash-merge policy).
-2. **Next engineering action:** N-06 (pin the PROJ geoid grids) before M2 relies on CGVD28 conversions; then N-01–N-03 in `pipeline/navscene.py::check_path`. Add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first. Then N-04: fresh navigation artifacts with input hashes. Then M2 (terrain bake). M7–M8 can run in parallel with M2–M5.
-3. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
+1. **Next engineering action:** N-06 (pin the PROJ geoid grids) before M2 relies on CGVD28 conversions; then N-01–N-03 in `pipeline/navscene.py::check_path`. Add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first. Then N-04: fresh navigation artifacts with input hashes. Then M2 (terrain bake). M7–M8 can run in parallel with M2–M5.
+2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
 
