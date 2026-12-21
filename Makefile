@@ -11,4 +11,4 @@ verify-web:
 	npm --prefix web run verify
 
 verify-py:
-	cd pipeline && uv run --locked pytest -q
+	$(MAKE) -C pipeline lint test

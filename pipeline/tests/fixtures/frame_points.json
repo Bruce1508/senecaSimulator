@@ -1,0 +1,33 @@
+{
+ "crs": "EPSG:2952",
+ "origin": [
+  317000.0,
+  4850700.0,
+  160.0
+ ],
+ "tolerance_m": 0.001,
+ "note": "OSM node coordinates from data/raw/osm/campus_bbox.osm (sha256 d5a3d1a6...); e and n computed with pyproj on 2026-12-21",
+ "points": [
+  {
+   "name": "world_origin",
+   "lon": -79.348398148,
+   "lat": 43.796171226,
+   "e": 317000.0,
+   "n": 4850700.0
+  },
+  {
+   "name": "spawn_node_13095098020",
+   "lon": -79.3491728,
+   "lat": 43.7963427,
+   "e": 316937.6273,
+   "n": 4850718.9364
+  },
+  {
+   "name": "k_entrance_node_10223122908",
+   "lon": -79.3474617,
+   "lat": 43.7951631,
+   "e": 317075.5644,
+   "n": 4850588.1385
+  }
+ ]
+}

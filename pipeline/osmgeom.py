@@ -1,4 +1,5 @@
 """OSM XML to shapely geometry in lon/lat, keeping multipolygon holes and split rings."""
+
 import defusedxml.ElementTree as ET
 from shapely.geometry import LineString, Polygon
 from shapely.ops import polygonize, unary_union
@@ -61,3 +62,11 @@ def areas(osm, pred):
             g, _ = relation_geom(osm, rid)
             if g is not None and not g.is_empty:
                 yield "r" + rid, g, tags
+
+
+NO_ACCESS = {"private", "no"}
+
+
+def is_public_pedestrian(tags):
+    """Open to the public on foot. `foot` overrides `access` when present (OSM access precedence)."""
+    return tags.get("foot", tags.get("access")) not in NO_ACCESS

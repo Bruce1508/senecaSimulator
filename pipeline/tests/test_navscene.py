@@ -31,7 +31,7 @@ def test_corridor_carves_tagged_width_and_default():
 def test_roofs_face_up_for_recast():
     m = navscene.Mesh()
     m.prism(SQ, 0, 5)
-    tops = [m.idx[i:i + 3] for i in range(0, len(m.idx), 3) if all(m.pos[j][1] == 5 for j in m.idx[i:i + 3])]
+    tops = [m.idx[i : i + 3] for i in range(0, len(m.idx), 3) if all(m.pos[j][1] == 5 for j in m.idx[i : i + 3])]
     for a, b, c in tops:
         (ax, _, az), (bx, _, bz), (cx, _, cz) = m.pos[a], m.pos[b], m.pos[c]
         assert (bz - az) * (cx - ax) - (bx - ax) * (cz - az) > 0
@@ -63,3 +63,14 @@ def test_slice_regressions():
     assert r["D_slice"]["pass"] and r["E_slice_with_inferred"]["pass"]
     assert r["A_baseline"]["construction_m"] > 0, "baseline must still expose the construction shortcut"
     assert r["C_fence_no_passage"]["success"] and not r["C_fence_no_passage"]["complete"], "partial path must be rejected"
+
+
+def test_passages_closed_to_the_public_are_never_carved():
+    tunnel = {"highway": "footway", "tunnel": "building_passage"}
+    assert navscene.carves("1", tunnel, "tagged", set())
+    assert not navscene.carves("1", {**tunnel, "foot": "no"}, "tagged", set()), "N-05: carving must use osmgeom.is_public_pedestrian"
+    assert not navscene.carves("1", {**tunnel, "access": "private"}, "tagged+inferred", {"1"})
+    assert not navscene.carves("2", {"highway": "footway", "access": "private"}, "tagged+inferred", {"2"})
+    assert navscene.carves("2", {"highway": "footway"}, "tagged+inferred", {"2"})
+    assert not navscene.carves("2", {"highway": "footway"}, "tagged", {"2"}), "inferred passages need the tagged+inferred variant"
+    assert not navscene.carves("1", tunnel, "none", set())

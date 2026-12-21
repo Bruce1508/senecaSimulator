@@ -3,15 +3,26 @@
 **Goal.** Build an independent, technically stronger simulator of Seneca Polytechnic's Newnham Campus (1750 Finch Ave E, Toronto) that can be explored, with survival gameplay possible later. The owner is a solo student working with coding agents.
 
 **Status (2026-12-21).**
-- **Phase 4 / M0 (engineering harness) is complete locally.** A fresh session starts with the root [AGENTS.md](../AGENTS.md) (Claude Code loads it via `CLAUDE.md`). `make install` then `make verify` is the gate.
-  - Last local run: typecheck, Biome, Vitest (0 test files, by design until M5/M7), `vite build`, Playwright smoke 1 passed, pytest 16 passed.
-  - A copy holding only the files Git would track passed `make install` and `make verify`, both exit 0.
-  - `git init` was run on `main`. **There is no commit and no remote, and CI (`.github/workflows/ci.yml`) has never run on GitHub.** Those steps wait for owner approval.
-  - The review's navigation defects are scheduled as N-01–N-05 in [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) and block M4 acceptance. The three `check_path` defects were reproduced.
+- **M0 is done.** `main` is at github.com/Bruce1508/senecaSimulator (`bc8a954`, `7050fb6`) and GitHub Actions passed on both. A fresh session starts with the root [AGENTS.md](../AGENTS.md); `make install` then `make verify` is the gate.
+- **M1 is implemented on branch `feat/m1-geospatial-pipeline`: uncommitted, awaiting owner review.** Measured on 2026-12-21 on one Mac (M-series):
+  - The `research/validation` code was moved into `pipeline/` with `git mv` and formatted with Ruff 0.17.8 (line length 160). `research/validation/` keeps only evidence; see its README.
+  - **Behaviour is preserved.** `make fetch process navcheck` on the pinned inputs reproduced the Phase 3 outputs value for value:
+    - `audit.json`: 411 values; `conflicts.json`: 438; `navcheck.json`: 150, timings excepted;
+    - `crossval.json`: 598 values, of which only the access-filter label changed;
+    - D_slice is still 193.80 m, endpoint error 0.59 m, 0 m in construction, pass.
+  - **Fetch is reproducible.** All 9 sources match their sha256 pins, both from the worktree and from a clean copy (exit 0). `provenance.json` is now written to `data/raw/`.
+  - **Frame.** `pipeline/frame.py` holds EPSG:2952, the origin, `lonlat_to_bake`/`bake_to_lonlat` and `to_world`/`from_world`; `conflicts`, `crossval` and `navscene` use it. Measured:
+    - round trip 4326 → 2952 → world → 2952 → 4326 stays within 1 mm across the campus;
+    - grid distances agree with geodesic distances within 0.01 %;
+    - EPSG:4326 input gets a **0.99 m WGS84 → NAD83(CSRS) shift**, and PROJ picks the same operation with network on or off;
+    - golden fixture: `pipeline/tests/fixtures/frame_points.json`.
+  - **N-05 is done.** `osmgeom.is_public_pedestrian` (`foot` overrides `access`) is used by both routing and passage carving, with regression tests.
+  - **Tests and lint.** `make verify` exits 0, in the worktree and in a clean copy holding only the files Git would track: pytest 32 passed (16 original, 16 new), Ruff check and format clean, web checks unchanged.
+- The review's other navigation defects (N-01–N-04) remain open and block M4. They are in [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md).
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-14 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
-- Phase 3 navmesh findings (`validation/results/navcheck.json`, `make navcheck`):
+- Phase 3 navmesh findings (`validation/results/navcheck.json`, now `make -C pipeline navcheck`):
 
   | Variant | Path | Endpoint error | Construction crossed | Result |
   |---|---|---|---|---|
@@ -20,11 +31,7 @@
   | Player-sized agent, tagged passage carved, fence | **193.80 m** | **0.59 m** | 0 m (0 m in buildings) | **Pass** |
 
   The reviewer's 3 m opening with a 0.6 m agent stays blocked in our geometry, so their 205.35 m was not reproduced. The cause is inferred as a narrow gap (U). The OSM reference route is unchanged after access and construction filtering: 223.07 m, step-free.
-- Fixed this phase:
-  - the Makefile's machine-specific three.js path is gone: Node deps are pinned in `validation/experiments/package-lock.json`, and the preview now uses three 0.188, with 0 console errors;
-  - the pipeline Python environment moved out of `research/` to `.venv-validation/`;
-  - there are 16 pytest tests, including the navigation regressions.
-- Downloads live in `data/raw/` and derived data in `data/processed/`. The root `.gitignore` excludes all of `data/`, as well as the generated `CAMPUS_PREVIEW.html`.
+- Downloads live in `data/raw/` and derived data in `data/processed/`. The root `.gitignore` excludes all of `data/`. `make -C pipeline preview` now writes `CAMPUS_PREVIEW.html` to `data/processed/`; the copy in `research/` is an older, untracked local file.
 
 **Verdict:** ready to bake the **K/CITE vertical slice** (exterior geometry), under four conditions. Not ready for the full campus. See [VALIDATION_REPORT.md](VALIDATION_REPORT.md).
 
@@ -42,7 +49,7 @@ The files:
 | [WORLD_GENERATION_PLAN.md](WORLD_GENERATION_PLAN.md) | 2 | Frame, inputs and the 13-stage bake, each stage with a failing check |
 | [FEASIBILITY_MATRIX.md](FEASIBILITY_MATRIX.md) | 2 | Automated vs manual work, effort, cost |
 | [CAMPUS_PREVIEW.html](CAMPUS_PREVIEW.html) | 2.5 | Offline 3D view: 16 toggleable layers, building and map labels, Massing layer, height-discrepancy colouring, conflict markers, slice outline and route, estimated (wireframe) vs measured (solid) geometry, attribution |
-| [validation/](validation/) | 2–2.5 | Reproducible pipeline: `make fetch process test preview`. See [validation/README.md](validation/README.md). Results are in `validation/results/`. |
+| [validation/](validation/) | 2–3 | Evidence only (`results/`). The code now lives in [../pipeline/](../pipeline/). |
 
 ## Findings that should shape the build
 
@@ -101,8 +108,8 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Owner:** approve the first commit, then create the GitHub remote and push, so CI runs remotely. That closes M0's "CI green on `main`".
-2. **M1** ([IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md)): move the `research/validation` code into `pipeline/`, add the frame round-trip test and ruff, and drop the pytest pointer in `pipeline/pyproject.toml`. Fix N-01–N-05 with regression tests during or right after the move, and before M4. M7–M8 (loop and controller) can run in parallel with M2–M5 (bake).
+1. **Owner:** review the M1 diff on `feat/m1-geospatial-pipeline`. On approval, commit it as two commits, (a) the `git mv` plus Ruff formatting and (b) the behaviour changes, so rename history stays readable. Then push and open a PR.
+2. **Next engineering action:** N-01–N-03 in `pipeline/navscene.py::check_path`. Add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first. Then N-04: fresh navigation artifacts with input hashes. Then M2 (terrain bake). M7–M8 can run in parallel with M2–M5.
 3. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
@@ -116,5 +123,7 @@ From Phase 2.5 (measured unless marked):
 - Whether the pass-throughs are covered (inferred from lidar roofs).
 - Device performance: the timings come from one Mac run.
 - The licence of OSM2World. GitHub's licence field says MIT; confirm it before any use.
-- The CI workflow was checked by YAML parse only. `actionlint` was not run, because auto mode blocked the download, and no remote run has happened.
-- `research/EVIDENCE.md` contains local machine paths (it is a research record and was left unchanged). Review it before publishing the repository.
+- `make process` downloads NRCan geoid grids through PROJ (cdn.proj.org) on first use. This is network access outside `fetch`, cached by PROJ but not hash-pinned. Without the grids, `crossval.py` now exits instead of writing `inf`.
+- `analyze.py`, `crossval.py` and `conflicts.py` print Shapely 2.2 `shapely.ops.transform` deprecation warnings. Behaviour is unaffected; migrate them when those stages are rewritten for the bake.
+- `navscene.py` still uses its own envelope-centred frame, not the world origin. It is the research scene, replaced by baked collision in M4.
+- `research/validation/experiments/node_modules/` and `.venv-validation/` are leftover local folders (ignored by Git) and can be deleted.

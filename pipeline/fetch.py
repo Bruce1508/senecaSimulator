@@ -1,9 +1,10 @@
 """Fetch every input listed in sources.json into <raw_dir>/, verify sha256, and write provenance.json.
 
-Run: python -I fetch.py <raw_dir> [--refresh] [--strict]
+Run: python -I fetch.py <raw_dir> [--refresh] [--strict]   (writes <raw_dir>/provenance.json)
 Cached files are reused when present. Pinned (non-live) sources must match their sha256 or the run fails.
 Live sources (OSM, City ArcGIS layers) change over time; a hash drift is reported, and fails only with --strict.
 """
+
 import hashlib
 import json
 import os
@@ -78,10 +79,10 @@ def fetch(src, raw):
         raise ValueError(src["kind"])
 
 
-def main(argv):
+def main(argv, sources_path=None):
     raw = os.path.abspath(argv[0])
     refresh, strict = "--refresh" in argv, "--strict" in argv
-    sources = json.load(open(os.path.join(HERE, "sources.json")))
+    sources = json.load(open(sources_path or os.path.join(HERE, "sources.json")))
     records, failed = [], False
     for src in sources:
         files = outputs(src, raw)
@@ -90,12 +91,23 @@ def main(argv):
         digest = sha256(files)
         status = "ok" if digest == src.get("sha256") else ("unpinned" if not src.get("sha256") else ("drift" if src["live"] else "MISMATCH"))
         failed |= status == "MISMATCH" or (strict and status in ("drift", "unpinned"))
-        records.append({"id": src["id"], "url": src.get("url") or (f"{ARCGIS}/{src['layer']}/query" if src["kind"] == "arcgis" else src.get("project")),
-                        "licence": src["licence"], "live": src["live"], "cached": cached, "bytes": sum(os.path.getsize(p) for p in files),
-                        "sha256": digest, "pinned_sha256": src.get("sha256"), "status": status, "note": note,
-                        "retrieved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(os.path.getmtime(p) for p in files)))})
+        records.append(
+            {
+                "id": src["id"],
+                "url": src.get("url") or (f"{ARCGIS}/{src['layer']}/query" if src["kind"] == "arcgis" else src.get("project")),
+                "licence": src["licence"],
+                "live": src["live"],
+                "cached": cached,
+                "bytes": sum(os.path.getsize(p) for p in files),
+                "sha256": digest,
+                "pinned_sha256": src.get("sha256"),
+                "status": status,
+                "note": note,
+                "retrieved_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(os.path.getmtime(p) for p in files))),
+            }
+        )
         print(f"{status:9} {'cached' if cached else 'fetched':7} {src['id']:22} {digest[:16]}")
-    json.dump({"bbox": BBOX, "sources": records}, open(os.path.join(HERE, "provenance.json"), "w"), indent=1)
+    json.dump({"bbox": BBOX, "sources": records}, open(os.path.join(raw, "provenance.json"), "w"), indent=1)
     return 1 if failed else 0
 
 

@@ -26,7 +26,7 @@ The rule: a measured claim or a fixed bug leaves an automated check. Each failur
 | Fence 2.5 m | Never crossed by a 10 s push at run speed |
 | Drop 0.3 m while walking | Stays grounded (snap) |
 
-## Navigation regressions (already in `research/validation/tests/test_navscene.py`)
+## Navigation regressions (in `pipeline/tests/test_navscene.py`)
 - A partial path that Recast reports as `success=true` is rejected: variant C ends 125 m from the goal.
 - A path through construction is rejected: variant A crosses 80.6 m.
 - A path through a solid building is rejected (synthetic case).

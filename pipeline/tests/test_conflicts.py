@@ -44,10 +44,13 @@ def test_courtyard_hole_is_not_counted():
 
 
 def test_roof_structure_entrances_construction_and_overlap():
-    out = conflicts.detect([("b", SQ, {"building": "roof"}), ("c", Polygon([(19, 0), (30, 0), (30, 20), (19, 20)]), {"building": "yes"})],
-                           [("p", LineString([(-5, 10), (40, 10)]), {"highway": "footway"})],
-                           [("e1", Point(-3, 10), {"entrance": "yes"}), ("e2", Point(0, 5), {"entrance": "yes"}), ("e3", Point(55, 5), {"entrance": "yes"})],
-                           [("s", Polygon([(50, 0), (60, 0), (60, 10), (50, 10)]), {"landuse": "construction"})], ROOF)
+    out = conflicts.detect(
+        [("b", SQ, {"building": "roof"}), ("c", Polygon([(19, 0), (30, 0), (30, 20), (19, 20)]), {"building": "yes"})],
+        [("p", LineString([(-5, 10), (40, 10)]), {"highway": "footway"})],
+        [("e1", Point(-3, 10), {"entrance": "yes"}), ("e2", Point(0, 5), {"entrance": "yes"}), ("e3", Point(55, 5), {"entrance": "yes"})],
+        [("s", Polygon([(50, 0), (60, 0), (60, 10), (50, 10)]), {"landuse": "construction"})],
+        ROOF,
+    )
     classes = sorted(c["class"] for c in out)
     assert "under_roof_structure" in classes and "building_overlap" in classes
     assert classes.count("entrance_off_wall") == 1 and "entrance_in_construction" in classes

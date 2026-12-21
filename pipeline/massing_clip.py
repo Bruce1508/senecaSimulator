@@ -2,6 +2,7 @@
 
 Run: python -I massing_clip.py <3dmassingshapefile_YYYY_wgs84.zip> <out.geojson>
 """
+
 import json
 import sys
 
@@ -21,7 +22,7 @@ bbox = Transformer.from_crs(4326, 3857, always_xy=True).transform_bounds(*BBOX_L
 meta, fids, geoms, fields = raw.read(src, bbox=tuple(bbox), return_fids=True)
 feats = []
 for i, g in enumerate(geoms):
-    props = {n: (v.item() if hasattr(v, "item") else v) for n, v in zip(meta["fields"], (f[i] for f in fields))}
+    props = {n: (v.item() if hasattr(v, "item") else v) for n, v in zip(meta["fields"], (f[i] for f in fields), strict=False)}
     props["_fid"] = int(fids[i])
     feats.append({"type": "Feature", "properties": props, "geometry": mapping(from_wkb(g))})
 json.dump({"type": "FeatureCollection", "crs_epsg": 3857, "source": name, "features": feats}, open(out_path, "w"))

@@ -19,8 +19,8 @@ npm --prefix web run dev     # dev server
 | Path | Contents |
 |---|---|
 | `web/` | Browser runtime: TypeScript, Vite, Vitest, Playwright |
-| `pipeline/` | Offline world bake: Python, uv, pytest (code arrives in M1) |
-| `research/` | Phase 1–3 research, validation code and evidence |
+| `pipeline/` | Offline world bake: Python, uv, pytest, Ruff |
+| `research/` | Phase 1–3 research reports and evidence |
 | `docs/` | Product, architecture, pipeline, contracts, budgets, tests, plan, decisions |
 | `data/` | Local downloads and processed data; not in Git |
 
@@ -36,7 +36,7 @@ npm --prefix web run dev     # dev server
 
 ## Data and licences
 
-Raw datasets are not stored in Git. Each source is listed with its URL, licence and SHA-256 in [research/validation/sources.json](research/validation/sources.json), and `make -C research/validation fetch` downloads them into `data/raw/`.
+Raw datasets are not stored in Git. Each source is listed with its URL, licence and SHA-256 in [pipeline/sources.json](pipeline/sources.json), and `make -C pipeline fetch` downloads and hash-verifies them into `data/raw/`.
 
 Shipped exterior data is limited to:
 - OpenStreetMap (ODbL, © OpenStreetMap contributors);
