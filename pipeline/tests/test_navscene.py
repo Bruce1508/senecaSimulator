@@ -54,7 +54,7 @@ def test_construction_and_building_crossings_fail():
     assert through_building["building_m"] > 9.8 and not through_building["pass"]
 
 
-RESULTS = os.path.join(os.path.dirname(__file__), "..", "results", "navcheck.json")
+RESULTS = os.path.join(os.path.dirname(__file__), "..", "..", "research", "validation", "results", "navcheck.json")
 
 
 @pytest.mark.skipif(not os.path.exists(RESULTS), reason="run make navcheck first")
