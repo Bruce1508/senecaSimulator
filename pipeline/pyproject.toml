@@ -1,0 +1,26 @@
+[project]
+name = "seneca-simulator-pipeline"
+version = "0.0.0"
+description = "Offline world bake for Seneca Simulator."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "defusedxml",
+  "numpy",
+  "pymupdf",
+  "pyogrio",
+  "pyproj",
+  "rasterio",
+  "scipy",
+  "shapely>=2",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+# shortcut: runs the research/validation suite in this env until M1 moves that code here; then point both at tests/
+[tool.pytest.ini_options]
+pythonpath = ["../research/validation"]
+testpaths = ["../research/validation/tests"]

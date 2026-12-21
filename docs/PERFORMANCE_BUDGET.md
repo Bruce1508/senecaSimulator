@@ -1,0 +1,29 @@
+# Performance budget
+
+**Reference device:** MacBook Air M1, 8 GB, Safari and Chrome current, 1440×900 CSS px at DPR 2 (canvas capped at DPR 1.5). Numbers are **targets** until M10 measures them.
+
+| Metric | Budget (slice) | Measured how |
+|---|---|---|
+| Frame time | p95 ≤ 16.7 ms; p99 ≤ 25 ms | Playwright replay of the spawn→goal input recording; rAF deltas, 3 runs |
+| Simulation step | ≤ 1.0 ms p95 (60 Hz) | `performance.now()` around `step()`, in a debug overlay and Playwright |
+| Draw calls | ≤ 150 | `renderer.info.render.calls`, max over the replay |
+| Triangles on screen | ≤ 1.5 M | `renderer.info.render.triangles` |
+| Shadow casters | ≤ 60 draw calls | Separate shadow-pass count |
+| Download (compressed) | ≤ 15 MB world + ≤ 1 MB JS (gz) | Bake report + Vite build stats |
+| Time to playable | ≤ 5 s on 50 Mbit/s, warm CDN | Playwright with network throttling |
+| GPU memory (geometry + textures) | ≤ 256 MB | `renderer.info.memory`, plus Safari Web Inspector |
+| JS heap | ≤ 300 MB | `performance.memory` (Chrome) |
+| BVH build at load | ≤ 100 ms | Timed in the loader. Experiment: 45k triangles in 12 ms. |
+
+## Evidence so far
+Navmesh experiment (`research/validation/results/navcheck.json`, one Mac run):
+- the slice collision scene of 45k triangles builds its BVH in 12 ms;
+- 10,000 ground raycasts take 18 ms;
+- the Recast build offline takes 2.0 s.
+
+These show headroom for queries, not frame time. Frame time is unmeasured.
+
+## Profiling
+- Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
+- The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.
+- On a budget breach, fix in this order: draw calls (merge per material) → shadow casters → triangles (simplify) → resolution (DPR cap). Never trade away collision accuracy.

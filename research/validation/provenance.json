@@ -1,0 +1,122 @@
+{
+ "bbox": "-79.3600,43.7905,-79.3395,43.8030",
+ "sources": [
+  {
+   "id": "osm",
+   "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-79.3600,43.7905,-79.3395,43.8030",
+   "licence": "ODbL 1.0, (c) OpenStreetMap contributors",
+   "live": true,
+   "cached": true,
+   "bytes": 5861432,
+   "sha256": "d5a3d1a62daa3015ad713a8bfd0048755e5414b49b264527fd6347559be8c981",
+   "pinned_sha256": "d5a3d1a62daa3015ad713a8bfd0048755e5414b49b264527fd6347559be8c981",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:47:40Z"
+  },
+  {
+   "id": "toronto_buildings",
+   "url": "https://gis.toronto.ca/arcgis/rest/services/cot_geospatial3/MapServer/2/query",
+   "licence": "OGL-Toronto (topographic-mapping-building-outlines)",
+   "live": true,
+   "cached": true,
+   "bytes": 1096949,
+   "sha256": "d18909d189989e645ead24322b110aaf4f3740e19f746fa97cd4dd5d09dfc3f3",
+   "pinned_sha256": "d18909d189989e645ead24322b110aaf4f3740e19f746fa97cd4dd5d09dfc3f3",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:47:58Z"
+  },
+  {
+   "id": "toronto_sidewalks",
+   "url": "https://gis.toronto.ca/arcgis/rest/services/cot_geospatial3/MapServer/6/query",
+   "licence": "unknown: validation only, not shipped",
+   "live": true,
+   "cached": true,
+   "bytes": 785969,
+   "sha256": "068598c36df78f3042f277d73f72933ebe51ecf0577e9ed20a2c66c24a0546e7",
+   "pinned_sha256": "068598c36df78f3042f277d73f72933ebe51ecf0577e9ed20a2c66c24a0546e7",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:47:59Z"
+  },
+  {
+   "id": "toronto_treed",
+   "url": "https://gis.toronto.ca/arcgis/rest/services/cot_geospatial3/MapServer/9/query",
+   "licence": "OGL-Toronto (topographic-mapping-treed-area)",
+   "live": true,
+   "cached": true,
+   "bytes": 3832076,
+   "sha256": "a4f161e71644c5653674d927d0d751f2827a57641ac7072929f9006ba1786eb6",
+   "pinned_sha256": "a4f161e71644c5653674d927d0d751f2827a57641ac7072929f9006ba1786eb6",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:48:02Z"
+  },
+  {
+   "id": "toronto_trees",
+   "url": "https://gis.toronto.ca/arcgis/rest/services/cot_geospatial3/MapServer/10/query",
+   "licence": "unknown: validation only, not shipped",
+   "live": true,
+   "cached": true,
+   "bytes": 1949539,
+   "sha256": "06cd581a6fcfa796e570c4722b90723ac78d35f97928a6b45282c3bb4d7c449d",
+   "pinned_sha256": "06cd581a6fcfa796e570c4722b90723ac78d35f97928a6b45282c3bb4d7c449d",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:48:03Z"
+  },
+  {
+   "id": "toronto_parking",
+   "url": "https://gis.toronto.ca/arcgis/rest/services/cot_geospatial3/MapServer/13/query",
+   "licence": "unknown: validation only, not shipped",
+   "live": true,
+   "cached": true,
+   "bytes": 563834,
+   "sha256": "30ba8f75f80c00e0e13ab1e405a95e5940a518c84a073ffe223dd399ff18db85",
+   "pinned_sha256": "30ba8f75f80c00e0e13ab1e405a95e5940a518c84a073ffe223dd399ff18db85",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:48:04Z"
+  },
+  {
+   "id": "hrdem_trca_gta_2023",
+   "url": "TRCA-GTA_2023",
+   "licence": "OGL-Canada (NRCan HRDEM, CGVD2013)",
+   "live": false,
+   "cached": true,
+   "bytes": 28411136,
+   "sha256": "70f81c48636de0acd2493694459baf99c6bd090b85f10ca9f0d381e246624002",
+   "pinned_sha256": "70f81c48636de0acd2493694459baf99c6bd090b85f10ca9f0d381e246624002",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:48:19Z"
+  },
+  {
+   "id": "toronto_3d_massing_2026",
+   "url": "https://ckan0.cf.opendata.inter.prod-toronto.ca/dataset/387b2e3b-2a76-4199-8b3b-0b7d22e2ec10/resource/41b2075d-1aad-4b17-9f61-7bf2de404cd8/download/3dmassingshapefile_2026_wgs84.zip",
+   "licence": "OGL-Toronto, for information and illustration only",
+   "live": false,
+   "cached": true,
+   "bytes": 166226781,
+   "sha256": "051d6131b9714df59742e440cee628cbc81f4f71140a14bed156b7c910d3467b",
+   "pinned_sha256": "051d6131b9714df59742e440cee628cbc81f4f71140a14bed156b7c910d3467b",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:36:15Z"
+  },
+  {
+   "id": "seneca_campus_map_2025",
+   "url": "https://www.senecapolytechnic.ca/content/dam/projects/seneca/campus-photos/documents/NH-Campus-Map-2025.pdf",
+   "licence": "Seneca copyright: reference only, never redistributed",
+   "live": false,
+   "cached": true,
+   "bytes": 73231,
+   "sha256": "c0ea6309176b3529a97565e5bfbb1d6107ecc8f75a06fd8677313f9ab019c347",
+   "pinned_sha256": "c0ea6309176b3529a97565e5bfbb1d6107ecc8f75a06fd8677313f9ab019c347",
+   "status": "ok",
+   "note": null,
+   "retrieved_at": "2026-12-21T19:36:16Z"
+  }
+ ]
+}

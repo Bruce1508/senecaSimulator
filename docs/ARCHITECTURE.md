@@ -1,0 +1,111 @@
+# Architecture
+
+Two isolated halves joined by versioned files.
+
+```
+pipeline/ (Python + uv, offline) ──► world/<version>/*.glb, manifest.json ──► web/ (TypeScript, browser)
+         sources.json, data/raw (not in Git)       content-hashed, schema v1          Vite + three.js
+```
+
+The browser never runs GIS code. The pipeline never imports browser code. The only shared file is [`agent.json`](../research/validation/agent.json), which holds player and navmesh dimensions. It is copied into the manifest at bake time, so runtime and pipeline cannot disagree.
+
+## 1. Offline pipeline
+See [DATA_PIPELINE.md](DATA_PIPELINE.md). It promotes the validated research code (`osmgeom`, `fetch`, `conflicts`, `navscene` checks) into `pipeline/`, and every stage has a failing check.
+
+## 2. Coordinates and world origin
+
+| Item | Choice |
+|---|---|
+| Horizontal | EPSG:2952 (NAD83(CSRS) / MTM zone 10). Scale 0.9999 on campus, so distances are ground metres within 0.01 %. |
+| Vertical | CGVD2013 (the HRDEM datum) |
+| World origin | Fixed for the whole campus, not per slice: E 317,000, N 4,850,700, H 160 m. Every future tile shares it. |
+| Runtime axes (three.js) | X = east, Y = up, Z = −north (south). Metres. |
+| Precision | The campus spans under 1.2 km from the origin. float32 gives ≤ 0.1 mm there, so no rebasing is needed. |
+
+`world = (E − 317000, H − 160, −(N − 4850700))`. Pipeline and runtime test this one formula against shared fixtures.
+
+## 3. Runtime asset contracts
+See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per world version, with semver `schema`. The loader refuses an unknown major version.
+
+## 4. Scene management and loading
+- One `World` module: it fetches the manifest, loads GLBs with `GLTFLoader` + `MeshoptDecoder` (both ship with three), builds one `MeshBVH` over the collision mesh, and adds render groups.
+- Scenes are plain functions (`loadSlice()`), not a scene graph framework. There are two states, `loading` and `playing`; the completion card is an overlay.
+- No streaming in milestone 1: the slice is one load, under 15 MB compressed.
+
+## 5. Simulation loop
+- Fixed step **60 Hz** (`dt = 1/60`), with an accumulator and at most 5 steps per frame. Excess time is dropped, so a stalled tab does not fast-forward.
+- Rendering interpolates the camera between the last two simulated poses, `alpha = acc/dt`.
+- Input is sampled once per frame and applied to every step in that frame.
+- Pure functions `step(state, input, dt, world)` make the loop deterministic under a recorded input stream, which Vitest and Playwright both replay.
+
+## 6. First-person controller
+- A custom capsule: radius 0.30 m, height 1.75 m, eye 1.62 m (from `agent.json`).
+- Walk 1.4 m/s, run 3.0 m/s, gravity 9.81 m/s².
+- Ground acceleration and friction tuned in one constants file.
+- Mouse look via Pointer Lock. Escape pauses.
+- No physics engine. The reference studied in research shipped without one, and three-mesh-bvh `shapecast` already gives capsule–triangle contacts. Revisit only if rigid-body props become a requirement ([DECISIONS.md](DECISIONS.md) D-04).
+
+## 7. Collision, slopes, stairs, passages, fences
+- **Collision mesh.** A separate, merged, simplified GLB: terrain, building prisms, fence walls and passage roofs. Nothing decorative collides.
+- **Resolution.** Per step: sweep, push out of every intersecting triangle along its normal (three-mesh-bvh character-controller pattern), up to 4 iterations.
+- **Slopes.** A surface is ground if its normal y ≥ cos 40°. Steeper contacts slide.
+- **Steps.** Climb ≤ 0.35 m by casting the capsule up, forward, then down. OSM `steps` are baked as ramps in collision, while their visuals stay stepped. The slice route is step-free (measured).
+- **Ground snap.** Down to 0.4 m while walking, so slopes and kerbs don't cause floating.
+- **Passages.** Geometry decides, not code:
+  - a tagged passage (`tunnel=building_passage`, `covered=yes`, `indoor=yes`) is carved from the footprint as a corridor (width from `width`, else 3.0 m);
+  - its roof slab sits at clearance 3.0 m above the highest ground inside it;
+  - inferred passages are carved only if listed in `pipeline/passages.json` with a decision (survey or owner).
+- **Fence.** The HWC `landuse=construction` polygon becomes a 2.5 m collision wall plus visual hoarding. No walkable surface exists inside it.
+
+## 8. Navigation and future AI
+- Milestone 1 ships **no runtime navmesh**. Recast runs offline in CI to prove the baked collision mesh is traversable from spawn to goal (`navcheck`).
+- Navmesh units derive from `agent.json`: cs 0.2, ch 0.05, erosion 0.4 m ≥ the player's 0.30 m, climb 0.35 m, height 1.75 m.
+- Every check requires:
+  - a complete path;
+  - endpoint error ≤ 1 m;
+  - 0 m inside construction;
+  - 0 m inside solid buildings.
+- **Future monster AI.** Ship the Detour navmesh from the same bake (`exportNavMesh`) and run `@recast-navigation/core` in a Web Worker: path queries, plus Crowd if there are several agents. AI gets its own agent profile and navmesh; the player stays on the capsule.
+
+## 9. Lighting, shadows, vegetation, environment
+- Hemisphere light plus one directional sun, with **one 2048² shadow map** fitted to a 120 m box around the player that moves in texel-snapped steps. No CSM until the budget shows a need.
+- Sky: an analytic gradient shader with distance fog. Day only.
+- Buildings: flat-roof prisms. Untextured PBR colours per building class in milestone 1; owner-photo façades come later.
+- Trees: lidar peaks, instanced, 2 meshes (trunk + crown) scaled by measured height. Marked estimated in the manifest.
+- Construction: hoarding panels along the fence, with one decal for the "construction site" sign.
+
+## 10. Performance
+Budgets and the profiling method are in [PERFORMANCE_BUDGET.md](PERFORMANCE_BUDGET.md).
+
+## 11. Testing
+See [TEST_STRATEGY.md](TEST_STRATEGY.md). The rule: every measured claim and every bug fix leaves a check.
+
+## 12. Provenance and licensing
+- Every manifest asset lists its `sources` ids from `pipeline/sources.json` (URL, licence, sha256, retrieval date).
+- The attribution screen is generated from the manifest, not hand-written.
+- Shipped data is limited to OGL-Canada, ODbL and OGL-Toronto sources whose licence was verified.
+- Validation-only layers (Toronto trees, sidewalks, parking), the Seneca map PDF and 3D Massing are never shipped.
+- ODbL: the derived database (footprints and paths) is offered under ODbL, with credit to OpenStreetMap contributors.
+
+## 13. Extension to the full campus
+- Same origin. The campus is cut into 250 m tiles in EPSG:2952, each with its own GLBs and a `tiles[]` entry in the manifest.
+- Distance-based loading arrives only when one load exceeds the budget, at about 3× the slice (I).
+- The navmesh becomes tiled Recast when AI arrives.
+- The HWC opens when its footprint is published or surveyed.
+
+## Critical review
+What was removed or deferred, and why:
+- **ECS, state libraries, scene frameworks:** one player, static world. Plain modules suffice.
+- **A physics engine (Rapier, cannon):** no dynamic bodies are needed. BVH capsule collision is proven in three-mesh-bvh examples and in the research reference.
+- **Runtime Recast:** nothing uses a navmesh at runtime until AI. Recast stays as an offline check, which saves the WASM download.
+- **Streaming and tiling:** the slice is a single load. The contract reserves `tiles[]`; no loader code until needed.
+- **KTX2/Basis textures:** milestone 1 has almost no textures. Add them when texture memory passes 50 % of budget.
+- **Codegen for contracts:** a hand-written TS type plus a JSON Schema are tested against the same fixture.
+- **A separate Node bake service:** the pipeline writes GLB from Python, and `gltf-transform meshopt` is the only Node step.
+
+Unsupported assumptions to watch:
+- Passage clearance is 3.0 m (E): lidar can't see under roofs.
+- Flat roofs at lidar p90: pitched roofs are approximated.
+- 60 fps on an M1 Air is not measured yet; it is measured in M10.
+- The HWC fence follows the OSM construction polygon, not the real hoarding line (survey).
+- Entrance accessibility (ramps, doors) is untagged in OSM. The step-free route equals the walking route (223.07 m) only because no steps lie on it.

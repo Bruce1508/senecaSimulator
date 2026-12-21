@@ -1,0 +1,821 @@
+{
+ "massing_2026": {
+  "pieces_in_campus": 120,
+  "building_ids": 10,
+  "sources": {
+   "City Planning": 99,
+   "Geospatial Competency Centre": 21
+  },
+  "area_m2": 48526,
+  "inner_rings": 0,
+  "iou_vs_osm": 0.6,
+  "iou_vs_toronto_2021_outlines": 0.693,
+  "sym_diff_vs_toronto_2021_m2": 15496,
+  "massing_not_in_osm": [
+   {
+    "area_m2": 5934,
+    "in_construction_frac": 0.95,
+    "nearest_osm": [
+     "E",
+     1.0,
+     [
+      -79.347777,
+      43.79695
+     ]
+    ],
+    "lidar_2023": {
+     "px": 5859,
+     "p50": 8.56,
+     "p90": 10.3,
+     "dsm_p50": 181.24,
+     "dtm_p10": 170.72
+    }
+   },
+   {
+    "area_m2": 1041,
+    "in_construction_frac": 0.9,
+    "nearest_osm": [
+     "E",
+     1.0,
+     [
+      -79.347742,
+      43.796278
+     ]
+    ],
+    "lidar_2023": {
+     "px": 947,
+     "p50": 5.38,
+     "p90": 8.41,
+     "dsm_p50": 176.56,
+     "dtm_p10": 171.0
+    }
+   },
+   {
+    "area_m2": 26,
+    "in_construction_frac": 0.0,
+    "nearest_osm": [
+     "160435143",
+     4.74,
+     [
+      -79.351852,
+      43.795699
+     ]
+    ],
+    "lidar_2023": null
+   },
+   {
+    "area_m2": 55,
+    "in_construction_frac": 0.0,
+    "nearest_osm": [
+     "160435144",
+     19.22,
+     [
+      -79.352468,
+      43.796117
+     ]
+    ],
+    "lidar_2023": {
+     "px": 27,
+     "p50": 6.19,
+     "p90": 6.69,
+     "dsm_p50": 184.5,
+     "dtm_p10": 178.27
+    }
+   },
+   {
+    "area_m2": 28,
+    "in_construction_frac": 1.0,
+    "nearest_osm": [
+     "1424670821",
+     110.67,
+     [
+      -79.347737,
+      43.79783
+     ]
+    ],
+    "lidar_2023": {
+     "px": 8,
+     "p50": 2.79,
+     "p90": 2.83,
+     "dsm_p50": 177.06,
+     "dtm_p10": 174.24
+    }
+   },
+   {
+    "area_m2": 7273,
+    "in_construction_frac": 0.0,
+    "nearest_osm": [
+     "1424670821",
+     11.2,
+     [
+      -79.346629,
+      43.797187
+     ]
+    ],
+    "lidar_2023": {
+     "px": 7234,
+     "p50": 16.12,
+     "p90": 21.39,
+     "dsm_p50": 190.62,
+     "dtm_p10": 174.43
+    }
+   },
+   {
+    "area_m2": 96,
+    "in_construction_frac": 0.0,
+    "nearest_osm": [
+     "1424670821",
+     1.0,
+     [
+      -79.345854,
+      43.797058
+     ]
+    ],
+    "lidar_2023": {
+     "px": 63,
+     "p50": 20.47,
+     "p90": 21.28,
+     "dsm_p50": 195.51,
+     "dtm_p10": 174.59
+    }
+   }
+  ],
+  "osm_not_in_massing": [
+   {
+    "area_m2": 764,
+    "nearest_osm": [
+     "D",
+     0.0,
+     [
+      -79.348567,
+      43.795591
+     ]
+    ],
+    "lidar_2023": {
+     "px": 657,
+     "p50": 7.82,
+     "p90": 8.15,
+     "dsm_p50": 179.82,
+     "dtm_p10": 171.9
+    }
+   },
+   {
+    "area_m2": 5777,
+    "nearest_osm": [
+     "K",
+     0.0,
+     [
+      -79.348072,
+      43.794906
+     ]
+    ],
+    "lidar_2023": {
+     "px": 5657,
+     "p50": 28.28,
+     "p90": 32.27,
+     "dsm_p50": 202.5,
+     "dtm_p10": 172.09
+    }
+   },
+   {
+    "area_m2": 43,
+    "nearest_osm": [
+     "Seneca College Residence",
+     0.0,
+     [
+      -79.346515,
+      43.796169
+     ]
+    ],
+    "lidar_2023": {
+     "px": 15,
+     "p50": 6.59,
+     "p90": 6.74,
+     "dsm_p50": 178.79,
+     "dtm_p10": 172.16
+    }
+   },
+   {
+    "area_m2": 25,
+    "nearest_osm": [
+     "1424670821",
+     0.0,
+     [
+      -79.346308,
+      43.797972
+     ]
+    ],
+    "lidar_2023": {
+     "px": 9,
+     "p50": 11.62,
+     "p90": 16.71,
+     "dsm_p50": 188.62,
+     "dtm_p10": 175.66
+    }
+   }
+  ],
+  "pieces_mostly_in_construction_area": {
+   "count": 7,
+   "area_m2": 6163,
+   "height_range_m": [
+    2.7,
+    12.6
+   ]
+  },
+  "height_vs_lidar_per_tier": {
+   "n_tiers": 13,
+   "roof_minus_dsm_median_m": 6.38,
+   "roof_abs_err_p50_m": 6.38,
+   "roof_abs_err_p90_m": 49.65,
+   "within_1m_after_bias_frac": 0.154,
+   "within_2m_after_bias_frac": 0.231,
+   "height_abs_err_p50_m": 10.6,
+   "height_abs_err_p90_m": 49.26,
+   "base_minus_dtm_median_m": -0.07,
+   "base_abs_dev_p90_m": 1.74
+  }
+ },
+ "toronto_2021": {
+  "pieces_in_campus": 60,
+  "inner_rings": 0,
+  "height_vs_lidar_per_tier": {
+   "n_tiers": 9,
+   "roof_minus_dsm_median_m": 1.63,
+   "roof_abs_err_p50_m": 1.63,
+   "roof_abs_err_p90_m": 15.11,
+   "within_1m_after_bias_frac": 0.222,
+   "within_2m_after_bias_frac": 0.556,
+   "height_abs_err_p50_m": 2.92,
+   "height_abs_err_p90_m": 16.77,
+   "base_minus_dtm_median_m": -0.5,
+   "base_abs_dev_p90_m": 0.37
+  }
+ },
+ "datum": {
+  "hrdem_vertical": "CGVD2013 (NRCan HRDEM product specification, ed. 1.7, 2026-05-19)",
+  "horizontal": "EPSG:3979",
+  "cgvd2013_minus_cgvd28_at_campus_m": -0.383,
+  "toronto_base_minus_dtm_m": -0.5,
+  "massing_base_minus_dtm_m": -0.07,
+  "toronto_base_minus_dtm_if_toronto_is_cgvd28_m": -0.88,
+  "massing_base_minus_dtm_if_massing_is_cgvd28_m": -0.45
+ },
+ "alignment": {
+  "reference": "lidar roofs: nDSM > 2.5 m and 3x3 DSM std < 0.25 m, campus minus construction area",
+  "search": "integer 1 m grid shifts within +-5 m",
+  "osm": {
+   "iou_at_zero": 0.568,
+   "best_iou": 0.575,
+   "best_shift_east_m": -0.71,
+   "best_shift_north_m": 1.18,
+   "best_shift_m": 1.38
+  },
+  "toronto_2021": {
+   "iou_at_zero": 0.421,
+   "best_iou": 0.421,
+   "best_shift_east_m": 0.24,
+   "best_shift_north_m": 0.95,
+   "best_shift_m": 0.98
+  },
+  "massing_2026": {
+   "iou_at_zero": 0.493,
+   "best_iou": 0.494,
+   "best_shift_east_m": 0.24,
+   "best_shift_north_m": 0.95,
+   "best_shift_m": 0.98
+  }
+ },
+ "campus_map": {
+  "anchors": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E",
+   "K",
+   "Residence"
+  ],
+  "scale_m_per_pt": 1.085,
+  "rotation_deg": 18.47,
+  "fit_residual_m": {
+   "A": 21.72,
+   "B": 21.58,
+   "C": 15.21,
+   "D": 11.81,
+   "E": 29.89,
+   "K": 31.96,
+   "Residence": 18.61
+  },
+  "fit_rms_m": 22.58,
+  "leave_one_out_residual_m": {
+   "A": 32.02,
+   "B": 27.86,
+   "C": 19.73,
+   "D": 14.03,
+   "E": 37.27,
+   "K": 40.38,
+   "Residence": 54.59
+  },
+  "projected_labels": {
+   "Parking Garage": {
+    "ground_xy_2952": [
+     317197.73,
+     4850841.9
+    ],
+    "inside_osm_building": [
+     "1424670821"
+    ],
+    "nearest_osm_building": [
+     "1424670821",
+     0.0,
+     [
+      -79.345938,
+      43.797445
+     ]
+    ],
+    "dist_to_construction_area_m": 108.52,
+    "nearest_pitch": [
+     "31804369",
+     8.41
+    ]
+   },
+   "Future Health & Wellness Centre": {
+    "ground_xy_2952": [
+     317048.09,
+     4850712.16
+    ],
+    "inside_osm_building": [],
+    "nearest_osm_building": [
+     "E",
+     6.03,
+     [
+      -79.3478,
+      43.79628
+     ]
+    ],
+    "dist_to_construction_area_m": 0.0,
+    "nearest_pitch": [
+     "31804369",
+     81.18
+    ]
+   },
+   "SenecaFields & StingDome": {
+    "ground_xy_2952": [
+     317130.1,
+     4850801.77
+    ],
+    "inside_osm_building": [],
+    "nearest_osm_building": [
+     "Seneca College Residence",
+     58.45,
+     [
+      -79.346779,
+      43.797085
+     ]
+    ],
+    "dist_to_construction_area_m": 31.61,
+    "nearest_pitch": [
+     "31804369",
+     0.0
+    ]
+   }
+  },
+  "map_buildings_absent_from_osm": []
+ },
+ "network": {
+  "walk_only": {
+   "components": 5,
+   "total_m": 8203,
+   "largest_share": 0.936,
+   "boundary_crossings": 19
+  },
+  "walk_plus_service": {
+   "components": 5,
+   "total_m": 18410,
+   "largest_share": 0.968,
+   "boundary_crossings": 27
+  },
+  "pedestrian_network_download_needed": false
+ },
+ "parking_lots": [
+  {
+   "id": "27022299",
+   "parking": "surface",
+   "area_m2": 20318,
+   "iou_toronto": 0.868,
+   "lidar": {
+    "px": 19983,
+    "p50": 1.88,
+    "p90": 19.58,
+    "dsm_p50": 176.65,
+    "dtm_p10": 172.48
+   },
+   "verified": false,
+   "walk_to_K_m": 493.06
+  },
+  {
+   "id": "27022330",
+   "parking": "surface",
+   "area_m2": 7103,
+   "iou_toronto": 0.912,
+   "lidar": {
+    "px": 6692,
+    "p50": 0.09,
+    "p90": 17.7,
+    "dsm_p50": 181.27,
+    "dtm_p10": 177.81
+   },
+   "verified": true,
+   "walk_to_K_m": 467.79
+  },
+  {
+   "id": "27022346",
+   "parking": "surface",
+   "area_m2": 8122,
+   "iou_toronto": 0.749,
+   "lidar": {
+    "px": 7347,
+    "p50": 0.04,
+    "p90": 0.09,
+    "dsm_p50": 177.75,
+    "dtm_p10": 177.09
+   },
+   "verified": true,
+   "walk_to_K_m": 453.81
+  },
+  {
+   "id": "27022351",
+   "parking": "surface",
+   "area_m2": 7688,
+   "iou_toronto": 0.951,
+   "lidar": {
+    "px": 7293,
+    "p50": 0.04,
+    "p90": 0.06,
+    "dsm_p50": 174.54,
+    "dtm_p10": 174.02
+   },
+   "verified": true,
+   "walk_to_K_m": 289.19
+  },
+  {
+   "id": "27022353",
+   "parking": "surface",
+   "area_m2": 6384,
+   "iou_toronto": 0.851,
+   "lidar": {
+    "px": 5999,
+    "p50": 0.03,
+    "p90": 0.05,
+    "dsm_p50": 172.12,
+    "dtm_p10": 171.76
+   },
+   "verified": true,
+   "walk_to_K_m": 275.93
+  },
+  {
+   "id": "231384324",
+   "parking": "surface",
+   "area_m2": 209,
+   "iou_toronto": 0.16,
+   "lidar": {
+    "px": 52,
+    "p50": 0.05,
+    "p90": 0.8,
+    "dsm_p50": 177.65,
+    "dtm_p10": 177.35
+   },
+   "verified": false,
+   "walk_to_K_m": 477.42
+  },
+  {
+   "id": "231384325",
+   "parking": "surface",
+   "area_m2": 779,
+   "iou_toronto": 0.433,
+   "lidar": {
+    "px": 577,
+    "p50": 0.05,
+    "p90": 0.1,
+    "dsm_p50": 177.89,
+    "dtm_p10": 177.6
+   },
+   "verified": false,
+   "walk_to_K_m": null
+  },
+  {
+   "id": "231384327",
+   "parking": "surface",
+   "area_m2": 204,
+   "iou_toronto": 0.316,
+   "lidar": {
+    "px": 84,
+    "p50": 0.04,
+    "p90": 0.05,
+    "dsm_p50": 177.09,
+    "dtm_p10": 176.88
+   },
+   "verified": false,
+   "walk_to_K_m": 375.49
+  },
+  {
+   "id": "231384623",
+   "parking": "surface",
+   "area_m2": 4484,
+   "iou_toronto": 0.738,
+   "lidar": {
+    "px": 4095,
+    "p50": 0.03,
+    "p90": 0.05,
+    "dsm_p50": 173.75,
+    "dtm_p10": 173.01
+   },
+   "verified": true,
+   "walk_to_K_m": 306.39
+  },
+  {
+   "id": "231384816",
+   "parking": "surface",
+   "area_m2": 1652,
+   "iou_toronto": 0.709,
+   "lidar": {
+    "px": 1311,
+    "p50": 0.03,
+    "p90": 0.35,
+    "dsm_p50": 170.89,
+    "dtm_p10": 170.57
+   },
+   "verified": true,
+   "walk_to_K_m": 223.07
+  },
+  {
+   "id": "703666024",
+   "parking": "surface",
+   "area_m2": 15675,
+   "iou_toronto": 0.942,
+   "lidar": {
+    "px": 15198,
+    "p50": 0.29,
+    "p90": 15.86,
+    "dsm_p50": 174.17,
+    "dtm_p10": 170.0
+   },
+   "verified": true,
+   "walk_to_K_m": 422.33
+  },
+  {
+   "id": "703666031",
+   "parking": "surface",
+   "area_m2": 5295,
+   "iou_toronto": 0.0,
+   "lidar": {
+    "px": 4873,
+    "p50": 12.2,
+    "p90": 13.93,
+    "dsm_p50": 189.43,
+    "dtm_p10": 174.94
+   },
+   "verified": false,
+   "walk_to_K_m": 252.7
+  },
+  {
+   "id": "1424670821",
+   "parking": "multi-storey",
+   "area_m2": 6054,
+   "iou_toronto": 0.0,
+   "lidar": {
+    "px": 5648,
+    "p50": 12.76,
+    "p90": 14.02,
+    "dsm_p50": 189.6,
+    "dtm_p10": 175.73
+   },
+   "verified": false,
+   "walk_to_K_m": 310.02
+  }
+ ],
+ "slice": {
+  "anchor": "K (CITE), OSM way 703666020",
+  "k_entrances": 2,
+  "parking": {
+   "id": "231384816",
+   "parking": "surface",
+   "area_m2": 1652,
+   "iou_toronto": 0.709,
+   "lidar": {
+    "px": 1311,
+    "p50": 0.03,
+    "p90": 0.35,
+    "dsm_p50": 170.89,
+    "dtm_p10": 170.57
+   },
+   "verified": true,
+   "walk_to_K_m": 223.07
+  },
+  "route_m": 223.07,
+  "route_ways": [
+   "1068690733",
+   "1068690734",
+   "1117761255",
+   "1227543906",
+   "1227543907",
+   "1424670795",
+   "1424670797",
+   "1424670904",
+   "1424670905",
+   "161619465",
+   "27647786"
+  ],
+  "extent_m": [
+   246.45,
+   303.43
+  ],
+  "area_m2": 74780,
+  "campus_share": 0.244,
+  "buildings": [
+   {
+    "label": "Seneca College Residence",
+    "inside_frac": 0.2
+   },
+   {
+    "label": "B",
+    "inside_frac": 0.67
+   },
+   {
+    "label": "K",
+    "inside_frac": 1.0
+   },
+   {
+    "label": "C",
+    "inside_frac": 1.0
+   },
+   {
+    "label": "A",
+    "inside_frac": 0.05
+   },
+   {
+    "label": "D",
+    "inside_frac": 1.0
+   },
+   {
+    "label": "703666025",
+    "inside_frac": 1.0
+   },
+   {
+    "label": "E",
+    "inside_frac": 1.0
+   },
+   {
+    "label": "1068689376",
+    "inside_frac": 1.0
+   }
+  ],
+  "walk_m": 3183,
+  "entrances": 11,
+  "construction_overlap_m2": 12581,
+  "dtm_range_m": [
+   169.42,
+   181.13
+  ],
+  "conflicts": {
+   "tagged_passage": 2,
+   "untagged_pass_through_under_roof": 2,
+   "entrance_in_construction": 2,
+   "path_in_construction_area": 12
+  }
+ },
+ "per_osm_building": [
+  {
+   "id": "27647897",
+   "label": "Seneca College Residence",
+   "massing_cover_frac": 0.96,
+   "toronto_cover_frac": 0.97,
+   "massing_hmax": 53.1,
+   "lidar_p90": 41.56,
+   "lidar_base": 172.12,
+   "massing_minus_lidar_p90_m": 11.54,
+   "inner_rings": 0
+  },
+  {
+   "id": "160435143",
+   "label": "160435143",
+   "massing_cover_frac": 0.92,
+   "toronto_cover_frac": 0.92,
+   "massing_hmax": 4.1,
+   "lidar_p90": 7.31,
+   "lidar_base": 180.19,
+   "massing_minus_lidar_p90_m": -3.21,
+   "inner_rings": 0
+  },
+  {
+   "id": "160435144",
+   "label": "160435144",
+   "massing_cover_frac": 0.98,
+   "toronto_cover_frac": 0.98,
+   "massing_hmax": 7.3,
+   "lidar_p90": 6.75,
+   "lidar_base": 178.58,
+   "massing_minus_lidar_p90_m": 0.55,
+   "inner_rings": 0
+  },
+  {
+   "id": "662498842",
+   "label": "B",
+   "massing_cover_frac": 0.99,
+   "toronto_cover_frac": 0.99,
+   "massing_hmax": 24.5,
+   "lidar_p90": 19.02,
+   "lidar_base": 172.97,
+   "massing_minus_lidar_p90_m": 5.48,
+   "inner_rings": 0
+  },
+  {
+   "id": "703666020",
+   "label": "K",
+   "massing_cover_frac": 0.0,
+   "toronto_cover_frac": 0.0,
+   "massing_hmax": null,
+   "lidar_p90": 32.28,
+   "lidar_base": 172.09,
+   "massing_minus_lidar_p90_m": null,
+   "inner_rings": 0
+  },
+  {
+   "id": "703666021",
+   "label": "C",
+   "massing_cover_frac": 0.97,
+   "toronto_cover_frac": 0.97,
+   "massing_hmax": null,
+   "lidar_p90": 17.62,
+   "lidar_base": 172.24,
+   "massing_minus_lidar_p90_m": null,
+   "inner_rings": 0
+  },
+  {
+   "id": "703666022",
+   "label": "A",
+   "massing_cover_frac": 0.99,
+   "toronto_cover_frac": 0.99,
+   "massing_hmax": 26.3,
+   "lidar_p90": 15.3,
+   "lidar_base": 178.72,
+   "massing_minus_lidar_p90_m": 11.0,
+   "inner_rings": 0
+  },
+  {
+   "id": "703666023",
+   "label": "D",
+   "massing_cover_frac": 0.82,
+   "toronto_cover_frac": 0.82,
+   "massing_hmax": 24.5,
+   "lidar_p90": 20.14,
+   "lidar_base": 171.93,
+   "massing_minus_lidar_p90_m": 4.36,
+   "inner_rings": 0
+  },
+  {
+   "id": "703666025",
+   "label": "703666025",
+   "massing_cover_frac": 0.85,
+   "toronto_cover_frac": 0.77,
+   "massing_hmax": null,
+   "lidar_p90": 8.95,
+   "lidar_base": 171.75,
+   "massing_minus_lidar_p90_m": null,
+   "inner_rings": 0
+  },
+  {
+   "id": "703666026",
+   "label": "E",
+   "massing_cover_frac": 0.96,
+   "toronto_cover_frac": 0.96,
+   "massing_hmax": 12.6,
+   "lidar_p90": 9.41,
+   "lidar_base": 171.21,
+   "massing_minus_lidar_p90_m": 3.19,
+   "inner_rings": 0
+  },
+  {
+   "id": "1068689376",
+   "label": "1068689376",
+   "massing_cover_frac": 0.0,
+   "toronto_cover_frac": 0.75,
+   "massing_hmax": null,
+   "lidar_p90": 8.79,
+   "lidar_base": 171.95,
+   "massing_minus_lidar_p90_m": null,
+   "inner_rings": 0
+  },
+  {
+   "id": "1424670821",
+   "label": "1424670821",
+   "massing_cover_frac": 0.98,
+   "toronto_cover_frac": 0.0,
+   "massing_hmax": 21.4,
+   "lidar_p90": 14.1,
+   "lidar_base": 175.72,
+   "massing_minus_lidar_p90_m": 7.3,
+   "inner_rings": 0
+  }
+ ]
+}

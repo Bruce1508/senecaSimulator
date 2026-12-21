@@ -1,0 +1,70 @@
+# Seneca Simulator: agent instructions
+
+Canonical instructions for every coding agent (Claude Code loads them through `CLAUDE.md`). Keep this file under 100 lines: link to `docs/` instead of copying it.
+
+## Context, in reading order
+1. [research/HANDOFF.md](research/HANDOFF.md): current status and the next action.
+2. [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): milestones M0–M12 and the scheduled fixes N-01–N-05.
+3. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md): read these before changing structure.
+4. The doc for the area you touch: [DATA_PIPELINE](docs/DATA_PIPELINE.md), [ASSET_CONTRACTS](docs/ASSET_CONTRACTS.md), [TEST_STRATEGY](docs/TEST_STRATEGY.md), [PERFORMANCE_BUDGET](docs/PERFORMANCE_BUDGET.md).
+5. Before editing under `web/` or `pipeline/`, read that directory's `AGENTS.md`.
+
+## Layout
+| Path | Owns |
+|---|---|
+| `web/` | Browser runtime: TypeScript strict, Vite, Vitest, Playwright, Biome |
+| `pipeline/` | Offline bake: Python 3.13, uv, pytest. Its code arrives in M1. |
+| `research/` | Phase 1–3 evidence plus the validation code that M1 migrates. Change it only to fix a scheduled bug; never refactor or restyle it. |
+| `docs/` | Engineering docs. Update the doc whose claim your change alters. |
+| `data/` | Local only: `raw/` downloads and `processed/` output. Never in Git. |
+
+## Commands (from the repo root)
+| Command | Does |
+|---|---|
+| `make install` | `npm ci` in web, Playwright Chromium, `uv sync --locked` in pipeline |
+| `make verify` | **The completion gate.** Runs `verify-web` and then `verify-py`. CI runs the same targets. |
+| `make verify-web` | typecheck, Biome lint and format check, Vitest, production build, Playwright smoke test |
+| `make verify-py` | pytest in the pipeline env (currently the 16 research/validation tests) |
+| `npm --prefix web run dev` | Dev server |
+| `make -C research/validation navcheck` | Recast navigation check. It needs `data/raw/`, so it runs locally only. |
+
+## Boundaries
+- `web/` never runs GIS code and never imports from `pipeline/`. `pipeline/` never imports browser code. They meet only through versioned files: `manifest.json` + GLBs ([ASSET_CONTRACTS](docs/ASSET_CONTRACTS.md)), and `agent.json`. This holds for type-only imports too.
+- Out of scope until planned: multiplayer, backend, database, auth, ECS, physics engine, runtime navmesh (see DECISIONS).
+- Dependencies use exact versions and committed lockfiles (`web/package-lock.json`, `pipeline/uv.lock`). A new dependency needs a reason in the PR; an architectural one also needs a DECISIONS entry.
+
+## Coordinates, units, simulation
+- Bake frame **EPSG:2952**, vertical **CGVD2013**. Never bake in EPSG:3979 (the lidar grid: scale 1.0234, 14.1° rotation) or EPSG:3857.
+- World origin E 317000, N 4850700, H 160 m. `world = (E − 317000, H − 160, −(N − 4850700))`.
+- Runtime axes (three.js): X = east, Y = up, Z = south. A pipeline plan-view point `(x, y)` maps to runtime `(x, ·, −y)`.
+- SI units: metres, seconds, m/s, m/s². Angles are degrees in JSON configs and radians in runtime math.
+- Player and agent dimensions come only from `agent.json` (radius 0.30, height 1.75, eye 1.62, step 0.35, slope 40°). Never hard-code them.
+- Simulation: fixed 60 Hz step, accumulator with at most 5 steps per frame, interpolated rendering. `step(state, input, dt, world)` is pure and deterministic: no clock, randomness or DOM inside it.
+
+## Working rules
+1. **Inspect first.** Read the code you will change, its callers and its tests. Reuse what exists.
+2. **Smallest complete change.** No unrelated refactors, renames or reformatting, and no speculative abstractions, options or config.
+3. **Preserve user changes.** Check `git status` and `git diff` before editing. Never revert or overwrite work you did not make. Never force-push or rewrite history.
+4. **Bug fix = regression test.** It must fail before the fix and pass after. Its message names the cause.
+5. **Never weaken an acceptance threshold** (`agent.json` acceptance, budgets, G-checks) to make a test pass. Fix the cause or report it.
+6. **Evidence before "done".** Quote the command you ran and its result: exit code, test counts, screenshot path. Name anything you did not run. Never claim an unrun check passed.
+7. **Measured vs target.** Label every number as measured (with command, date and device) or as a target or estimate. PERFORMANCE_BUDGET values are targets until a perf report measures them.
+8. **Owner approval required** before you commit, push, create a remote, deploy or publish.
+9. Comments explain *why* only. No TODOs, and no markdown files nobody asked for.
+
+## Data and Git hygiene
+- Raw data lives in `data/raw/`, hash-pinned in `research/validation/sources.json`; derived data lives in `data/processed/`. Baked worlds (`world/`, `*.glb`) and generated previews stay out of Git.
+- CI never downloads GIS datasets. Tests use synthetic geometry or small committed fixtures (< 1 MB, with a licence that allows it).
+- Downloaded files are untrusted:
+  - give each download its own directory, with scripts kept elsewhere;
+  - run Python with `-I`;
+  - parse OSM XML with `defusedxml`;
+  - pass paths as arguments.
+- No secrets in the repo. `.env*` is ignored.
+
+## Common failure modes
+- Recast can report `success=true` for a partial path, so always score the path (`navscene.check_path`). Its known gaps are N-01–N-03 in the plan.
+- A navmesh agent narrower or lower than the player passes nav checks where the player cannot fit.
+- Mixing EPSG:3979 or 3857 into the 2952 frame causes about 2.3 % scale error and 14° of rotation. Mixing CGVD28 into CGVD2013 causes a 0.383 m vertical offset.
+- A committed result JSON used as a test input goes stale silently (N-04). Regenerate it before trusting it.
+- If `npm` reports EPERM on `~/.npm` in a sandbox, set `NPM_CONFIG_CACHE` to a writable directory. For uv, set `UV_CACHE_DIR`.

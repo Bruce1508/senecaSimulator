@@ -1,0 +1,39 @@
+# Test strategy
+
+The rule: a measured claim or a fixed bug leaves an automated check. Each failure message names the fix.
+
+| Layer | Tool | Covers | Runs in |
+|---|---|---|---|
+| Pipeline geometry | pytest | Holes and relations, conflict classes, passage carving, fence, frame round-trip, G1–G8, tree placement | CI (`make test`) |
+| Navigation | pytest + Node Recast (`make navcheck`) | Complete path; endpoint ≤ 1 m; 0 m in construction; 0 m in solid buildings; agent ≥ player dimensions | CI, on every bake |
+| Contracts | pytest (JSON Schema) + Vitest (type guard) | The same `manifest.example.json` fixture passes both; an unknown major version is refused | CI |
+| Runtime units | Vitest | Fixed-step accumulator, interpolation, controller on synthetic meshes (below), world-frame formula | CI |
+| End-to-end | Playwright (Chromium headless, WebKit locally) | Loads with 0 console errors; recorded input reaches the goal; never inside the fence or solids; attribution lists every manifest source; screenshot | CI (Chromium); WebKit before release |
+| Performance | Playwright local script | [PERFORMANCE_BUDGET.md](PERFORMANCE_BUDGET.md) | Local M-series, at milestones |
+
+## Controller cases (Vitest, synthetic geometry)
+
+| Case | Expect |
+|---|---|
+| Step 0.35 m | Climbs |
+| Step 0.40 m | Blocked |
+| Ramp 40° | Walks |
+| Ramp 45° | Slides back |
+| Corridor 0.62 m wide | Passes (capsule 0.60 m) |
+| Corridor 0.58 m wide | Blocked |
+| Slab at 1.80 m | Walks under |
+| Slab at 1.70 m | Blocked |
+| Fence 2.5 m | Never crossed by a 10 s push at run speed |
+| Drop 0.3 m while walking | Stays grounded (snap) |
+
+## Navigation regressions (already in `research/validation/tests/test_navscene.py`)
+- A partial path that Recast reports as `success=true` is rejected: variant C ends 125 m from the goal.
+- A path through construction is rejected: variant A crosses 80.6 m.
+- A path through a solid building is rejected (synthetic case).
+- The navmesh agent is never narrower, lower or a better climber than the player.
+- The slice path passes and uses the carved tagged passage (variant D).
+
+## Determinism
+- The simulation is a pure `step()` driven by recorded input frames (JSON).
+- The same recording must give the same final position within 1 mm, in Node and in the browser.
+- This is the basis of the end-to-end route test and of future AI tests.

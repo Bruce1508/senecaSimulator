@@ -1,0 +1,620 @@
+{
+ "tolerance_m": 1.0,
+ "frame": "EPSG:2952",
+ "inputs": {
+  "buildings": 45,
+  "paths": 303,
+  "entrances": 15,
+  "construction_areas": 1
+ },
+ "counts": {
+  "terminates_inside_untagged": 3,
+  "tagged_passage": 3,
+  "untagged_pass_through_under_roof": 3,
+  "no_roof_in_lidar": 1,
+  "entrance_in_construction": 3,
+  "path_in_construction_area": 27
+ },
+ "conflicts": [
+  {
+   "type": "path_building",
+   "class": "terminates_inside_untagged",
+   "path_id": "161233149",
+   "highway": "service",
+   "path_tags": {},
+   "building_id": "1424670821",
+   "building": "yes",
+   "building_tag": "yes",
+   "overlap_m": 106.12,
+   "terminates_inside": true,
+   "depth_m": 9.87,
+   "entrance_within_3m": false,
+   "roof_frac": 1.0,
+   "ndsm_p50": 13.75,
+   "action": "Survey: the path ends inside the footprint with no entrance nearby (missing entrance or over-drawn path).",
+   "lonlat": [
+    -79.3461263,
+    43.797954
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "terminates_inside_untagged",
+   "path_id": "703666028",
+   "highway": "service",
+   "path_tags": {},
+   "building_id": "1424670821",
+   "building": "yes",
+   "building_tag": "yes",
+   "overlap_m": 79.98,
+   "terminates_inside": true,
+   "depth_m": 16.7,
+   "entrance_within_3m": false,
+   "roof_frac": 1.0,
+   "ndsm_p50": 11.11,
+   "action": "Survey: the path ends inside the footprint with no entrance nearby (missing entrance or over-drawn path).",
+   "lonlat": [
+    -79.3458851,
+    43.7979408
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "tagged_passage",
+   "path_id": "1227539715",
+   "highway": "service",
+   "path_tags": {
+    "covered": "yes",
+    "access": "private"
+   },
+   "building_id": "27647897",
+   "building": "Seneca College Residence",
+   "building_tag": "apartments",
+   "overlap_m": 8.49,
+   "terminates_inside": false,
+   "depth_m": 0.0,
+   "entrance_within_3m": false,
+   "roof_frac": 1.0,
+   "ndsm_p50": 6.14,
+   "action": "Keep: tagged as a passage, corridor or another level.",
+   "lonlat": [
+    -79.3465327,
+    43.7961338
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "tagged_passage",
+   "path_id": "1227543906",
+   "highway": "footway",
+   "path_tags": {
+    "tunnel": "building_passage"
+   },
+   "building_id": "703666025",
+   "building": "college",
+   "building_tag": "college",
+   "overlap_m": 3.37,
+   "terminates_inside": false,
+   "depth_m": 0.0,
+   "entrance_within_3m": true,
+   "roof_frac": 1.0,
+   "ndsm_p50": 19.76,
+   "action": "Keep: tagged as a passage, corridor or another level.",
+   "lonlat": [
+    -79.3488573,
+    43.7959907
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "tagged_passage",
+   "path_id": "1228588848",
+   "highway": "footway",
+   "path_tags": {
+    "covered": "yes"
+   },
+   "building_id": "1068689376",
+   "building": "yes",
+   "building_tag": "yes",
+   "overlap_m": 5.34,
+   "terminates_inside": false,
+   "depth_m": 0.0,
+   "entrance_within_3m": false,
+   "roof_frac": 1.0,
+   "ndsm_p50": 7.91,
+   "action": "Keep: tagged as a passage, corridor or another level.",
+   "lonlat": [
+    -79.3488194,
+    43.7952265
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "untagged_pass_through_under_roof",
+   "path_id": "1424670807",
+   "highway": "footway",
+   "path_tags": {
+    "footway": "sidewalk"
+   },
+   "building_id": "27647897",
+   "building": "Seneca College Residence",
+   "building_tag": "apartments",
+   "overlap_m": 6.51,
+   "terminates_inside": false,
+   "depth_m": 0.0,
+   "entrance_within_3m": false,
+   "roof_frac": 1.0,
+   "ndsm_p50": 5.97,
+   "action": "Survey: the path crosses under a roof with no passage tag (covered passage, indoor route or misplaced path).",
+   "lonlat": [
+    -79.3465752,
+    43.7961593
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "terminates_inside_untagged",
+   "path_id": "1424670820",
+   "highway": "service",
+   "path_tags": {},
+   "building_id": "1424670821",
+   "building": "yes",
+   "building_tag": "yes",
+   "overlap_m": 139.3,
+   "terminates_inside": true,
+   "depth_m": 9.87,
+   "entrance_within_3m": false,
+   "roof_frac": 1.0,
+   "ndsm_p50": 12.18,
+   "action": "Survey: the path ends inside the footprint with no entrance nearby (missing entrance or over-drawn path).",
+   "lonlat": [
+    -79.3455127,
+    43.7975719
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "untagged_pass_through_under_roof",
+   "path_id": "1424670898",
+   "highway": "footway",
+   "path_tags": {},
+   "building_id": "1068689376",
+   "building": "yes",
+   "building_tag": "yes",
+   "overlap_m": 5.49,
+   "terminates_inside": false,
+   "depth_m": 0.0,
+   "entrance_within_3m": false,
+   "roof_frac": 1.0,
+   "ndsm_p50": 8.38,
+   "action": "Survey: the path crosses under a roof with no passage tag (covered passage, indoor route or misplaced path).",
+   "lonlat": [
+    -79.3487754,
+    43.7951238
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "untagged_pass_through_under_roof",
+   "path_id": "1424670899",
+   "highway": "footway",
+   "path_tags": {},
+   "building_id": "1068689376",
+   "building": "yes",
+   "building_tag": "yes",
+   "overlap_m": 5.29,
+   "terminates_inside": false,
+   "depth_m": 0.0,
+   "entrance_within_3m": false,
+   "roof_frac": 1.0,
+   "ndsm_p50": 8.55,
+   "action": "Survey: the path crosses under a roof with no passage tag (covered passage, indoor route or misplaced path).",
+   "lonlat": [
+    -79.3487457,
+    43.7950543
+   ]
+  },
+  {
+   "type": "path_building",
+   "class": "no_roof_in_lidar",
+   "path_id": "1424907369",
+   "highway": "footway",
+   "path_tags": {},
+   "building_id": "31619840",
+   "building": "Seneca Towers Apartments",
+   "building_tag": "apartments",
+   "overlap_m": 5.39,
+   "terminates_inside": false,
+   "depth_m": 0.0,
+   "entrance_within_3m": false,
+   "roof_frac": 0.0,
+   "ndsm_p50": 0.19,
+   "action": "Check imagery: no roof over the overlap in the 2023 lidar (footprint over-drawn, open walkway, or structure gone).",
+   "lonlat": [
+    -79.3514602,
+    43.7941849
+   ]
+  },
+  {
+   "type": "entrance",
+   "class": "entrance_in_construction",
+   "node_id": "6608279535",
+   "action": "Stale or temporary; exclude in the default state.",
+   "lonlat": [
+    -79.347973,
+    43.7961756
+   ]
+  },
+  {
+   "type": "entrance",
+   "class": "entrance_in_construction",
+   "node_id": "6608279536",
+   "action": "Stale or temporary; exclude in the default state.",
+   "lonlat": [
+    -79.3474138,
+    43.797101
+   ]
+  },
+  {
+   "type": "entrance",
+   "class": "entrance_in_construction",
+   "node_id": "6608279537",
+   "action": "Stale or temporary; exclude in the default state.",
+   "lonlat": [
+    -79.3481936,
+    43.7968416
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "161619466",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 109.18,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3483667,
+    43.7967945
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "219361608",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 9.77,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3479645,
+    43.7960833
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "219361610",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 28.84,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.347829,
+    43.795789
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "231384764",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 26.66,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3485121,
+    43.7969166
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "231384766",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 36.3,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3482804,
+    43.7972155
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "231384768",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 44.09,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3485523,
+    43.7965845
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273845",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 167.89,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3479078,
+    43.7974152
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273846",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 30.87,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3486785,
+    43.7975971
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273847",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 32.55,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3477932,
+    43.797748
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273848",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 37.51,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3481254,
+    43.7973658
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273850",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 37.7,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3483441,
+    43.797316
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273851",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 37.34,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3480416,
+    43.797737
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273853",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 112.99,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3482651,
+    43.7976879
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273914",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 2.31,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3487857,
+    43.7967295
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273917",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 52.61,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3486041,
+    43.7969563
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "273273921",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 2.87,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3487004,
+    43.7968704
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "662498544",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 31.06,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3487084,
+    43.7966393
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "662643241",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 3.41,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3486148,
+    43.7970118
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1068690755",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 39.26,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3480826,
+    43.7961035
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1068690756",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 28.95,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3481449,
+    43.7959986
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1420324439",
+   "highway": "service",
+   "site_id": "1426764663",
+   "length_m": 10.76,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3488957,
+    43.7975143
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1424670781",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 4.22,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3485016,
+    43.7972855
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1424670782",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 9.12,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3488812,
+    43.7974213
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1424670783",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 11.24,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3489959,
+    43.797464
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1424670794",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 11.72,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3487789,
+    43.7967044
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1424670842",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 7.59,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.3481571,
+    43.7977116
+   ]
+  },
+  {
+   "type": "construction",
+   "class": "path_in_construction_area",
+   "path_id": "1426766461",
+   "highway": "footway",
+   "site_id": "1426764663",
+   "length_m": 117.18,
+   "action": "Exclude from the default walkable network until the site reopens.",
+   "lonlat": [
+    -79.347309,
+    43.7971973
+   ]
+  }
+ ]
+}

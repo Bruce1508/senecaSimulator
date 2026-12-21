@@ -1,0 +1,25 @@
+[project]
+name = "newnham-campus-geodata-validation"
+version = "0.2.0"
+description = "Acquisition, validation and preview of open geodata for Seneca Newnham campus (research only, no game code)."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "defusedxml",
+  "numpy",
+  "pymupdf",
+  "pyogrio",
+  "pyproj",
+  "rasterio",
+  "scipy",
+  "shapely>=2",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

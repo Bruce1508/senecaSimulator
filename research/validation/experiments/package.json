@@ -1,0 +1,11 @@
+{
+ "name": "navmesh-bvh-experiment",
+ "private": true,
+ "type": "module",
+ "dependencies": {
+  "@recast-navigation/core": "0.44.0",
+  "@recast-navigation/generators": "0.44.0",
+  "three": "0.188.0",
+  "three-mesh-bvh": "0.10.1"
+ }
+}
