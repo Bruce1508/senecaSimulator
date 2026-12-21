@@ -1,6 +1,6 @@
 # Data pipeline
 
-Python 3.13 + uv (Shapely 2.2, Rasterio, NumPy, PyProj), run offline. It lives in `pipeline/` (moved there from `research/validation/` in M1; research keeps its results JSON as evidence). `pipeline/Makefile` drives it. Network access happens in `fetch`, plus PROJ's geoid-grid download (cdn.proj.org, cached by PROJ) the first time `process` compares CGVD28 heights.
+Python 3.13 + uv (Shapely 2.2, Rasterio, NumPy, PyProj), run offline. It lives in `pipeline/` (moved there from `research/validation/` in M1; research keeps its results JSON as evidence). `pipeline/Makefile` drives it. Network access happens only in `fetch`, which also places the NRCan geoid grids PROJ needs for CGVD28 heights; `process` runs with PROJ networking off.
 
 ## Stages
 

@@ -5,6 +5,7 @@ PY := uv run --locked python -I
 EXP := experiments
 THREE := $(EXP)/node_modules/three
 export GDAL_DISABLE_READDIR_ON_OPEN := EMPTY_DIR
+export PROJ_NETWORK := OFF
 
 .PHONY: all fetch process navcheck preview test lint clean-processed
 
@@ -22,7 +23,7 @@ process:
 	$(PY) analyze.py $(RAW)/osm/campus_bbox.osm $(RAW)/toronto $(RAW)/hrdem $(OUT) > $(OUT)/analyze.log
 	$(PY) massing_clip.py $(RAW)/toronto_3d_massing/3dmassingshapefile_2026_wgs84.zip $(OUT)/massing_2026_campus.geojson
 	$(PY) conflicts.py $(RAW)/osm/campus_bbox.osm $(RAW)/hrdem $(OUT)/conflicts.json > $(OUT)/conflicts.log
-	$(PY) crossval.py $(RAW)/osm/campus_bbox.osm $(RAW)/toronto $(RAW)/hrdem $(OUT)/massing_2026_campus.geojson $(RAW)/seneca_map/NH-Campus-Map-2025.pdf $(OUT)/conflicts.json $(OUT)/preview.json $(OUT) > $(OUT)/crossval.log
+	$(PY) crossval.py $(RAW)/osm/campus_bbox.osm $(RAW)/toronto $(RAW)/hrdem $(RAW)/proj $(OUT)/massing_2026_campus.geojson $(RAW)/seneca_map/NH-Campus-Map-2025.pdf $(OUT)/conflicts.json $(OUT)/preview.json $(OUT) > $(OUT)/crossval.log
 
 navcheck: $(EXP)/node_modules
 	$(PY) navscene.py build $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(OUT)/conflicts.json $(RAW)/hrdem agent.json $(OUT)/navscenes

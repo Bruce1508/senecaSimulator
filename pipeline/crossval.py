@@ -1,6 +1,6 @@
 """Phase 2.5 cross-validation of 3D Massing, lidar, OSM, Toronto outlines and the official campus map.
 
-Run: python -I crossval.py <campus.osm> <toronto_dir> <hrdem_dir> <massing.geojson> <campus_map.pdf> <conflicts.json> <preview.json> <out_dir>
+Run: python -I crossval.py <campus.osm> <toronto_dir> <hrdem_dir> <proj_grid_dir> <massing.geojson> <campus_map.pdf> <conflicts.json> <preview.json> <out_dir>
 Areas and distances are ground metres in EPSG:2952; lidar statistics are sampled on the EPSG:3979 lidar grid.
 """
 
@@ -14,7 +14,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 import pymupdf
-import pyproj
 from pyproj import Transformer
 from rasterio.features import rasterize
 from rasterio.transform import Affine
@@ -27,7 +26,7 @@ from shapely.ops import unary_union
 import frame
 import osmgeom
 
-osm_path, to_dir, lid_dir, massing_path, pdf_path, conflicts_path, preview_path, out_dir = sys.argv[1:9]
+osm_path, to_dir, lid_dir, proj_dir, massing_path, pdf_path, conflicts_path, preview_path, out_dir = sys.argv[1:10]
 CAMPUS_WAY = "703666033"
 WALK = {"footway", "path", "pedestrian", "steps", "cycleway", "corridor", "living_street"}
 SHARED = {"service", "track", "unclassified", "residential"}
@@ -185,17 +184,17 @@ toronto = {
     "height_vs_lidar_per_tier": summarize(tor_rows),
 }
 
-pyproj.network.set_network_enabled(True)
+sources = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sources.json")))
+grid_pins = {os.path.basename(s["dest"]): s["sha256"] for s in sources if os.path.basename(s["dest"]) in frame.GEOID_GRIDS}
 c = campus_ll.centroid
-d28 = Transformer.from_crs("EPSG:4617+5713", "EPSG:4617+6647", always_xy=True).transform(c.x, c.y, 100.0)[2] - 100.0
-if not np.isfinite(d28) or abs(d28) < 1e-6:
-    sys.exit(f"CGVD28 -> CGVD2013 returned {d28}: PROJ could not load the NRCan geoid grids (download from cdn.proj.org, cached after the first run)")
+d28 = frame.cgvd28_to_cgvd2013(proj_dir, grid_pins)(c.x, c.y, 100.0) - 100.0
 tb = toronto["height_vs_lidar_per_tier"]["base_minus_dtm_median_m"] if toronto["height_vs_lidar_per_tier"] else None
 mb = massing["height_vs_lidar_per_tier"]["base_minus_dtm_median_m"] if massing["height_vs_lidar_per_tier"] else None
 datum = {
     "hrdem_vertical": "CGVD2013 (NRCan HRDEM product specification, ed. 1.7, 2026-05-19)",
     "horizontal": meta["dtm"]["crs"],
     "cgvd2013_minus_cgvd28_at_campus_m": r3(d28),
+    "geoid_grids": grid_pins,
     "toronto_base_minus_dtm_m": tb,
     "massing_base_minus_dtm_m": mb,
     "toronto_base_minus_dtm_if_toronto_is_cgvd28_m": r2(tb + d28) if tb is not None and d28 is not None else None,

@@ -18,11 +18,11 @@ Small milestones, each independently testable. "Done" means its acceptance check
 | M11 | Environment and trees | M6 | Sun and one shadow map, sky, fog, instanced trees (estimated flag), hoarding; perf replay meets the frame, draw-call and memory budgets on the reference M1 | `perf_report.json` committed for the reference device |
 | M12 | Release candidate | M10, M11 | Production build ≤ 1 MB JS gz, world ≤ 15 MB; WebKit E2E pass; 3 testers reach K unaided in < 5 min | Tag `v0.1.0`. Deploying is a separate, owner-approved step. |
 
-**Order.** M7–M8 can run in parallel with M2–M5. Each milestone is one PR, or a few, under 400 lines changed where possible.
+**Order.** N-06 → M2 → M3 → N-01–N-04 → M4. M7–M8 can run in parallel with M2–M5. Each milestone is one PR, or a few, under 400 lines changed where possible.
 
 ## Scheduled fixes: navigation acceptance (before M4 is accepted)
 
-An independent review found these defects in `navscene.py` (now `pipeline/navscene.py`) and its tests. The three `check_path` defects were reproduced on 2026-12-21: each case returns `pass: True`. Fix them in M1, once the code lives in `pipeline/`, or earlier in `research/`. Each fix lands with a regression test that fails before it. **No acceptance threshold in `agent.json` may be loosened to make these pass.**
+An independent review found these defects in `navscene.py` (now `pipeline/navscene.py`) and its tests. The three `check_path` defects were reproduced on 2026-12-21: each case returns `pass: True`. N-06 lands before M2; N-01–N-04 land after M3 and before M4 is accepted. Each fix lands with a regression test that fails before it. **No acceptance threshold in `agent.json` may be loosened to make these pass.**
 
 | ID | Priority | Defect | Fix | Regression test (must fail before the fix) |
 |---|---|---|---|---|
@@ -30,12 +30,13 @@ An independent review found these defects in `navscene.py` (now `pipeline/navsce
 | N-02 | P0 | Solid clearance tests the centreline only, against `solids.buffer(-0.05)`. A centreline 0.1 m from a wall passes, although the capsule radius is 0.30 m. | Score `path.buffer(player.radius_m)` against solids (a 1 cm tolerance at most). Do not exempt the endpoint: define the goal point at least one radius outside the wall. | A centreline 0.1 m from a wall fails; one 0.35 m away passes. |
 | N-03 | P0 | The construction check also uses the centreline. | Use the same capsule buffer against `construction`. | A centreline 0.1 m outside the fence fails. |
 | N-04 | P1 | `test_slice_regressions` reads the committed `results/navcheck.json`, which can be stale, and **skips** when the file is absent. | The regression must run on artifacts produced in the same run, with the input hashes (OSM, HRDEM window, `agent.json`, collision) recorded in the result and compared. A missing artifact fails; it never skips. CI supplies inputs from a hash-keyed cache or a small committed clipped fixture (< 1 MB, licence permitting), never a full download. | Deleting or editing the artifact makes the test fail, not skip. |
-| N-06 | P1 | `make process` loads NRCan geoid grids that PROJ downloads from cdn.proj.org on first use. They are cached, but not hash-pinned or recorded in provenance, so a changed grid would silently shift heights. | Pin each grid PROJ uses (file name, sha256, licence) in `sources.json`, place it with `fetch`, and run PROJ offline from that directory (`PROJ_DATA`, network disabled). | A missing or altered grid fails `fetch` or `process`, and does not download a new one. |
+| N-06 | **Done (2026-12-21)** | `make process` loaded NRCan geoid grids that PROJ downloads from cdn.proj.org on first use. They are cached, but not hash-pinned or recorded in provenance, so a changed grid would silently shift heights. | Both grids PROJ's best operation uses (`ca_nrc_HT2_2010v70.tif`, `ca_nrc_CGG2013n83.tif`) are pinned in `sources.json` and placed by `fetch`. `frame.cgvd28_to_cgvd2013` checks their sha256, disables PROJ networking, and runs PROJ's operation with absolute grid paths, so no search path, cache or CDN is consulted and there is no ballpark fallback. `crossval.json` records the grid hashes. | A missing or altered grid fails `fetch` or `process`, and does not download a new one. |
 | N-05 | **Done (M1)** | Access filtering disagreed. `crossval.graph(routable=True)` drops `access`/`foot` = `private`/`no`, but `navscene.is_passage` carves passages with no access check. | One shared `is_public_pedestrian(tags)` used by routing and passage selection, with the policy written in DATA_PIPELINE. | A `tunnel=building_passage` way with `foot=no`, or with `access=private`, is neither carved nor routed. |
 
 ## Status
 
 - **M0: done (2026-12-21).** Commits `bc8a954` and `7050fb6` on `main` at github.com/Bruce1508/senecaSimulator; GitHub Actions ran green on both (jobs `web` and `python`).
-- **M1: done (2026-12-21).** PR #1, squash-merged as `9d8a463`. Code moved with `git mv`; `frame.py`; 34 pytest tests; Ruff; N-05; the preview no longer parses data as HTML. N-06 (PROJ grid pinning) must land before M2 terrain depends on CGVD28 conversions. Measured results are in [research/HANDOFF.md](../research/HANDOFF.md).
+- **M1: done (2026-12-21).** PR #1, squash-merged as `9d8a463`. Code moved with `git mv`; `frame.py`; 34 pytest tests; Ruff; N-05; the preview no longer parses data as HTML. Measured results are in [research/HANDOFF.md](../research/HANDOFF.md).
+- **N-06: done (2026-12-21).** Branch `fix/n06-pin-proj-geoid-grids`. 42 pytest tests (8 new); offline `make process` in a clean environment reproduces `main`'s outputs, plus the grid hashes. Next: M2.
 
 **Out of plan until specified:** the full campus, AI, survival systems and façades ([PRODUCT.md](PRODUCT.md) "Later").
