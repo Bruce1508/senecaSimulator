@@ -37,6 +37,6 @@ An independent review found these defects in `navscene.py` (now `pipeline/navsce
 
 - **M0: done (2026-12-21).** Commits `bc8a954` and `7050fb6` on `main` at github.com/Bruce1508/senecaSimulator; GitHub Actions ran green on both (jobs `web` and `python`).
 - **M1: done (2026-12-21).** PR #1, squash-merged as `9d8a463`. Code moved with `git mv`; `frame.py`; 34 pytest tests; Ruff; N-05; the preview no longer parses data as HTML. Measured results are in [research/HANDOFF.md](../research/HANDOFF.md).
-- **N-06: done (2026-12-21).** Branch `fix/n06-pin-proj-geoid-grids`. 42 pytest tests (8 new); offline `make process` in a clean environment reproduces `main`'s outputs, plus the grid hashes. Next: M2.
+- **N-06: done (2026-12-21).** PR #3, squash-merged as `96733f2`. 42 pytest tests (8 new); offline `make process` in a clean environment reproduces `main`'s outputs, plus the grid hashes. Next: M2.
 
 **Out of plan until specified:** the full campus, AI, survival systems and façades ([PRODUCT.md](PRODUCT.md) "Later").
