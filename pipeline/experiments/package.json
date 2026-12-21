@@ -5,6 +5,7 @@
  "dependencies": {
   "@recast-navigation/core": "0.44.0",
   "@recast-navigation/generators": "0.44.0",
+  "gltf-validator": "2.0.0-dev.3.10",
   "three": "0.188.0",
   "three-mesh-bvh": "0.10.1"
  }

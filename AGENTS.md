@@ -26,7 +26,7 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 | `make verify-web` | typecheck, Biome lint and format check, Vitest, production build, Playwright smoke test |
 | `make verify-py` | Ruff lint and format check, then pytest, in `pipeline/` (no GIS downloads) |
 | `npm --prefix web run dev` | Dev server |
-| `make -C pipeline fetch process navcheck` | Hash-verified data, cross-validation, Recast check. It needs `data/raw/` and network, so it runs locally only. |
+| `make -C pipeline fetch process navcheck bake` | Hash-verified data, cross-validation, Recast check, terrain bake. It needs `data/raw/` and network, so it runs locally only. |
 
 ## Boundaries
 - `web/` never runs GIS code and never imports from `pipeline/`. `pipeline/` never imports browser code. They meet only through versioned files: `manifest.json` + GLBs ([ASSET_CONTRACTS](docs/ASSET_CONTRACTS.md)), and `agent.json`. This holds for type-only imports too.
