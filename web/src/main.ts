@@ -2,6 +2,7 @@ import {
   Box3,
   Color,
   DirectionalLight,
+  Euler,
   HemisphereLight,
   PerspectiveCamera,
   Scene,
@@ -9,18 +10,26 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { Input } from "./input";
+import { DT, FixedStep, start } from "./loop";
+import { interpolate, type State, step } from "./sim";
 import { loadWorld, type World } from "./world";
 
 const status = document.querySelector<HTMLElement>("#status");
 if (status === null) throw new Error("index.html has no #status element");
 document.body.dataset.state = "loading";
 
-/** Renders the world (already in the runtime frame: X east, Y up, Z south) on demand behind an orbit debug camera. */
+/**
+ * Renders the world (already in the runtime frame: X east, Y up, Z south) behind an orbit debug camera. A click
+ * walks from the current view on the fixed-step loop (WASD or arrows, Shift runs, mouse look under pointer lock);
+ * Escape returns to orbit.
+ */
 function view({ manifest, render }: World): number {
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  document.body.append(renderer.domElement);
+  const canvas = renderer.domElement;
+  document.body.append(canvas);
 
   const scene = new Scene();
   scene.background = new Color(0xc9d6e3);
@@ -42,15 +51,66 @@ function view({ manifest, render }: World): number {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(centre);
   controls.update();
-  const draw = () => renderer.render(scene, camera);
-  controls.addEventListener("change", draw);
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-    draw();
   });
-  draw();
+
+  const input = new Input();
+  window.addEventListener("keydown", (e) => input.key(e.code, true));
+  window.addEventListener("keyup", (e) => input.key(e.code, false));
+  window.addEventListener("blur", () => input.clear());
+  document.addEventListener("mousemove", (e) => {
+    if (document.pointerLockElement === canvas) input.look(e.movementX, e.movementY);
+  });
+
+  let walk: FixedStep<State> | undefined;
+  let reach = 0;
+  const enterWalk = () => {
+    const { x: pitch, y: yaw } = new Euler().setFromQuaternion(camera.quaternion, "YXZ");
+    const { x, y, z } = camera.position;
+    walk = new FixedStep<State>({ position: [x, y, z], yaw, pitch });
+    reach = camera.position.distanceTo(controls.target);
+    controls.enabled = false;
+    input.clear();
+    document.body.dataset.mode = "walk";
+  };
+  const leaveWalk = () => {
+    walk = undefined;
+    const ahead = camera.getWorldDirection(new Vector3()).multiplyScalar(reach);
+    controls.target.copy(camera.position).add(ahead);
+    controls.enabled = true;
+    controls.update();
+    input.clear();
+    document.body.dataset.mode = "orbit";
+  };
+  canvas.addEventListener("click", () => {
+    if (walk !== undefined) return;
+    enterWalk();
+    // Without the lock (refused, or a headless browser) the keys still walk; only mouse look needs it.
+    canvas
+      .requestPointerLock()
+      .catch((error: unknown) => console.warn("pointer lock refused:", error));
+  });
+  document.addEventListener("pointerlockchange", () => {
+    if (walk !== undefined && document.pointerLockElement !== canvas) leaveWalk();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape" && walk !== undefined) leaveWalk();
+  });
+  document.body.dataset.mode = "orbit";
+
+  renderer.render(scene, camera);
+  start((elapsed) => {
+    if (walk !== undefined) {
+      const alpha = walk.advance(elapsed, (state) => step(state, input.sample(), DT, manifest));
+      const pose = interpolate(walk.previous, walk.current, alpha);
+      camera.position.set(...pose.position);
+      camera.rotation.set(pose.pitch, pose.yaw, 0, "YXZ");
+    }
+    renderer.render(scene, camera);
+  });
   return renderer.info.render.triangles;
 }
 

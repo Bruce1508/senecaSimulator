@@ -1,0 +1,120 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { DT, FixedStep, MAX_STEPS } from "./loop";
+import { type InputFrame, interpolate, type SimWorld, type State, step } from "./sim";
+
+const WORLD: SimWorld = { bounds: { min: [-500, -50, -500], max: [500, 200, 500] } };
+const START: State = { position: [10, 1.62, -20], yaw: 0.3, pitch: 0 };
+
+/** A deterministic 20 s recording that walks, strafes, runs and looks around. */
+const RECORDING: readonly InputFrame[] = Array.from({ length: 1200 }, (_, i) => ({
+  forward: [1, 1, 1, 0, -1][Math.floor(i / 97) % 5] ?? 0,
+  right: [0, 1, -1][Math.floor(i / 61) % 3] ?? 0,
+  run: Math.floor(i / 233) % 2 === 1,
+  yaw: 0.01 * Math.sin(i / 17),
+  pitch: 0.004 * Math.cos(i / 29),
+}));
+
+const replay = (frames: readonly InputFrame[]): State =>
+  frames.reduce((state, input) => step(state, input, DT, WORLD), START);
+
+/** Plays RECORDING through the loop at the given frame times (cycled); `check` sees every rendered frame. */
+function playThroughLoop(
+  frameSeconds: readonly number[],
+  check: (loop: FixedStep<State>, alpha: number) => void = () => {},
+): State {
+  const loop = new FixedStep(START);
+  let next = 0;
+  for (let k = 0; next < RECORDING.length; k++) {
+    const alpha = loop.advance(frameSeconds[k % frameSeconds.length] ?? 0, (state) => {
+      const input = RECORDING[next++];
+      return input === undefined ? state : step(state, input, DT, WORLD);
+    });
+    check(loop, alpha);
+  }
+  return loop.current;
+}
+
+const JITTER = [0.004, 0.016, 0.033, 0.09, 0.25, 0, 0.0167, 0.051];
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+test("runs one step per 1/60 s and carries the remainder to the next frame", () => {
+  const loop = new FixedStep(0);
+  const count = (state: number) => state + 1;
+  expect(loop.advance(DT * 2.5, count)).toBeCloseTo(0.5, 9);
+  expect(loop.current).toBe(2);
+  expect(loop.advance(DT * 0.75, count)).toBeCloseTo(0.25, 9);
+  expect(loop.current).toBe(3);
+});
+
+test("a long frame runs at most 5 steps and drops the excess", () => {
+  const loop = new FixedStep(0);
+  const count = (state: number) => state + 1;
+  const alpha = loop.advance(10, count);
+  expect(loop.current).toBe(MAX_STEPS);
+  expect(alpha).toBeGreaterThanOrEqual(0);
+  expect(alpha).toBeLessThan(1);
+  loop.advance(0, count);
+  expect(loop.current).toBe(MAX_STEPS);
+});
+
+test("a frame of 7.25 steps runs 5 and keeps only the quarter step", () => {
+  const loop = new FixedStep(0);
+  expect(loop.advance(DT * 7.25, (state) => state + 1)).toBeCloseTo(0.25, 9);
+  expect(loop.current).toBe(MAX_STEPS);
+});
+
+test("replaying a recording twice gives identical states", () => {
+  const first = replay(RECORDING);
+  expect(replay(RECORDING)).toStrictEqual(first);
+  expect(first).not.toStrictEqual(START);
+});
+
+test("a recording survives JSON and replays to the identical state", () => {
+  const parsed: InputFrame[] = JSON.parse(JSON.stringify(RECORDING));
+  expect(replay(parsed)).toStrictEqual(replay(RECORDING));
+});
+
+test("the final state does not depend on frame timing", () => {
+  const expected = replay(RECORDING);
+  expect(playThroughLoop([DT])).toStrictEqual(expected);
+  expect(playThroughLoop(JITTER)).toStrictEqual(expected);
+});
+
+test("step reads no clock and no randomness", () => {
+  const forbid = () => {
+    throw new Error("step() must not read a clock or randomness");
+  };
+  vi.spyOn(Math, "random").mockImplementation(forbid);
+  vi.spyOn(Date, "now").mockImplementation(forbid);
+  vi.spyOn(performance, "now").mockImplementation(forbid);
+  expect(() => replay(RECORDING)).not.toThrow();
+});
+
+test("the drawn pose stays between the previous and current states", () => {
+  let frames = 0;
+  playThroughLoop(JITTER, (loop, alpha) => {
+    frames++;
+    expect(alpha).toBeGreaterThanOrEqual(0);
+    expect(alpha).toBeLessThan(1);
+    const { previous, current } = loop;
+    const drawn = interpolate(previous, current, alpha);
+    const pairs: [number, number, number][] = [
+      [drawn.yaw, previous.yaw, current.yaw],
+      [drawn.pitch, previous.pitch, current.pitch],
+      ...drawn.position.map((v, i): [number, number, number] => [
+        v,
+        previous.position[i] ?? Number.NaN,
+        current.position[i] ?? Number.NaN,
+      ]),
+    ];
+    for (const [v, a, b] of pairs) {
+      expect(v).toBeGreaterThanOrEqual(Math.min(a, b));
+      expect(v).toBeLessThanOrEqual(Math.max(a, b));
+    }
+    expect(interpolate(previous, current, 0)).toStrictEqual(previous);
+  });
+  expect(frames).toBeGreaterThan(100);
+});
