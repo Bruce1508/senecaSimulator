@@ -103,3 +103,31 @@ for (const [name, file, edit, message] of refusals) {
     expect(seen.errors).toEqual([]);
   });
 }
+
+const environments: [string, string, string, string[]][] = [
+  [
+    "no WebGL",
+    "HTMLCanvasElement.prototype.getContext = () => null;",
+    "Error creating WebGL context",
+    ["console.error: THREE.WebGLRenderer: THREE.WebGLRenderer: Error creating WebGL context."],
+  ],
+  [
+    "no secure context",
+    "Object.defineProperty(crypto, 'subtle', { value: undefined });",
+    "the GLB sha256 check needs a secure context",
+    [],
+  ],
+];
+
+for (const [name, script, message, expectedErrors] of environments) {
+  test(`shows a visible error with ${name}`, async ({ page }) => {
+    const seen = record(page);
+    await page.addInitScript(script);
+
+    await page.goto("/");
+
+    await expect(page.getByRole("alert")).toContainText(message);
+    await expect(page.locator("body")).toHaveAttribute("data-state", "error");
+    expect(seen.errors).toEqual(expectedErrors);
+  });
+}

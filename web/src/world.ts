@@ -31,6 +31,11 @@ export async function loadWorld(base: URL): Promise<World> {
   }
   const assets = manifest.assets.filter((a) => a.role === "render");
   if (assets.length === 0) throw new Error("manifest.json lists no render asset");
+  if (crypto.subtle === undefined) {
+    throw new Error(
+      "the GLB sha256 check needs a secure context: open the page on localhost or https",
+    );
+  }
   const loader = new GLTFLoader();
   const scenes = await Promise.all(
     assets.map(async (asset) => {

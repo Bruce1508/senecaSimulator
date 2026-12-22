@@ -54,16 +54,14 @@ function view({ manifest, render }: World): number {
   return renderer.info.render.triangles;
 }
 
-loadWorld(new URL(".", window.location.href)).then(
-  (world) => {
-    document.body.dataset.triangles = String(view(world));
-    status.textContent = `world ${world.manifest.world_version}`;
-    document.body.dataset.state = "playing";
-    performance.mark("playable");
-  },
-  (error: unknown) => {
-    status.textContent = error instanceof Error ? error.message : String(error);
-    status.setAttribute("role", "alert");
-    document.body.dataset.state = "error";
-  },
-);
+try {
+  const world = await loadWorld(new URL(".", window.location.href));
+  document.body.dataset.triangles = String(view(world));
+  status.textContent = `world ${world.manifest.world_version}`;
+  document.body.dataset.state = "playing";
+  performance.mark("playable");
+} catch (error: unknown) {
+  status.textContent = error instanceof Error ? error.message : String(error);
+  status.setAttribute("role", "alert");
+  document.body.dataset.state = "error";
+}
