@@ -43,6 +43,14 @@
   - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`, G1–G4 and G8 unchanged): D_slice and E pass, 193.82 m, start error 0.00 m, endpoint 0.28 m, capsule clearance 0.413 m to solids and 12.38 m to construction, 0 m in either. A crosses 82.37 m of construction (fail); C ends 125.46 m short (rejected).
   - `make verify` exits 0: pytest 73 passed, Ruff clean, Playwright smoke 1 passed.
   - `navcheck` still runs on the research navscene; its "collision" hash is each scene file. M4 switches it to `collision.glb`.
+- **M4 is done.** PR #12 was squash-merged into `main` as `7f55fbb` on 2026-12-21, after CI passed (`python`, `web`) and the third independent review found no blocking issues (the first two found stale-input gaps, fixed in the PR). Measured on 2026-12-21 on one Mac (M-series):
+  - `navcheck.py` runs Recast (`navmesh_check.mjs`, Node deps from the lockfile) on `k_cite/collision.glb` with `navscene.recast_config(agent.json)`, and scores the path with `navscene.check_path` against the baked walls (`collision.walls`) and the construction sites. The research navscene is gone from `make navcheck`.
+  - Provenance: terrain, buildings and collision GLBs record the sha256 of the OSM, `crossval.json`, HRDEM window and `agent.json` they were baked from; collision refuses a terrain or buildings GLB from other inputs, `build` refuses a `collision.glb` from other inputs, and `check` rehashes all five inputs (N-04).
+  - CI: `test_navcheck.py` runs `make fixture-inputs bake navcheck` on the committed fixture `pipeline/tests/fixtures/navslice/` (858,903 bytes: OSM clip, gzipped DTM and DSM crops, slice `crossval.json`). Its bake has the same GLB geometry as the full data. With neither passages nor fence the baked path crosses 82.18 m of construction and `check` exits 1 (regression test).
+  - CI on Linux x86 found the fence top dipping between wall vertices (1 of 479 samples open): the fence wall is now densified to 0.5 m.
+  - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`): `collision.glb` 109,130 vertices, 173,230 triangles, sha256 `140991bb…`; fence 0 of 479 open, seam 0 of 1,888 open. Recast 3,580 polygons; path 193.87 m, start error 0.00 m, endpoint 0.35 m, 0 m in construction and solids, capsule clearance 0.459 m.
+  - `make verify` exits 0: pytest 77 passed, Ruff clean, Playwright smoke 1 passed.
+  - Low-severity review notes, not fixed: `fixture-inputs` accepts `DATA=../data` if typed; `navmesh_check.mjs` does not bound-check indices; `navcheck.py` runs `check` for an unknown subcommand.
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-15 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
@@ -132,7 +140,7 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4.** Next engineering action: M4, Recast on the baked `collision.glb` with the same `check_path` and same-run hashes. M7–M8 can run in parallel with M2–M5.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5.** Next engineering action: M5 (see the plan); not started. M7–M8 can run in parallel with M2–M5.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
@@ -148,5 +156,4 @@ From Phase 2.5 (measured unless marked):
 - Device performance: the timings come from one Mac run.
 - The licence of OSM2World. GitHub's licence field says MIT; confirm it before any use.
 - `analyze.py`, `crossval.py` and `conflicts.py` print Shapely 2.2 `shapely.ops.transform` deprecation warnings. Behaviour is unaffected; migrate them when those stages are rewritten for the bake.
-- `navscene.py` still uses its own envelope-centred frame, not the world origin. It is the research scene, replaced by baked collision in M4.
 - `research/validation/experiments/node_modules/` and `.venv-validation/` are leftover local folders (ignored by Git) and can be deleted.
