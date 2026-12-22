@@ -32,14 +32,16 @@ With the collision GLB loaded and its BVH built (M8), measured 2026-12-22 on the
 - BVH build (the `bvh` measure), real bake collision of 173,230 triangles, production build in Playwright Chromium headless, 7 loads without throttling: 35.1–44.0 ms, median 36.6 ms;
 - `step()` on the real bake in the dev server (Chromium, unminified), 19,200 steps of running into walls and the fence: p95 0.40–0.50 ms, max 1.0 ms.
 
-Perf replay with the M11 environment (sun, one 2048² shadow map, sky, fog, 194 instanced trees, hoarding), measured 2026-12-22 on an Apple M4 Pro, 24 GB (macOS 26.6.2), **not the reference M1**. Command: `npm run perf` (Playwright 1.66.1 headless Chromium 161 with ANGLE Metal on the M4 Pro GPU, page cross-origin isolated for a 5 µs clock). It replays the M9 route 3 times on the real bake (world `c63de3bee49d86ed`) at 1440×900, DPR 2, canvas 2160×1350. Worst of the 3 runs; full numbers in `web/perf_report.json`:
-- frame time: p95 16.67 ms, p99 16.67 ms (every run vsync-locked at 60 Hz; max 150 ms, once, at load);
-- step: p95 0.20 ms;
-- draw calls: 25, of which 12 in the shadow pass; triangles: 218,625;
-- GPU memory: 21.2 MB (4.4 MB geometry, 16.8 MB shadow map); JS heap: 19.3 MB;
-- world: 6,795,028 bytes uncompressed; JS: 192,798 bytes gzipped.
+Perf replay with the M11 environment (sun with one 2048² shadow map re-rendered only when its box moves a 9.4 m step, the sky baked once into a cube map, fog, 194 instanced trees, hoarding), measured 2026-12-22 at commit `a3f000f` on an Apple M4 Pro, 24 GB (macOS 26.6.2), **not the reference M1**. Command: `npm run perf` (Playwright 1.66.1 headless Chromium 161 with ANGLE Metal on the M4 Pro GPU, page cross-origin isolated for a 5 µs clock). It replays the M9 route 3 times on the real bake (world `c63de3bee49d86ed`) at 1440×900, DPR 2, canvas 2160×1350. Worst of the 3 runs; full numbers in `web/perf_report.json`:
+- frame time: p95 16.67 ms, p99 16.67 ms (every run vsync-locked at 60 Hz; max 133 ms, once, at load);
+- step: p95 0.21 ms;
+- draw calls: 25; shadow pass: 11 draw calls on the frames that re-render it (0 on the others); triangles: 218,625;
+- GPU memory: 21.2 MB (4.4 MB geometry, 16.8 MB shadow map); JS heap: 18.2 MB;
+- world: 6,795,028 bytes uncompressed; JS: 192,904 bytes gzipped.
 
 All within budget on the M4 Pro. The M11 acceptance, `perf_report.json` from the reference M1, is still open: run `npm run perf` on an M1 MacBook Air and commit its report. Headless Chromium without the Metal flags draws with SwiftShader on the CPU (frame p95 317–333 ms in a first run); the replay now refuses a software renderer.
+
+CI renders with SwiftShader too, and the replay advances at most 5 steps a frame, so render cost there stretches the route test's wall time. Drawing the Preetham sky per pixel and the shadow pass every frame made it outrun its 270 s timeout on CI; with the sky cube and the stepped shadow map the route takes 68.3 s locally under SwiftShader, against 88.8 s before (79.2 s without shadows, 67.5 s without the sky).
 
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
