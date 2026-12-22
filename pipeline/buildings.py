@@ -35,7 +35,8 @@ MIN_TIER_PX = 25
 ERODE_M = 1.0
 SKIRT_M = 0.5
 ROOF_NDSM_M, ROOF_ROUGH_M, SHIFT_PX = 2.5, 0.25, 5
-G1 = {"shift_m": 1.5}
+# min_iou: a shift is only meaningful where the footprints actually meet the roofs; the slice measures 0.638.
+G1 = {"shift_m": 1.5, "min_iou": 0.5}
 G2 = {"roof_minus_dsm_p50_m": 1.0, "flat_spread_m": 1.5}
 G3 = {"base_minus_dtm_p10_m": 0.5}
 G8 = {"area_error_m2": 0.1, "min_hole_m2": 0.01}
@@ -168,6 +169,8 @@ def footprints(osm, area):
         if t["building"] in conflicts.ROOF_BUILDINGS:
             raise ValueError(f"building {i} is a {t['building']}: walk-under roofs are not baked as solid prisms")
         clip = shapely.union_all([p for p in shapely.get_parts(g.intersection(area)) if p.geom_type == "Polygon"])
+        if clip.area < 1.0:  # under one lidar pixel: a sliver from the lon/lat round trip, nothing to bake
+            continue
         out.append((i, clip, t, clip.area / g.area))
     return out
 
@@ -215,7 +218,7 @@ def g1(footprints, dtm, dsm, T, area, sites):
         "best_shift_m": round(shift, 2),
         "roof_px": int(lidar.sum()),
         "threshold": G1,
-        "pass": bool(lidar.any() and fm.any() and shift <= G1["shift_m"]),
+        "pass": bool(best >= G1["min_iou"] and shift <= G1["shift_m"]),
     }
 
 
@@ -242,7 +245,8 @@ def g2(baked, dsm, T):
         "tiers": len(rows),
         "flat_tiers": len(flat),
         "flat_area_m2": round(sum(r["area_m2"] for r in flat), 1),
-        "untested_small_tiers": sum("flat" not in r for r in rows),
+        "sloped_tiers": sum(r.get("flat") is False for r in rows),
+        "small_tiers": sum("flat" not in r for r in rows),
         "max_abs_error_m": worst,
         "threshold": G2,
         "pass": bool(flat) and worst <= G2["roof_minus_dsm_p50_m"],

@@ -88,6 +88,12 @@ def test_g1_fails_on_footprints_shifted_3_m():
     assert not g["pass"] and g["best_shift_m"] > 2.5 and g["best_shift_east_m"] < -2.5
 
 
+def test_g1_fails_when_footprints_miss_the_roofs_entirely():
+    dtm, dsm, T, _ = lidar()
+    g = buildings.g1(shapely.affinity.translate(FOOT, 45.0, 0.0), dtm, dsm, T, AREA, None)
+    assert not g["pass"] and g["best_iou"] < buildings.G1["min_iou"], "every shift ties at IoU 0; a 0 m shift there means nothing"
+
+
 def test_g2_fails_when_a_roof_is_1_2_m_off_and_reports_sloped_tiers_without_holding_them(tmp_path):
     (_, pos, tri, _), _, dsm, T = bake(tmp_path)
     pos[np.isclose(pos[:, 1], 191.0 - frame.ORIGIN_H), 1] += 1.2
@@ -163,5 +169,9 @@ def test_main_writes_buildings_glb_and_the_checks(tmp_path):
 
 def test_footprints_refuse_a_walk_under_roof(tmp_path):
     osm, _, _ = write_inputs(tmp_path, ("7", shapely.Polygon(FOOT.exterior), {"building": "roof"}))
+    touching = shapely.box(E0 + 50, N0, E0 + 60, N0 + 10)
+    (tmp_path / "t").mkdir()
+    touch, _, _ = write_inputs(tmp_path / "t", ("8", touching, {"building": "yes"}))
+    assert buildings.footprints(osmgeom.load(touch), AREA) == [], "a footprint that only touches the slice has nothing to bake"
     with pytest.raises(ValueError, match="walk-under roofs"):
         buildings.footprints(osmgeom.load(osm), AREA)
