@@ -107,7 +107,13 @@ function pushOut(feet: Vector3, world: SimWorld): { ground: boolean; free: boole
       triangle.needsUpdate = true;
       const distance = triangle.closestPointToSegment(segment, onTriangle, onCapsule);
       if (distance >= r) continue;
-      normal.subVectors(onCapsule, onTriangle).normalize();
+      if (distance > EPS) normal.subVectors(onCapsule, onTriangle).normalize();
+      else {
+        // The axis crosses the triangle, so the closest points coincide: push to the side holding the axis' middle.
+        triangle.getNormal(normal);
+        if (normal.dot(push.addVectors(segment.start, segment.end).multiplyScalar(0.5).sub(onTriangle)) < 0)
+          normal.negate();
+      }
       const depth = r - distance;
       if (normal.y >= cos - EPS) {
         ground = true;

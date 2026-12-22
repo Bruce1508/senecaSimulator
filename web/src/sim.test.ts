@@ -211,6 +211,12 @@ test("walking slantwise into a wall slides along it", () => {
   expect(x).toBeGreaterThan(2);
 });
 
+test("a capsule whose axis crosses a floor rises onto it instead of freezing", () => {
+  const settled = hold(FLAT, IDLE, 60, standing([0, -0.5, 0], false));
+  expectFeet(settled, [0, 0, 0], 3);
+  expect(settled.grounded).toBe(true);
+});
+
 test("a fall from 40 m stops on a roof of no thickness", () => {
   const world = syntheticWorld(level(0, -5, 5, -5, 5));
   const landed = hold(world, IDLE, seconds(5), standing([0, 40, 0], false));
