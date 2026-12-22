@@ -1,11 +1,12 @@
 """manifest.json (schema 1): the one file the browser loads, written next to the baked GLBs and validated against contracts/manifest.schema.json.
 
-python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <out_dir>
+python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <navcheck.json> <out_dir>
 
 Lists terrain.glb, buildings.glb and collision.glb from out_dir with their size, sha256 and source ids, the construction fence line, the player from
 agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). It refuses a
-GLB node that records other bake inputs than this run, a bake_report.json entry whose size or sha256 is not the GLB's, a failed bake check, a source
-id missing from sources.json, and a manifest the schema rejects. world_version is the sha256 of the rest of the manifest, so a re-bake of the same
+GLB node that records other bake inputs than this run, a bake_report.json entry whose size or sha256 is not the GLB's, a failed bake check, a
+navcheck.json that failed or was computed on other inputs or another collision.glb, a source id missing from sources.json, and a manifest the
+schema rejects. world_version is the sha256 of the rest of the manifest, so a re-bake of the same
 inputs gives the same version.
 """
 
@@ -62,11 +63,20 @@ def fences(osm, crossval_path, height):
     return out
 
 
-def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, out_dir):
+def route_passed(navcheck_path, inputs):
+    r = json.load(open(navcheck_path))
+    if r["inputs"] != inputs:
+        raise ValueError(f"stale {navcheck_path}: not computed on this run's inputs and collision.glb; re-run make navcheck")
+    if not r["k_cite"]["pass"]:
+        raise ValueError(f"{navcheck_path}: the K/CITE route fails, so the world gets no manifest")
+
+
+def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck_path, out_dir):
     inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
     report = json.load(open(f"{out_dir}/bake_report.json"))
     agent = json.load(open(agent_path))
     assets, positions = zip(*(asset(out_dir, name, role, report, inputs) for name, role in ASSETS), strict=True)
+    route_passed(navcheck_path, {**inputs, "collision": next(a["sha256"] for a in assets if a["id"] == "collision")})
     pins = {s["id"]: s for s in json.load(open(sources_path))}
     cited = sorted({s for a in assets for s in a["sources"]})
     missing = [s for s in cited if s not in pins]
@@ -88,8 +98,8 @@ def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, out_dir)
     return manifest
 
 
-def main(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, out_dir):
-    manifest = build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, out_dir)
+def main(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck_path, out_dir):
+    manifest = build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck_path, out_dir)
     json.dump(manifest, open(f"{out_dir}/manifest.json", "w"), indent=1)
     print("manifest", manifest["world_version"], {a["id"]: a["sha256"][:12] for a in manifest["assets"]}, "fences", len(manifest["fences"]))
     return 0
