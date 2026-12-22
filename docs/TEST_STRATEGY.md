@@ -20,7 +20,7 @@ Both are **open**. Do not tag `v0.1.0` until both pass, unless the owner says so
 Prepare, on the Mac that will be used: `make install`, then `make -C pipeline fetch process bake navcheck`.
 
 1. **Performance, on the reference M1 MacBook Air** (M11's acceptance): plugged in, other apps closed, run `npm --prefix web run perf`. Commit `web/perf_report.json`; `device.is_reference_device` must be `true` and the command must exit 0.
-2. **Playtest:** run `npm --prefix web run build -- --mode bake`, then `npm --prefix web run preview`, and open the printed address in Safari or Chrome. Use 3 people who have not seen the project. Say only "walk to the CITE building", then give no help. Reload the page for each person. Time each run with a stopwatch, from the world appearing to the arrival card: a tester passes under 5:00. Do not use the card's time for this, because it stops in the map view (Escape). A run does not count if a click in the map view moved them closer to the goal. Record for each, with no names: browser, stopwatch time, where they got stuck.
+2. **Playtest:** run `npm --prefix web run build -- --mode bake`, then `npm --prefix web run preview`, and open the printed address in Safari or Chrome. Use 3 people who have not seen the project. Say only "walk to the CITE building", then give no help. Reload the page for each person. Time each run with a stopwatch, from the world appearing to the arrival card: a tester passes under 5:00. Do not use the card's time for this, because it stops in the map view (Escape). A run does not count if they clicked in the map view to move: take another person. Record for each, with no names: browser, stopwatch time, where they got stuck.
 
 ## Controller cases (Vitest, synthetic geometry)
 
