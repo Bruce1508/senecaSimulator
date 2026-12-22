@@ -88,8 +88,15 @@
   - Real bake, `make -C pipeline fetch process bake navcheck` exit 0 (11 pins `ok`, G1–G8 pass, manifest `374f0dbfba5f6205`): Vitest and Playwright route tests pass with the same score; the owner got the screenshot at the goal.
   - `make verify` exits 0: pytest 96 passed, Ruff clean, Vitest 72 passed, Playwright 14 passed.
   - Review notes left as they are: the score does not require a passage (as `check_path`); a way crossing one footprint twice would list its passage twice; `npm run e2e` needs `make slice` first (documented).
-- Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6) and walks it on the fixed-step loop (M7) with the capsule controller against `collision.glb` (M8), from the baked spawn to the K/CITE entrance on a recorded route (M9).
-- **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-19 are in [DECISIONS.md](../docs/DECISIONS.md).
+- **M10 is done.** PR #25 was squash-merged into `main` as `c00240b` on 2026-12-22, after CI passed (`python`, `web`) and independent reviews. The reviews found no blocking bug; the weak guards they named were closed in the PR with tests that fail when the guard is removed (inclusive 2 m radius, the contrast helper on known pairs, Escape on the completion card keeping walk mode). Measured on 2026-12-22 on one Mac (Apple M4 Pro):
+  - Contract: `manifest.json` schema 1.2.0 adds an optional `gameplay.arrival_m` (2.0 m, `pipeline/manifest.py` `ARRIVAL_M`). `isManifest` now also checks `sources` (id, non-empty licence, https url, sha256). The `hrdem` licence names NRCan HRDEM and the TRCA-GTA 2023 lidar under OGL-Canada.
+  - `web/src/objective.ts`: `play` wraps `step`, counts steps and latches `arrived_step` the first step the feet are within `arrival_m` of the goal (3D, inclusive), inside the fixed step; no clock or DOM (D-20). `web/src/hud.ts` shows the distance, opens the completion card (time from steps at 60 Hz) and the attribution dialog (every manifest source and licence), both native `<dialog>`s reachable by keyboard.
+  - The M9 recording arrives at step 3,837 (1:03.95); the snapshot gains only `arrived_step`. Playwright asserts the distance, the card, the step count and time, the attribution list, keyboard paths and WCAG AA contrast, on the synthetic world and the navslice fixture (no download).
+  - Real bake, `make -C pipeline fetch process bake navcheck` exit 0 (11 pins `ok`, manifest `c1b6444dacad3c25`, GLB hashes unchanged): Vitest and Playwright route tests pass with the same score; the owner got screenshots of the completion card and the attribution screen.
+  - `make verify` exits 0 before the review fixes (pytest 98, Vitest 84, Playwright 15); after them Vitest 85 and the Chromium project 13 passed locally, and CI ran the full gate on the merged head.
+  - Known gaps, left as they are: a click on the orbit view still stands the player anywhere (the M7/M8 debug orbit), so a player can teleport near the goal; the time keeps counting from the spawn, but that arrival is not walked. WebKit E2E is not run (M12).
+- Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6) and walks it on the fixed-step loop (M7) with the capsule controller against `collision.glb` (M8), from the baked spawn to the K/CITE entrance on a recorded route (M9), with a distance readout, an arrival card timed in simulation steps, and an attribution screen (M10).
+- **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-20 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
 - Phase 3 navmesh findings (`validation/results/navcheck.json`, now `make -C pipeline navcheck`):
 
@@ -177,7 +184,7 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done).** Next engineering action: M10; see the plan.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done).** Next engineering action: M11; see the plan.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
