@@ -152,9 +152,11 @@ test("a click enters walk mode, W walks the view, Escape returns to orbit", asyn
   await page.goto("/");
   await expect(body).toHaveAttribute("data-state", "playing");
   await expect(body).toHaveAttribute("data-mode", "orbit");
+  const orbit = await settled();
   await canvas.click();
   await expect(body).toHaveAttribute("data-mode", "walk");
   const before = await settled();
+  expect(before.equals(orbit), "entering walk mode must not move the view").toBe(true);
 
   await page.keyboard.down("KeyW");
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
@@ -163,6 +165,19 @@ test("a click enters walk mode, W walks the view, Escape returns to orbit", asyn
   expect(walked.equals(before)).toBe(false);
 
   await page.keyboard.press("Escape");
+  await expect(body).toHaveAttribute("data-mode", "orbit");
+  expect(seen.errors).toEqual([]);
+});
+
+test("an orbit drag stays in orbit mode", async ({ page }) => {
+  const seen = record(page);
+  const body = page.locator("body");
+  await page.goto("/");
+  await expect(body).toHaveAttribute("data-state", "playing");
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(520, 340, { steps: 8 });
+  await page.mouse.up();
   await expect(body).toHaveAttribute("data-mode", "orbit");
   expect(seen.errors).toEqual([]);
 });

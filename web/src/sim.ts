@@ -30,9 +30,9 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v
 
 /**
  * Advances the pose by `dt` seconds. Pure and deterministic: no clock, randomness or DOM.
- * Until the capsule controller (M8) it moves along the view direction without collision, inside the world bounds.
+ * Until the capsule controller (M8) it moves along the view direction without collision, so `world` is not read yet.
  */
-export function step(state: State, input: InputFrame, dt: number, world: SimWorld): State {
+export function step(state: State, input: InputFrame, dt: number, _world: SimWorld): State {
   const yaw = state.yaw + input.yaw;
   const pitch = clamp(state.pitch + input.pitch, -MAX_PITCH, MAX_PITCH);
   const keys = Math.hypot(input.forward, input.right);
@@ -43,12 +43,11 @@ export function step(state: State, input: InputFrame, dt: number, world: SimWorl
   const cosYaw = Math.cos(yaw);
   const cosPitch = Math.cos(pitch);
   const [x, y, z] = state.position;
-  const { min, max } = world.bounds;
   return {
     position: [
-      clamp(x - sinYaw * cosPitch * f + cosYaw * r, min[0], max[0]),
-      clamp(y + Math.sin(pitch) * f, min[1], max[1]),
-      clamp(z - cosYaw * cosPitch * f - sinYaw * r, min[2], max[2]),
+      x - sinYaw * cosPitch * f + cosYaw * r,
+      y + Math.sin(pitch) * f,
+      z - cosYaw * cosPitch * f - sinYaw * r,
     ],
     yaw,
     pitch,

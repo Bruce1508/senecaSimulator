@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { Input, LOOK_RAD_PER_PX } from "./input";
 import { DT, FixedStep, MAX_STEPS } from "./loop";
 import { type InputFrame, interpolate, type SimWorld, type State, step } from "./sim";
 
@@ -77,10 +78,33 @@ test("a recording survives JSON and replays to the identical state", () => {
   expect(replay(parsed)).toStrictEqual(replay(RECORDING));
 });
 
-test("the final state does not depend on frame timing", () => {
+test("plays every recorded step exactly once, whatever the frame timing", () => {
   const expected = replay(RECORDING);
   expect(playThroughLoop([DT])).toStrictEqual(expected);
   expect(playThroughLoop(JITTER)).toStrictEqual(expected);
+});
+
+test("a frame that runs 5 steps turns the view by the mouse movement once", () => {
+  const input = new Input();
+  input.look(100, -50);
+  input.key("KeyW", true);
+  const loop = new FixedStep(START);
+  loop.advance(DT * 5.5, (state) => step(state, input.sample(), DT, WORLD));
+  expect(loop.current.yaw).toBe(START.yaw - 100 * LOOK_RAD_PER_PX);
+  expect(loop.current.pitch).toBe(START.pitch + 50 * LOOK_RAD_PER_PX);
+  const once = step(START, { forward: 1, right: 0, run: false, yaw: 0, pitch: 0 }, DT, WORLD);
+  expect(
+    Math.hypot(...loop.current.position.map((v, i) => v - (START.position[i] ?? 0))),
+  ).toBeCloseTo(5 * Math.hypot(...once.position.map((v, i) => v - (START.position[i] ?? 0))), 12);
+});
+
+test("interpolation is linear in alpha", () => {
+  const a: State = { position: [0, 2, -4], yaw: 1, pitch: -0.2 };
+  const b: State = { position: [2, 4, 0], yaw: 2, pitch: 0.2 };
+  const mid = interpolate(a, b, 0.5);
+  expect(mid.position).toEqual([1, 3, -2]);
+  expect(mid.yaw).toBe(1.5);
+  expect(mid.pitch).toBeCloseTo(0, 15);
 });
 
 test("step reads no clock and no randomness", () => {

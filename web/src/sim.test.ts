@@ -40,9 +40,7 @@ test("looking up walks up the view direction", () => {
   expect(z).toBeCloseTo((-WALK_MPS * Math.sqrt(3)) / 2, 12);
 });
 
-test("keeps the pose inside the world bounds and pitch short of straight up or down", () => {
-  const far = hold({ ...IDLE, forward: 1, right: -1, run: true }, 60 * 60);
-  expect(far.position).toEqual([-50, 1.62, -50]);
+test("keeps pitch short of straight up or down", () => {
   expect(step(START, { ...IDLE, pitch: 10 }, DT, WORLD).pitch).toBeLessThan(Math.PI / 2);
   expect(step(START, { ...IDLE, pitch: -10 }, DT, WORLD).pitch).toBeGreaterThan(-Math.PI / 2);
 });

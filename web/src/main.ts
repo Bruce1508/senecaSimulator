@@ -15,6 +15,9 @@ import { DT, FixedStep, start } from "./loop";
 import { interpolate, type State, step } from "./sim";
 import { loadWorld, type World } from "./world";
 
+/** A press that moves further than this before release is an orbit drag, not a click into walk mode. */
+const CLICK_SLOP_PX = 4;
+
 const status = document.querySelector<HTMLElement>("#status");
 if (status === null) throw new Error("index.html has no #status element");
 document.body.dataset.state = "loading";
@@ -51,10 +54,13 @@ function view({ manifest, render }: World): number {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(centre);
   controls.update();
+  const draw = () => renderer.render(scene, camera);
+  controls.addEventListener("change", draw);
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    draw();
   });
 
   const input = new Input();
@@ -83,33 +89,40 @@ function view({ manifest, render }: World): number {
     controls.enabled = true;
     controls.update();
     input.clear();
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
     document.body.dataset.mode = "orbit";
   };
-  canvas.addEventListener("click", () => {
-    if (walk !== undefined) return;
+  let pressedAt: [number, number] = [0, 0];
+  canvas.addEventListener("pointerdown", (e) => {
+    pressedAt = [e.clientX, e.clientY];
+  });
+  canvas.addEventListener("click", (e) => {
+    const [x, y] = pressedAt;
+    if (walk !== undefined || Math.hypot(e.clientX - x, e.clientY - y) > CLICK_SLOP_PX) return;
     enterWalk();
     // Without the lock (refused, or a headless browser) the keys still walk; only mouse look needs it.
-    canvas
-      .requestPointerLock()
-      .catch((error: unknown) => console.warn("pointer lock refused:", error));
+    Promise.resolve(canvas.requestPointerLock()).catch((error: unknown) =>
+      console.warn("pointer lock refused:", error),
+    );
   });
   document.addEventListener("pointerlockchange", () => {
-    if (walk !== undefined && document.pointerLockElement !== canvas) leaveWalk();
+    const locked = document.pointerLockElement === canvas;
+    if (locked && walk === undefined) document.exitPointerLock();
+    else if (!locked && walk !== undefined) leaveWalk();
   });
   window.addEventListener("keydown", (e) => {
     if (e.code === "Escape" && walk !== undefined) leaveWalk();
   });
   document.body.dataset.mode = "orbit";
 
-  renderer.render(scene, camera);
+  draw();
   start((elapsed) => {
-    if (walk !== undefined) {
-      const alpha = walk.advance(elapsed, (state) => step(state, input.sample(), DT, manifest));
-      const pose = interpolate(walk.previous, walk.current, alpha);
-      camera.position.set(...pose.position);
-      camera.rotation.set(pose.pitch, pose.yaw, 0, "YXZ");
-    }
-    renderer.render(scene, camera);
+    if (walk === undefined) return;
+    const alpha = walk.advance(elapsed, (state) => step(state, input.sample(), DT, manifest));
+    const pose = interpolate(walk.previous, walk.current, alpha);
+    camera.position.set(...pose.position);
+    camera.rotation.set(pose.pitch, pose.yaw, 0, "YXZ");
+    draw();
   });
   return renderer.info.render.triangles;
 }
