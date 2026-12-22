@@ -174,10 +174,17 @@ def passage_ways(osm, area):
     return out
 
 
+def through(poly, ways):
+    """The ways that run through a footprint; one that only touches it at a point is left out."""
+    return [w for w in ways if w[1].intersection(poly).length > 0]
+
+
 def corridor(poly, ways, passage):
-    """The passage corridors through a footprint, or None; passage is agent.json's passage block."""
-    mine = [(line, tags) for _, line, tags in ways if line.intersects(poly)]
-    return polygons(navscene.corridors(poly, mine, passage["default_width_m"])) if mine else None
+    """The passage corridors through a footprint, or None when there are none or they have no area; passage is agent.json's passage block."""
+    mine = [(line, tags) for _, line, tags in through(poly, ways)]
+    cut = navscene.corridors(poly, mine, passage["default_width_m"]) if mine else None
+    cut = polygons(cut) if cut is not None else None
+    return cut if cut is not None and not cut.is_empty else None
 
 
 def merge(parts):
@@ -199,7 +206,7 @@ def building(poly, dtm, dsm, T, ways=(), passage=None):
         ceiling = under + passage["clearance_m"]
         pieces = [(polygons(p.difference(cut)), bottom, top, False) for p, top in ts]
         pieces += [(polygons(p.intersection(cut)), ceiling, max(top, ceiling + 0.5), True) for p, top in ts]
-        ids = [wid for wid, line, _ in ways if line.intersects(poly)]
+        ids = [wid for wid, _, _ in through(poly, ways)]
         carved = {"way_ids": ids, "floor_max_m": round(under, 3), "ceiling_m": round(ceiling, 3), "area_m2": round(cut.intersection(poly).area, 1)}
     pos, tri = merge([prism(g, lo, hi, floor) for g, lo, hi, floor in pieces if not g.is_empty])
     return {"base": base, "bottom": bottom, "tiers": ts, "passage": carved, "pos": pos, "tri": tri}

@@ -8,7 +8,7 @@ read it back and cast segments into it:
 - passages: across each carved passage, 2 x navmesh erosion + 0.2 m is clear at the player's heights, and nothing within player height + 0.5 m of the floor;
 - fence: segments across the site boundary, from SEAM_M up to fence height - 0.1 m, are all blocked;
 - seam: a segment SEAM_M above the ground across every building wall is blocked, so the capsule cannot pass under a wall.
-Fence and seam segments are cast at the buildings and fence only: on a slope the terrain itself would block them and hide a gap.
+Fence segments are cast at the fence alone and seam segments at the buildings and fence: on a slope the terrain would block them and hide a gap.
 The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
 """
 
@@ -177,10 +177,10 @@ def main(osm_path, crossval_path, agent_path, out_dir):
     for i, poly, _, _ in buildings.footprints(osm, area):
         cut = buildings.corridor(poly, ways, agent["passage"])
         walls.append(poly if cut is None else poly.difference(cut))
-        carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in ways if cut is not None and line.intersects(poly)]
+        carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in buildings.through(poly, ways)] if cut is not None else []
     checks = {
         "passages": check_passages(pos, tri, carved, ground, agent),
-        "fence": check_fence(pos, solid, lines, ground, agent["fence_height_m"]),
+        "fence": check_fence(pos, tri[len(tri) - len(ftri) :], lines, ground, agent["fence_height_m"]),
         "seam": check_seam(pos, solid, shapely.union_all(walls).boundary, ground),
     }
     with open(path, "rb") as f:

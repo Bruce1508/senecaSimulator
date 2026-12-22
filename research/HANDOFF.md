@@ -34,7 +34,7 @@
   - **Passages:** the two tagged public passages in the slice are carved: way 1227543906 through 703666025 (3.37 m, slab at 175.04 m, 3.0 m above the highest ground) and way 1228588848 through 1068689376 (5.34 m, slab at 174.97 m). Cast checks: 1.0 m clear at 0.40, 1.0 and 1.75 m and nothing within 2.25 m overhead, on all 16 samples.
   - **Fence:** 479.4 m of construction boundary inside the slice; all 479 samples blocked at 0.05, 1.25 and 2.4 m above the terrain. **Seam:** 1,888 samples across building walls 0.05 m above the terrain, 0 open.
   - **`collision.glb`:** 100,359 vertices, 169,471 triangles, 3,238,784 bytes, sha256 `2f12c0e5…0fc3651f`. Khronos glTF validator 0 errors, 0 warnings on all three GLBs; `terrain.glb` is byte-identical to M2.
-  - `make verify` exits 0: pytest 67 passed, Ruff clean, Playwright smoke 1 passed. Each new check failed under a targeted mutation (no carving, no access filter, no slab floor, unbounded segments, fence without skirt).
+  - `make verify` exits 0: pytest 68 passed, Ruff clean, Playwright smoke 1 passed. Each new check failed under a targeted mutation (no carving, no access filter, no slab floor, unbounded segments, fence without skirt).
   - Not done: approved untagged pass-throughs (`passages.json`) are not carved; the fence is not yet in a manifest (M5).
 - The review's other navigation defects (N-01–N-04) remain open and block M4. They are in [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md).
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.

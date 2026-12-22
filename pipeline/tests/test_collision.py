@@ -58,6 +58,12 @@ def test_passage_ways_are_only_tagged_public_footways(scene):
     assert [w for w, _, _ in ways] == ["21"], "a private, an untagged and a non-footway passage are never carved"
 
 
+def test_a_way_that_only_touches_a_footprint_or_has_no_width_carves_nothing():
+    corner = shapely.LineString([(E0 + 20, N0 + 15), (E0 + 30, N0 + 25)])
+    assert buildings.corridor(FOOT, [("25", corner, TUNNEL)], AGENT["passage"]) is None, "touching a corner is not passing through"
+    assert buildings.corridor(FOOT, [("26", PASSAGE, TUNNEL | {"width": "0"})], AGENT["passage"]) is None, "a zero-width corridor is no corridor"
+
+
 def test_bake_carves_the_passage_and_every_collision_check_passes(scene):
     out = scene["out"]
     report = json.loads((out / "bake_report.json").read_text())
