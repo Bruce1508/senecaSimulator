@@ -134,9 +134,9 @@ def test_stairs_are_walked_on_a_ramp_over_every_nosing_and_curbs_drop_at_a_cross
     g = ground.Ground(*terrain_mesh(), AREA)
     _, _, solid, flights = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), ground.NOWHERE)
     assert len(flights["stairs"].tops) == 6
-    assert collision.check_stairs(*walked(terrain_mesh(), solid), flights, 40)["pass"], "a foot must never sink into a tread"
+    assert collision.check_stairs(*walked(terrain_mesh(), solid), flights, 40, 1)["pass"], "a foot must never sink into a tread"
     drawn = np.concatenate([np.concatenate(terrain_mesh()[0][terrain_mesh()[1]])]).reshape(-1, 3)
-    assert not collision.check_stairs(drawn, np.arange(len(drawn)).reshape(-1, 3), flights, 40)["pass"], "the lidar ramp alone runs under the treads"
+    assert not collision.check_stairs(drawn, np.arange(len(drawn)).reshape(-1, 3), flights, 40, 1)["pass"], "the lidar ramp alone runs under the treads"
     near = lambda s, p: (np.hypot(*(np.concatenate(s.pos)[:, [0, 2]] - p).T) < 1.0).any()
     crossed = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), shapely.LineString([(10, 15), (18, 15)]))[2]
     assert near(solid, [14.4, 15]) and not near(crossed, [14.4, 15]), "a mapped walkway crosses at a dropped curb"
@@ -177,13 +177,14 @@ def test_the_curb_and_seating_checks_fail_when_the_solids_lack_them():
         pos, tri = (np.concatenate(solid.pos), np.concatenate(solid.tri)) if solid.count else (np.zeros((0, 3)), np.zeros((0, 3), int))
         flights = ground.structures({"features": [seats]}, AREA, g, road, ground.NOWHERE)[3]
         strip = ground.curb_strip({"features": [lot]}, AREA, road, ground.NOWHERE)
-        return collision.check_curbs(pos, tri, strip, lot["curb"], height), collision.check_seating(pos, tri, flights)
+        return collision.check_curbs(pos, tri, strip, lot["curb"], height, 1), collision.check_seating(pos, tri, flights, 1)
 
     curbs, tiers = checks(lot, seats)
     assert curbs["pass"] and curbs["samples"] > 50 and tiers["pass"] and tiers["samples"] == 15, (curbs, tiers)
     assert not checks(seats)[0]["pass"], "the road's curb is missing from the solids"
     assert not checks(lot)[1]["pass"], "the seating tiers are missing from the solids"
-    assert not collision.check_seating(tpos, ttri, {})["pass"], "a check with nothing to sample must not pass"
+    assert not collision.check_seating(tpos, ttri, {}, 1)["pass"], "a flight of the layout that was not built must fail"
+    assert not collision.check_stairs(tpos, ttri, {}, 40, 1)["pass"], "a stair of the layout that was not built must fail"
 
 
 def test_the_lawn_fades_out_over_open_ground_only(built):
@@ -218,7 +219,7 @@ def test_stairs_on_ground_that_slopes_across_them_start_and_end_without_a_ledge(
     pos = pos + np.stack([0 * pos[:, 0], 0.15 * pos[:, 2], 0 * pos[:, 0]], 1)
     g = ground.Ground(pos, tri, AREA)
     _, _, solid, flights = ground.structures(LAYOUT, AREA, g, ground.NOWHERE, ground.NOWHERE)
-    result = collision.check_stairs(*walked((pos, tri), solid), flights, 40)
+    result = collision.check_stairs(*walked((pos, tri), solid), flights, 40, 1)
     assert result["pass"], result
 
 

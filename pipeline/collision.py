@@ -231,6 +231,11 @@ def check_recess(pos, tri, recs, ground, agent):
     return {"covered": len(rows), "pass": all(ok), "rows": rows}
 
 
+def standing(layout, area, pick):
+    """How many of the layout's features that pick(feature) selects reach into area: what a check of the solids must find there."""
+    return sum(1 for f in layout["features"] if pick(f) and shapely.intersects(ground_stage.shape(f), area))
+
+
 def check_walls(pos, tri, layout, area, ground):
     """The ground.json walls of area (world x, z) in the solid mesh: across each, at half its height above the terrain. ground(e, n) is CGVD2013."""
     samples = opened = 0
@@ -241,25 +246,26 @@ def check_walls(pos, tri, layout, area, ground):
             if len(pts):
                 blocked = crossing(pos, tri, pts, nrm, f["width"] / 2 + SEAM_M, ground(*pts.T) + f["height"] / 2)
                 samples, opened = samples + len(pts), opened + int((~blocked).sum())
-    return {"samples": samples, "open": opened, "pass": samples > 0 and opened == 0}
+    return {"samples": samples, "open": opened, "pass": opened == 0 and (samples > 0 or not standing(layout, area, lambda f: f["kind"] == "wall"))}
 
 
-def on_top(pos, tri, xz, y):
-    """How many of the world plan points xz do not meet the solid mesh within LEDGE_M of the height y."""
+def on_top(pos, tri, xz, y, expected):
+    """How many of the world plan points xz do not meet the solid mesh within LEDGE_M of the height y; with features expected, no points is a failure."""
     top = surface(pos, tri, xz) if len(tri) else np.full(len(xz), -np.inf)
-    return {"samples": len(xz), "open": int((~(np.abs(top - y) <= LEDGE_M)).sum()), "pass": bool(len(xz)) and bool((np.abs(top - y) <= LEDGE_M).all())}
+    opened = int((~(np.abs(top - y) <= LEDGE_M)).sum())
+    return {"samples": len(xz), "open": opened, "pass": opened == 0 and (len(xz) > 0 or not expected)}
 
 
-def check_curbs(pos, tri, strip, height, ground):
+def check_curbs(pos, tri, strip, height, ground, expected):
     """The curbs (strip: ground.curb_strip) in the ground solids: every PASSAGE_SAMPLE_M along them the top is `height` above the terrain."""
     pts = [shapely.get_coordinates(shapely.segmentize(g.exterior, PASSAGE_SAMPLE_M)) for g in shapely.get_parts(strip.buffer(-ground_stage.CURB_W_M / 4))]
     xz = np.concatenate(pts) if pts else np.zeros((0, 2))
     e, n, _ = frame.from_world(xz[:, 0], np.zeros(len(xz)), xz[:, 1])
-    return on_top(pos, tri, xz, frame.to_world(e, n, ground(e, n) + height)[1] if len(xz) else np.zeros(0))
+    return on_top(pos, tri, xz, frame.to_world(e, n, ground(e, n) + height)[1] if len(xz) else np.zeros(0), expected)
 
 
-def check_seating(pos, tri, flights):
-    """The seating tiers in the ground solids: at WALK_ACROSS along each one the top is the drawn tier."""
+def check_seating(pos, tri, flights, expected):
+    """The `expected` seating flights in the ground solids: at WALK_ACROSS along each one the top is the drawn tier."""
     xz, y = [np.zeros((0, 2))], [np.zeros(0)]
     for f in flights.values():
         if f.kind == "seating":
@@ -267,13 +273,15 @@ def check_seating(pos, tri, flights):
             for w in WALK_ACROSS:
                 xz.append(f.tops[:, [0, 2]] + side * (w - 0.5))
                 y.append(f.tops[:, 1])
-    return on_top(pos, tri, np.concatenate(xz), np.concatenate(y))
+    built = sum(f.kind == "seating" for f in flights.values())
+    result = on_top(pos, tri, np.concatenate(xz), np.concatenate(y), expected)
+    return result | {"flights": built, "pass": result["pass"] and built == expected}
 
 
-def check_stairs(pos, tri, flights, max_slope_deg):
-    """pos, tri: what the player stands on around the flights (terrain and ground solids). flights: ground.structures'. A vertical segment from each tread to
-    one riser above it meets the walked surface, and every line walked up the flight, from WALK_ON_M before it to WALK_ON_M past it, rises and falls no faster
-    than the player can walk."""
+def check_stairs(pos, tri, flights, max_slope_deg, expected):
+    """expected: how many stairs the layout has there. pos, tri: what the player stands on around the flights (terrain and ground solids). flights:
+    ground.structures'. A vertical segment from each tread to one riser above it meets the walked surface, and every line walked up the flight, from
+    WALK_ON_M before it to WALK_ON_M past it, rises and falls no faster than the player can walk."""
     sunk = ledges = 0
     steepest = np.tan(np.radians(max_slope_deg)) * WALK_STEP_M + LEDGE_M
     stairs = [f for f in flights.values() if f.kind == "steps"]
@@ -287,7 +295,7 @@ def check_stairs(pos, tri, flights, max_slope_deg):
             s = np.arange(-WALK_ON_M, length + WALK_ON_M, WALK_STEP_M)
             y = surface(pos, tri, lo + s[:, None] * (hi - lo) / length)
             ledges += int((~(np.abs(np.diff(y)) <= steepest)).sum())
-    return {"flights": len(stairs), "sunk": sunk, "ledges": ledges, "pass": bool(stairs) and sunk == 0 and ledges == 0}
+    return {"flights": len(stairs), "sunk": sunk, "ledges": ledges, "pass": len(stairs) == expected and sunk == 0 and ledges == 0}
 
 
 def check_hoarding(hpos, htri, fence_triangles):
@@ -348,14 +356,18 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     solid = tri[len(ttri) :]
     solids, carved = walls(osm, area, agent["passage"])
     ground_solids = tri[len(tri) - len(ftri) - len(gtri) : len(tri) - len(ftri)]
+    ground_area = ground_stage.modelled(layout, slice_area)
+    count = lambda pick: standing(layout, ground_area, pick)
     checks = {
         "passages": check_passages(pos, tri, carved, ground, agent),
         "fence": check_fence(pos, tri[len(tri) - len(ftri) :], lines, ground, agent["fence_height_m"]),
         "seam": check_seam(pos, solid, solids.boundary, ground),
-        "walls": check_walls(pos, solid, layout, ground_stage.modelled(layout, slice_area), ground),
-        "curbs": check_curbs(pos, ground_solids, curbs, ground_stage.curb_height(layout), ground),
-        "seating": check_seating(pos, ground_solids, flights),
-        "stairs": check_stairs(pos, np.concatenate([tri[: len(ttri)], ground_solids]), flights, agent["player"]["max_slope_deg"]),
+        "walls": check_walls(pos, solid, layout, ground_area, ground),
+        "curbs": check_curbs(pos, ground_solids, curbs, ground_stage.curb_height(layout), ground, count(lambda f: "curb" in f)),
+        "seating": check_seating(pos, ground_solids, flights, count(lambda f: f["kind"] == "seating")),
+        "stairs": check_stairs(
+            pos, np.concatenate([tri[: len(ttri)], ground_solids]), flights, agent["player"]["max_slope_deg"], count(lambda f: f["kind"] == "steps")
+        ),
         "recess": check_recess(pos, solid, buildings.recesses(osm, area, buildings.massing()), ground, agent),
     }
     with open(path, "rb") as f:
