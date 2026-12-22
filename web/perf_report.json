@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-22T22:02:33.226Z",
+  "date": "2026-12-22T23:34:57.992Z",
   "command": "npm run perf",
   "device": {
     "cpu": "Apple M4 Pro",
@@ -9,7 +9,7 @@
     "webgl_renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
     "is_reference_device": false
   },
-  "world_version": "e4d8f51dd7ce5ca4",
+  "world_version": "9be33ff240a96779",
   "viewport": [
     1440,
     900
@@ -23,22 +23,22 @@
   "note": "World bytes are manifest.json and its assets uncompressed, an upper bound on the compressed download.",
   "runs": [
     {
-      "frames": 4489,
+      "frames": 4512,
       "frame_ms": {
         "p50": 16.665000000000873,
         "p95": 16.67000000000189,
         "p99": 16.67000000000553,
-        "max": 183.325
+        "max": 199.99199999999996
       },
       "step_ms": {
-        "p95": 0.17499995231628418,
-        "max": 4.940000057220459
+        "p95": 0.16499996185302734,
+        "max": 6.440000057220459
       },
       "draw_calls_max": 50,
       "shadow_calls_max": 14,
-      "triangles_max": 486778,
+      "triangles_max": 489036,
       "gpu_bytes": {
-        "geometry": 6600062,
+        "geometry": 6748358,
         "shadow_maps": 16777216
       },
       "textures": 18,
@@ -46,22 +46,22 @@
       "js_heap_bytes": 23100000
     },
     {
-      "frames": 4487,
+      "frames": 4512,
       "frame_ms": {
         "p50": 16.665000000000873,
         "p95": 16.67000000000189,
         "p99": 16.67000000000553,
-        "max": 99.99999999999999
+        "max": 166.656
       },
       "step_ms": {
-        "p95": 0.18000006675720215,
-        "max": 2.490000009536743
+        "p95": 0.16000008583068848,
+        "max": 5.865000009536743
       },
       "draw_calls_max": 50,
       "shadow_calls_max": 14,
-      "triangles_max": 486778,
+      "triangles_max": 489036,
       "gpu_bytes": {
-        "geometry": 6600062,
+        "geometry": 6748358,
         "shadow_maps": 16777216
       },
       "textures": 18,
@@ -69,22 +69,22 @@
       "js_heap_bytes": 23100000
     },
     {
-      "frames": 4489,
+      "frames": 4448,
       "frame_ms": {
         "p50": 16.665000000000873,
         "p95": 16.67000000000189,
         "p99": 16.67000000000553,
-        "max": 99.996
+        "max": 133.32099999999997
       },
       "step_ms": {
-        "p95": 0.17500007152557373,
-        "max": 2.4800000190734863
+        "p95": 0.16999995708465576,
+        "max": 4.809999942779541
       },
       "draw_calls_max": 50,
       "shadow_calls_max": 14,
-      "triangles_max": 486778,
+      "triangles_max": 489036,
       "gpu_bytes": {
-        "geometry": 6600062,
+        "geometry": 6748358,
         "shadow_maps": 16777216
       },
       "textures": 18,
@@ -109,9 +109,9 @@
         },
         "draw_calls_max": 36,
         "shadow_calls_max": 0,
-        "triangles_max": 442256,
+        "triangles_max": 444514,
         "gpu_bytes": {
-          "geometry": 6600062,
+          "geometry": 6748358,
           "shadow_maps": 16777216
         },
         "textures": 18,
@@ -132,9 +132,9 @@
         },
         "draw_calls_max": 36,
         "shadow_calls_max": 0,
-        "triangles_max": 442256,
+        "triangles_max": 444514,
         "gpu_bytes": {
-          "geometry": 6600062,
+          "geometry": 6748358,
           "shadow_maps": 16777216
         },
         "textures": 18,
@@ -145,7 +145,7 @@
         "frames": 300,
         "frame_ms": {
           "p50": 16.66500000000815,
-          "p95": 16.670000000012806,
+          "p95": 16.669999999998254,
           "p99": 16.670000000012806,
           "max": 16.670000000012806
         },
@@ -155,9 +155,9 @@
         },
         "draw_calls_max": 36,
         "shadow_calls_max": 0,
-        "triangles_max": 442256,
+        "triangles_max": 444514,
         "gpu_bytes": {
-          "geometry": 6600062,
+          "geometry": 6748358,
           "shadow_maps": 16777216
         },
         "textures": 18,
@@ -168,7 +168,7 @@
   },
   "results": {
     "frame_p95_ms": {
-      "measured": 16.670000000012806,
+      "measured": 16.67000000000189,
       "budget": 16.7,
       "pass": true
     },
@@ -178,7 +178,7 @@
       "pass": true
     },
     "step_p95_ms": {
-      "measured": 0.18000006675720215,
+      "measured": 0.16999995708465576,
       "budget": 1,
       "pass": true
     },
@@ -193,12 +193,12 @@
       "pass": true
     },
     "triangles": {
-      "measured": 486778,
+      "measured": 489036,
       "budget": 1500000,
       "pass": true
     },
     "gpu_bytes": {
-      "measured": 23377278,
+      "measured": 23525574,
       "budget": 268435456,
       "pass": true
     },
@@ -208,12 +208,12 @@
       "pass": true
     },
     "js_gz_bytes": {
-      "measured": 194375,
+      "measured": 194429,
       "budget": 1000000,
       "pass": true
     },
     "world_bytes": {
-      "measured": 9979793,
+      "measured": 10254537,
       "budget": 15000000,
       "pass": true
     }
