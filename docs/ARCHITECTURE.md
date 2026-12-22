@@ -35,8 +35,9 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 ## 5. Simulation loop
 - Fixed step **60 Hz** (`dt = 1/60`), with an accumulator and at most 5 steps per frame. Excess time is dropped, so a stalled tab does not fast-forward.
 - Rendering interpolates the camera between the last two simulated poses, `alpha = acc/dt`.
-- Input is sampled once per frame and applied to every step in that frame.
-- Pure functions `step(state, input, dt, world)` make the loop deterministic under a recorded input stream, which Vitest and Playwright both replay.
+- Input is sampled into one input frame per step (`web/src/input.ts`): held keys are the same for every step of a frame, and the mouse movement goes to the frame's first step only, so a frame that runs several steps turns the view once. A recording is the JSON array of these per-step frames.
+- Pure functions `step(state, input, dt, world)` make the loop deterministic under a recorded input stream, which Vitest and Playwright both replay. Because inputs are per step, the final state does not depend on frame timing (Vitest, M7).
+- `web/src/loop.ts` owns the accumulator and the page's only `requestAnimationFrame`; `web/src/sim.ts` holds `step` and `interpolate`. Until the capsule controller (M8), `step` moves the eye along the view direction without collision: a click (not a drag) on the orbit view walks from that exact pose, and Escape returns to orbit. The orbit view renders on demand; the loop renders only while walking.
 
 ## 6. First-person controller
 - A custom capsule: radius 0.30 m, height 1.75 m, eye 1.62 m (from `agent.json`).

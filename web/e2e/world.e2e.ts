@@ -131,3 +131,53 @@ for (const [name, script, message, expectedErrors] of environments) {
     expect(seen.errors).toEqual(expectedErrors);
   });
 }
+
+test("a click enters walk mode, W walks the view, Escape returns to orbit", async ({ page }) => {
+  const seen = record(page);
+  const body = page.locator("body");
+  const canvas = page.locator("canvas");
+  const settled = async () => {
+    let last = await canvas.screenshot();
+    await expect
+      .poll(async () => {
+        const now = await canvas.screenshot();
+        const same = now.equals(last);
+        last = now;
+        return same;
+      })
+      .toBe(true);
+    return last;
+  };
+
+  await page.goto("/");
+  await expect(body).toHaveAttribute("data-state", "playing");
+  await expect(body).toHaveAttribute("data-mode", "orbit");
+  const orbit = await settled();
+  await canvas.click();
+  await expect(body).toHaveAttribute("data-mode", "walk");
+  const before = await settled();
+  expect(before.equals(orbit), "entering walk mode must not move the view").toBe(true);
+
+  await page.keyboard.down("KeyW");
+  await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
+  await page.keyboard.up("KeyW");
+  const walked = await settled();
+  expect(walked.equals(before)).toBe(false);
+
+  await page.keyboard.press("Escape");
+  await expect(body).toHaveAttribute("data-mode", "orbit");
+  expect(seen.errors).toEqual([]);
+});
+
+test("an orbit drag stays in orbit mode", async ({ page }) => {
+  const seen = record(page);
+  const body = page.locator("body");
+  await page.goto("/");
+  await expect(body).toHaveAttribute("data-state", "playing");
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(520, 340, { steps: 8 });
+  await page.mouse.up();
+  await expect(body).toHaveAttribute("data-mode", "orbit");
+  expect(seen.errors).toEqual([]);
+});

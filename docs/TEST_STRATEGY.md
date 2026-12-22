@@ -7,8 +7,8 @@ The rule: a measured claim or a fixed bug leaves an automated check. Each failur
 | Pipeline geometry | pytest | Holes and relations, conflict classes, passage carving, fence, frame round-trip, G1–G8, tree placement | CI (`make test`) |
 | Navigation | pytest + Node Recast (`make navcheck`) | Complete path; endpoint ≤ 1 m; 0 m in construction; 0 m in solid buildings; agent ≥ player dimensions | CI, on every bake |
 | Contracts | pytest (JSON Schema) + Vitest (type guard) | The same `manifest.example.json` fixture passes both; an unknown major version is refused | CI |
-| Runtime units | Vitest | Fixed-step accumulator, interpolation, controller on synthetic meshes (below), world-frame formula | CI |
-| End-to-end | Playwright (Chromium headless, WebKit locally) | Loads the synthetic world `contracts/fixtures/synthetic/` with 0 console errors, playable ≤ 5 s at 50 Mbit/s, screenshot uploaded by CI; refuses schema major 2, a foreign frame and an edited GLB with a visible error (M6); recorded input reaches the goal; never inside the fence or solids; attribution lists every manifest source; screenshot | CI (Chromium); WebKit before release |
+| Runtime units | Vitest | Fixed-step accumulator (at most 5 steps, excess dropped), interpolation between the last two states, per-step input sampling, replay determinism (M7); controller on synthetic meshes (below), world-frame formula | CI |
+| End-to-end | Playwright (Chromium headless, WebKit locally) | Loads the synthetic world `contracts/fixtures/synthetic/` with 0 console errors, playable ≤ 5 s at 50 Mbit/s, screenshot uploaded by CI; refuses schema major 2, a foreign frame and an edited GLB with a visible error (M6); a click enters walk mode without moving the view, W moves it, Escape returns to orbit, and an orbit drag stays in orbit (M7); recorded input reaches the goal; never inside the fence or solids; attribution lists every manifest source; screenshot | CI (Chromium); WebKit before release |
 | Performance | Playwright local script | [PERFORMANCE_BUDGET.md](PERFORMANCE_BUDGET.md) | Local M-series, at milestones |
 
 ## Controller cases (Vitest, synthetic geometry)
@@ -38,5 +38,5 @@ The rule: a measured claim or a fixed bug leaves an automated check. Each failur
 
 ## Determinism
 - The simulation is a pure `step()` driven by recorded input frames (JSON).
-- The same recording must give the same final position within 1 mm, in Node and in the browser.
+- The same recording must give the same final position within 1 mm, in Node and in the browser. In Node (Vitest, M7) two replays, a replay after a JSON round trip, and replays through the loop at constant and jittered frame times all give bit-identical states on that engine (`Math.sin`/`cos` last bits may differ between engines, hence the 1 mm tolerance across them), and `step` fails the test if it reads `Math.random`, `Date.now` or `performance.now`.
 - This is the basis of the end-to-end route test and of future AI tests.
