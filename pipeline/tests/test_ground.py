@@ -178,6 +178,13 @@ def test_a_flight_on_a_cross_slope_meets_its_paving_at_both_ends():
     assert first == pytest.approx(np.diff(f.tops[:, 1]).mean(), abs=0.01), f"the first face is not a riser: {first.round(3).tolist()}"
     assert np.abs(last).max() < 0.03, f"the top edge is a ledge: {last.round(3).tolist()}"
     assert ground.check_flights(g, flights)["pass"]
+    top, foot = f.landings
+    level = np.array(foot)
+    level[0, :, 1] -= np.linspace(0, 0.1, level.shape[1])
+    broken = {"uneven_m": [top, level], "ends_m": [top + [0, 0.1, 0], foot]}
+    for what, landings in broken.items():
+        result = ground.check_flights(g, {"stairs": f._replace(landings=landings)})
+        assert list(result[what]) == ["stairs"] and not result["pass"], f"a flight that misses its paving passes: {result}"
 
 
 def test_the_curb_and_seating_checks_fail_when_the_solids_lack_them():

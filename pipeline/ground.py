@@ -61,6 +61,8 @@ RISER_TOL_M = 0.001
 LANDING_STEP_M = 0.25
 LANDING_MIN_M = 0.5
 LAP_M = 0.02
+# A lip lower than the lowest riser.
+END_M = 0.05
 # The 1 m lidar grid smears a flight into a ramp that runs this far past both ends.
 SMEAR_M = 1.0
 # The steepest ramp from the ground up to a flight, under the player's slope limit.
@@ -338,11 +340,13 @@ def landing(ground, p, q, r, s, level):
     under = lambda v: ground.height(*v.reshape(-1, 2).T).reshape(v.shape[:2]) + LIFT_M + 0.01
     y = level + (under(far) - level) * u[..., 0]
     y[1:] = np.maximum(y, under(xz))[1:]
-    # The ground can still bulge through the middle of a cell: raise the outer end of the diagonal it crosses.
+    # The ground can still bulge through the middle of a cell: raise both ends of the diagonal it crosses, or only the outer one next to the level stair.
     lift = np.zeros_like(y)
     for near_t, far_t in ((slice(None, -1), slice(1, None)), (slice(1, None), slice(None, -1))):
         over = under((xz[:-1, near_t] + xz[1:, far_t]) / 2) - (y[:-1, near_t] + y[1:, far_t]) / 2
-        lift[1:, far_t] = np.maximum(lift[1:, far_t], 2 * over)
+        over[0] *= 2
+        lift[1:, far_t] = np.maximum(lift[1:, far_t], over)
+        lift[1:-1, near_t] = np.maximum(lift[1:-1, near_t], over[1:])
     return np.stack([xz[..., 0], y + lift, xz[..., 1]], 2)
 
 
@@ -362,13 +366,12 @@ def lay(mesh, grid, sink=0.0):
 
 class Flight(NamedTuple):
     """A built flight: kind, a world point on each tread, the plan corners from the low end, where each tread starts and the last one ends as a share of
-    its run, the height of the paving at its foot, and its landings."""
+    its run, and its landings: at the top, then at the foot of a stair."""
 
     kind: str
     tops: np.ndarray
     corners: np.ndarray
     ends: np.ndarray
-    foot: float
     landings: list
 
 
@@ -425,7 +428,7 @@ def flight(works, nosing, ramps, ground, f):
     for grid in landings:
         lay(works, grid)
     mid = [at((a + b) / 2 + run * (s + f["tread"] / 2), top) for s, top in zip(ends, tops, strict=False)]
-    return Flight(f["kind"], np.array(mid), np.array([a, b, c, d]), ends / length, low + LIFT_M + 0.01, landings)
+    return Flight(f["kind"], np.array(mid), np.array([a, b, c, d]), ends / length, landings)
 
 
 def curb_strip(layout, area, asphalt, crossings):
@@ -536,7 +539,8 @@ def build(layout, area, ground, ndsm, footprints=NOWHERE, crossings=NOWHERE, rad
     if not edge.is_empty:
         pos, nrm, tri = ground.drape(edge, LIFT_M)
         meshes["lawn_edge"].add(pos, nrm, tri[nrm[tri, 1].min(1) > FADE_UP], plaza_uv(pos))
-    solid = shapely.union_all([footprints, *(shape(f) for f in features if f["kind"] in ("wall", *RISER_M))])
+    paved = [shapely.Polygon(g[[0, 0, -1, -1], [0, -1, -1, 0]][:, [0, 2]]) for f in flights.values() for g in f.landings]
+    solid = shapely.union_all([footprints, *paved, *(shape(f) for f in features if f["kind"] in ("wall", *RISER_M))])
     beds = shapely.difference(region["mulch"], solid)
     clear = shapely.difference(shapely.union_all([region[k] for k in SOFT]), shapely.union(solid, crossings.buffer(radius)))
     rows = [shapely.LineString(f["line"]) for f in features if f["kind"] == "row"]
@@ -549,10 +553,17 @@ def iou(a, b):
 
 
 def check_flights(ground, flights):
-    """The flights as built: every rise from the foot up is the same and in RISER_M, and the draped ground stays under each tread and landing."""
-    uneven, bad, buried = {}, {}, {}
+    """The flights as built: every rise is the same and in RISER_M, a stair's first one from the paving drawn at its foot; the landings start level with the
+    treads and end within END_M of the draped ground, which stays under each tread and landing. A seating tier's first face follows the slope along it."""
+    uneven, bad, buried, ends = {}, {}, {}, {}
     for i, f in flights.items():
-        rise = np.diff([f.foot, *f.tops[:, 1]])
+        rise = np.diff(f.tops[:, 1])
+        if f.kind == "steps":
+            rise = np.concatenate([f.tops[0, 1] - f.landings[1][0, :, 1], rise])
+        lips = [g[-1, :, 1] - ground.height(g[-1, :, 0], g[-1, :, 2]) - LIFT_M for g in f.landings]
+        lip = float(np.abs(np.concatenate([f.landings[0][0, :, 1] - f.tops[-1, 1], *lips])).max())
+        if lip > END_M:
+            ends[i] = round(lip, 3)
         if np.ptp(rise) > RISER_TOL_M:
             uneven[i] = np.round(rise, 3).tolist()
         if rise.min() < RISER_M[f.kind][0] or rise.max() > RISER_M[f.kind][1]:
@@ -577,8 +588,9 @@ def check_flights(ground, flights):
         "uneven_m": uneven,
         "out_of_range_m": bad,
         "buried_m": buried,
+        "ends_m": ends,
         "range_m": RISER_M,
-        "pass": not (uneven or bad or buried),
+        "pass": not (uneven or bad or buried or ends),
     }
 
 
