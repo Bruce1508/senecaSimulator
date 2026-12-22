@@ -107,3 +107,11 @@ def test_seam_check_fails_when_walls_stop_at_the_base_on_a_slope(scene):
     assert collision.check_seam(b["pos"], b["tri"], walls, ground)["pass"]
     pos, tri = buildings.prism(FOOT, b["base"], 185.0)
     assert collision.check_seam(pos, tri, walls, ground)["open"] > 0, "walls cut at the DTM p10 leave a gap on the downhill side"
+
+
+def test_fence_top_follows_the_terrain_between_its_corners():
+    """A straight fence over a 1.5 m bump: buffer keeps only the corners, so the top must be densified or it dips below fence height."""
+    ground = lambda e, n: 170.0 + 1.5 * np.exp(-(((np.asarray(e) - E0 - 10) / 3) ** 2))
+    lines, pos, tri = collision.fence(shapely.box(E0 - 30, N0, E0 + 30, N0 + 20), shapely.box(E0 - 20, N0 - 10, E0 + 20, N0 + 10), ground, 2.5)
+    r = collision.check_fence(pos, tri, lines, ground, 2.5)
+    assert r["pass"] and r["open"] == 0, f"fence wall vertices must be densified to FENCE_STEP_M: {r}"

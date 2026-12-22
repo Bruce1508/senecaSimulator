@@ -18,14 +18,18 @@ function readCollision(buf) {
   const bin = buf.subarray(28 + jlen);
   if (doc.nodes.length !== 1 || doc.meshes.length !== 1 || doc.meshes[0].primitives.length !== 1) throw new Error(`${glbPath} must hold one node with one primitive`);
   if (['matrix', 'translation', 'rotation', 'scale'].some(k => k in doc.nodes[0])) throw new Error(`${glbPath}: the collision node must have no transform (world frame)`);
+  if (doc.nodes[0].mesh !== 0 || (doc.meshes[0].primitives[0].mode ?? 4) !== 4) throw new Error(`${glbPath}: the collision node must reference one triangle mesh`);
   const read = (i, Type, componentType, type) => {
     const a = doc.accessors[i], v = doc.bufferViews[a.bufferView];
-    if (a.componentType !== componentType || a.type !== type) throw new Error(`${glbPath}: accessor ${i} is ${a.componentType} ${a.type}`);
+    if (a.componentType !== componentType || a.type !== type || a.sparse || v.byteStride) throw new Error(`${glbPath}: accessor ${i} is not a tightly packed ${type}`);
     const n = a.count * (type === 'VEC3' ? 3 : 1), start = bin.byteOffset + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    if (start + n * Type.BYTES_PER_ELEMENT > bin.byteOffset + bin.length) throw new Error(`${glbPath}: accessor ${i} runs past the binary chunk`);
     return new Type(bin.buffer.slice(start, start + n * Type.BYTES_PER_ELEMENT));
   };
   const prim = doc.meshes[0].primitives[0];
-  return [read(prim.attributes.POSITION, Float32Array, 5126, 'VEC3'), read(prim.indices, Uint32Array, 5125, 'SCALAR')];
+  const out = [read(prim.attributes.POSITION, Float32Array, 5126, 'VEC3'), read(prim.indices, Uint32Array, 5125, 'SCALAR')];
+  if (out[1].length % 3) throw new Error(`${glbPath}: index count is not a multiple of 3`);
+  return out;
 }
 
 const sceneBuf = fs.readFileSync(scenePath), glbBuf = fs.readFileSync(glbPath);

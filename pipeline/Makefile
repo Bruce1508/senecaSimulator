@@ -29,12 +29,13 @@ process:
 navcheck: $(EXP)/node_modules
 	$(PY) navcheck.py build $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite/collision.glb $(OUT)/navscene.json
 	cd $(EXP) && node navmesh_check.mjs $(abspath $(OUT))/navscene.json $(abspath $(OUT))/k_cite/collision.glb $(abspath $(OUT))/navpaths.json
-	$(PY) navcheck.py check $(OUT)/navscene.json $(OUT)/navpaths.json $(RAW)/osm/campus_bbox.osm $(RAW)/hrdem $(OUT)/k_cite/collision.glb agent.json $(OUT)/navcheck.json
+	$(PY) navcheck.py check $(OUT)/navscene.json $(OUT)/navpaths.json $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite/collision.glb agent.json $(OUT)/navcheck.json
 
 navfixture:
 	$(PY) navcheck.py fixture $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(FIX)
 
 fixture-inputs:
+	$(if $(filter command line,$(origin DATA)),,$(error fixture-inputs overwrites raw inputs: give DATA=<scratch dir>))
 	mkdir -p $(RAW)/osm $(RAW)/hrdem $(OUT)
 	cp $(FIX)/campus_slice.osm $(RAW)/osm/campus_bbox.osm
 	cp $(FIX)/hrdem/TRCA-GTA_2023_meta.json $(RAW)/hrdem/

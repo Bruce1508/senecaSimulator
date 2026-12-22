@@ -2,13 +2,13 @@
 
 build:   python -I navcheck.py build <campus.osm> <crossval.json> <agent.json> <hrdem_dir> <collision.glb> <scene.json>
          node experiments/navmesh_check.mjs <scene.json> <collision.glb> <paths.json>
-check:   python -I navcheck.py check <scene.json> <paths.json> <campus.osm> <hrdem_dir> <collision.glb> <agent.json> <out.json>
+check:   python -I navcheck.py check <scene.json> <paths.json> <campus.osm> <crossval.json> <hrdem_dir> <collision.glb> <agent.json> <out.json>
 fixture: python -I navcheck.py fixture <campus.osm> <crossval.json> <hrdem_dir> <out_dir>
 
 The scene holds what Recast needs (navscene.recast_config, spawn and goal in the world frame) and what check scores against, in EPSG:2952: the walls
 buildings.glb makes solid (collision.walls) and the construction sites. Spawn and goal are the slice's OSM nodes, moved one player radius off any wall
 (navscene.clear_point). The scene, the paths and navcheck.json record the sha256 of every input; build and check refuse a collision.glb baked from
-other inputs (its extras, collision.bake_inputs), and check refuses any input that changed since build (N-04).
+other inputs (its extras, terrain.bake_inputs), and check refuses any input that changed since build (N-04).
 fixture clips what bake and navcheck read to the slice, so CI runs `make bake navcheck` on it without GIS downloads.
 """
 
@@ -34,19 +34,19 @@ import navscene
 import osmgeom
 import terrain
 
-HRDEM = collision.HRDEM
+HRDEM = terrain.HRDEM
 FIXTURE_PAD_M = 10.0
 FIXTURE_TAGS = {"building", "landuse", "highway", "type", "width", "foot", "access", "name", "ref", *(k for k, _ in navscene.PASSAGE_TAGS)}
 
 
-def input_hashes(osm_path, hrdem_dir, agent_path, collision_path):
-    return {**collision.bake_inputs(osm_path, hrdem_dir, agent_path), "collision": fetch.sha256([collision_path])}
+def input_hashes(osm_path, crossval_path, hrdem_dir, agent_path, collision_path):
+    return {**terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path), "collision": fetch.sha256([collision_path])}
 
 
 def baked_from(collision_path, inputs):
     """Refuse a collision.glb whose recorded bake inputs differ from these (an input changed after the bake)."""
     baked = glb.read(collision_path)[0][3].get("inputs")
-    if baked != {k: inputs[k] for k in ("osm", "hrdem_window", "agent")}:
+    if baked != {k: v for k, v in inputs.items() if k != "collision"}:
         raise ValueError(f"stale {collision_path}: baked from other inputs {baked}; re-run make bake")
 
 
@@ -54,7 +54,7 @@ def build(osm_path, crossval_path, agent_path, hrdem_dir, collision_path, out_pa
     agent = json.load(open(agent_path))
     g = json.load(open(crossval_path))["slice"]["geometry_2952"]
     osm = osmgeom.load(osm_path)
-    inputs = input_hashes(osm_path, hrdem_dir, agent_path, collision_path)
+    inputs = input_hashes(osm_path, crossval_path, hrdem_dir, agent_path, collision_path)
     baked_from(collision_path, inputs)
     solids = collision.walls(osm, shapely.Polygon(g["envelope"]), agent["passage"])[0]
     dtm, T, _ = terrain.load_dtm(hrdem_dir)
@@ -84,16 +84,15 @@ def build(osm_path, crossval_path, agent_path, hrdem_dir, collision_path, out_pa
     )
 
 
-def check(scene_path, paths_path, osm_path, hrdem_dir, collision_path, agent_path, out_path):
+def check(scene_path, paths_path, osm_path, crossval_path, hrdem_dir, collision_path, agent_path, out_path):
     agent = json.load(open(agent_path))
     s, p = json.load(open(scene_path)), json.load(open(paths_path))
-    now = input_hashes(osm_path, hrdem_dir, agent_path, collision_path)
+    now = input_hashes(osm_path, crossval_path, hrdem_dir, agent_path, collision_path)
     if p.get("scene_sha256") != fetch.sha256([scene_path]) or p.get("collision_sha256") != now["collision"]:
         raise ValueError(f"stale {paths_path}: not computed on {scene_path} and {collision_path}; re-run navmesh_check.mjs")
     if s["inputs"] != now:
         changed = sorted(k for k in now if s["inputs"].get(k) != now[k])
         raise ValueError(f"stale {scene_path}: {changed} changed since navcheck.py build; re-run make bake navcheck")
-    baked_from(collision_path, now)
     plan = lambda q: frame.from_world(*q)[:2]
     c = s["check"]
     r = navscene.check_path(
@@ -185,4 +184,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "fixture":
         fixture(*sys.argv[2:6])
     else:
-        sys.exit(check(*sys.argv[2:9]))
+        sys.exit(check(*sys.argv[2:10]))
