@@ -1,11 +1,9 @@
 import json
 import os
-import subprocess
 
 import pytest
 from shapely.geometry import LineString, Point, Polygon
 
-import fetch
 import navscene
 
 AGENT = json.load(open(os.path.join(os.path.dirname(__file__), "..", "agent.json")))
@@ -28,15 +26,6 @@ def test_corridor_carves_tagged_width_and_default():
     assert navscene.corridors(SQ, [(way, {"width": "2"})], 3.0).intersection(SQ).area == pytest.approx(20)
     assert navscene.corridors(SQ, [(way, {})], 3.0).intersection(SQ).area == pytest.approx(30)
     assert navscene.is_passage({"tunnel": "building_passage"}) and navscene.is_passage({"covered": "yes"}) and not navscene.is_passage({"highway": "footway"})
-
-
-def test_roofs_face_up_for_recast():
-    m = navscene.Mesh()
-    m.prism(SQ, 0, 5)
-    tops = [m.idx[i : i + 3] for i in range(0, len(m.idx), 3) if all(m.pos[j][1] == 5 for j in m.idx[i : i + 3])]
-    for a, b, c in tops:
-        (ax, _, az), (bx, _, bz), (cx, _, cz) = m.pos[a], m.pos[b], m.pos[c]
-        assert (bz - az) * (cx - ax) - (bx - ax) * (cz - az) > 0
 
 
 def test_complete_clear_path_passes():
@@ -90,41 +79,6 @@ def test_goal_is_defined_one_radius_outside_the_wall():
 def test_player_capsule_must_clear_construction():
     outside_fence = navscene.check_path([(19.9, -5), (19.9, 20)], (19.9, -5), (19.9, 20), SITE, SQ, AGENT)
     assert outside_fence["construction_m"] > 0 and not outside_fence["pass"], "N-03: score the capsule, not the centreline, against construction"
-
-
-HERE = os.path.dirname(__file__)
-FIX = os.path.join(HERE, "fixtures", "navslice")
-AGENT_PATH = os.path.join(HERE, "..", "agent.json")
-
-
-def test_slice_regressions(tmp_path):
-    """N-04: run the slice navcheck now, on the committed clipped fixture, and compare the result's input hashes; never read an old result."""
-    for name, sha in json.load(open(f"{FIX}/fixture.json"))["files"].items():
-        assert fetch.sha256([f"{FIX}/{name}"]) == sha, f"fixture {name} differs from fixture.json: regenerate it with make navfixture"
-    osm, hrdem = f"{FIX}/campus_slice.osm", f"{FIX}/hrdem"
-    scenes, paths, out = f"{tmp_path}/navscenes", f"{tmp_path}/navpaths.json", f"{tmp_path}/navcheck.json"
-    navscene.build(osm, f"{FIX}/crossval.json", f"{FIX}/conflicts.json", hrdem, AGENT_PATH, scenes)
-    subprocess.run(["node", "navmesh_check.mjs", scenes, paths], cwd=os.path.join(HERE, "..", "experiments"), check=True)
-    assert navscene.check(scenes, paths, AGENT_PATH, out) == 0
-    r = json.load(open(out))
-    collision = {v: fetch.sha256([f"{scenes}/{v}.json"]) for v in navscene.VARIANTS}
-    assert r["inputs"] == {**navscene.input_hashes(osm, hrdem, AGENT_PATH), "collision": collision}, "navcheck.json must record the inputs of this run"
-    assert r["D_slice"]["pass"] and r["E_slice_with_inferred"]["pass"]
-    assert r["A_baseline"]["construction_m"] > 0, "baseline must still expose the construction shortcut"
-    assert r["C_fence_no_passage"]["success"] and not r["C_fence_no_passage"]["complete"], "partial path must be rejected"
-
-    other_agent = f"{tmp_path}/agent.json"
-    json.dump({**AGENT, "fence_height_m": AGENT["fence_height_m"] + 1}, open(other_agent, "w"))
-    with pytest.raises(ValueError, match="stale"):
-        navscene.check(scenes, paths, other_agent, out)
-    scene = json.load(open(f"{scenes}/D_slice.json"))
-    scene["target"][0] += 5
-    json.dump(scene, open(f"{scenes}/D_slice.json", "w"))
-    with pytest.raises(ValueError, match="stale"):
-        navscene.check(scenes, paths, AGENT_PATH, out)
-    os.remove(f"{scenes}/D_slice.json")
-    with pytest.raises(FileNotFoundError):
-        navscene.check(scenes, paths, AGENT_PATH, out)
 
 
 def test_passages_closed_to_the_public_are_never_carved():

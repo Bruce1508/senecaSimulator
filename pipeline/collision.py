@@ -156,6 +156,18 @@ def check_seam(pos, tri, walls, ground):
     return {"samples": len(pts), "open": int((~blocked).sum()), "above_ground_m": SEAM_M, "pass": bool(len(pts) and blocked.all())}
 
 
+def walls(osm, area, passage):
+    """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors; and, per carved passage,
+    (way id, building node, centreline inside the footprint). navcheck scores paths against the same solids."""
+    ways = buildings.passage_ways(osm, area)
+    out, carved = [], []
+    for i, poly, _, _ in buildings.footprints(osm, area):
+        cut = buildings.corridor(poly, ways, passage)
+        out.append(poly if cut is None else poly.difference(cut))
+        carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in buildings.through(poly, ways)] if cut is not None else []
+    return shapely.union_all(out), carved
+
+
 def main(osm_path, crossval_path, agent_path, out_dir):
     area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
     agent = json.load(open(agent_path))
@@ -172,16 +184,11 @@ def main(osm_path, crossval_path, agent_path, out_dir):
     )
     _, pos, tri, _ = glb.read(path)[0]
     solid = tri[len(ttri) :]
-    ways = buildings.passage_ways(osm, area)
-    carved, walls = [], []
-    for i, poly, _, _ in buildings.footprints(osm, area):
-        cut = buildings.corridor(poly, ways, agent["passage"])
-        walls.append(poly if cut is None else poly.difference(cut))
-        carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in buildings.through(poly, ways)] if cut is not None else []
+    solids, carved = walls(osm, area, agent["passage"])
     checks = {
         "passages": check_passages(pos, tri, carved, ground, agent),
         "fence": check_fence(pos, tri[len(tri) - len(ftri) :], lines, ground, agent["fence_height_m"]),
-        "seam": check_seam(pos, solid, shapely.union_all(walls).boundary, ground),
+        "seam": check_seam(pos, solid, solids.boundary, ground),
     }
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()

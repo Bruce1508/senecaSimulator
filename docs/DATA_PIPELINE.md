@@ -16,7 +16,7 @@ Each stage is a pure function from files to files. It fails the build on its che
 | 5 | conflicts | paths × buildings × entrances × sites (`conflicts.py`) | 0 unclassified; every untagged pass-through has a decision in `passages.json` |
 | 6 | passages and fence | tagged public passages (`navscene.carves`, so `osmgeom.is_public_pedestrian` decides access) → corridors (`navscene.corridors`) cut from every tier in `buildings.py`, with a roof slab from `passage.clearance_m` above the highest ground under the corridor; construction boundary inside the slice → a 0.2 m fence wall, `fence_height_m` above the terrain and 0.5 m below it (`collision.py`) | Read back from `collision.glb` by casting segments: across each carved passage, 2 × erosion + 0.2 m (1.0 m) is clear at 0.40, 1.0 and 1.75 m, and nothing lies within player height + 0.5 m (2.25 m) of the floor; segments across the fence at 0.05 m, h/2 and h − 0.1 m are all blocked |
 | 7 | collision | terrain + prisms + slabs + fence → `collision.glb` (`collision.py`: one node, positions and indices, no material) | No gap > 0.05 m at the wall/terrain seam: a segment 0.05 m above the terrain across every building wall is blocked; fence segments are cast at the fence alone and seam segments at buildings and fence, so a slope cannot hide a gap; glTF validator 0 errors |
-| 8 | navcheck | collision → Recast (`agent.json`) → spawn → goal path | Complete; endpoint ≤ 1 m; 0 m in construction; 0 m in solids |
+| 8 | navcheck | `collision.glb` → Recast (`navscene.recast_config` from `agent.json`) → spawn → goal path (`navcheck.py`), scored by `navscene.check_path` against the baked walls (`collision.walls`) and the construction sites | Complete; endpoint ≤ 1 m; 0 m in construction; 0 m in solids; `navcheck.json` records the sha256 of the OSM, HRDEM window, `agent.json` and `collision.glb` |
 | 9 | vegetation | lidar tree peaks → `trees.bin` (x, y, z, h) | Count within ±1 % of the audit; none inside footprints or the fence |
 | 10 | gameplay | spawn, goal, trigger and fence lines → `gameplay.json` | Spawn on navmesh; goal within 1 m of the K entrance node |
 | 11 | pack | GLBs → `gltf-transform meshopt` → content hash → `manifest.json` | Schema validates; every asset has sources; total ≤ budget |
@@ -24,7 +24,7 @@ Each stage is a pure function from files to files. It fails the build on its che
 ## Commands (from `pipeline/`)
 
 ```bash
-make fetch process navcheck
+make fetch process bake navcheck
 ```
 
 ```bash
@@ -42,4 +42,4 @@ make lint test
 - Measured values and estimates carry a flag (`estimated: true`) all the way into the manifest.
 
 ## Current state
-Stages 0 to 8 exist in `pipeline/` and are tested (68 tests). Untagged pass-throughs approved in `passages.json` are not carved yet: stage 6 carves tagged passages only. Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 still scores the research navscene, not baked collision (M4); N-01–N-04 are fixed in its scoring and regression test. The rest are milestones M3 and later in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Stages 0 to 8 exist in `pipeline/` and are tested (74 tests). Untagged pass-throughs approved in `passages.json` are not carved yet: stage 6 carves tagged passages only. Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 runs Recast on the baked `collision.glb` (M4); CI bakes it from the committed fixture `pipeline/tests/fixtures/navslice/`, which gives the same GLBs byte for byte as the full data. The rest are milestones M3 and later in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
