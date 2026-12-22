@@ -5,6 +5,8 @@
       "**",
       "!dist",
       "!dist-slice",
+      "!dist-bake",
+      "!perf_report.json",
       "!e2e/route.json",
       "!e2e/route.node.json",
       "!test-results",

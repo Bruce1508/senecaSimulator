@@ -11,6 +11,8 @@ read it back and cast segments into it:
 - fence: segments across the site boundary, from SEAM_M up to fence height - 0.1 m, are all blocked;
 - seam: a segment SEAM_M above the ground across every building wall is blocked, so the capsule cannot pass under a wall.
 Fence segments are cast at the fence alone and seam segments at the buildings and fence: on a slope the terrain would block them and hide a gap.
+The fence wall is also written as hoarding.glb, the visible construction hoarding (render, estimated: it follows the OSM site boundary, not a
+surveyed hoarding line); its check reads it back and requires the same triangles as the fence in collision.glb.
 The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
 """
 
@@ -38,6 +40,7 @@ FENCE_STEP_M = 0.5
 PASSAGE_SAMPLE_M = 0.5
 SEAM_M = 0.05
 SEAM_HALF_M = 0.3
+HOARDING = ("hoarding", [0.16, 0.30, 0.48, 1.0])
 
 
 def ground_of(pos, tri):
@@ -165,6 +168,12 @@ def check_seam(pos, tri, walls, ground):
     return {"samples": len(pts), "open": int((~blocked).sum()), "above_ground_m": SEAM_M, "pass": bool(len(pts) and blocked.all())}
 
 
+def check_hoarding(hpos, htri, fence_triangles):
+    """hoarding.glb read back against the fence triangles of collision.glb (world positions, (m, 3, 3)): the hoarding is drawn where the player is stopped."""
+    same = len(htri) == len(fence_triangles) and np.array_equal(hpos[htri], fence_triangles)
+    return {"triangles": len(htri), "pass": bool(len(htri)) and bool(same)}
+
+
 def walls(osm, area, passage):
     """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors; and, per carved passage,
     (way id, building node, centreline inside the footprint). navcheck scores paths against the same solids."""
@@ -217,6 +226,21 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     report_path = f"{out_dir}/bake_report.json"
     report = json.load(open(report_path)) if os.path.exists(report_path) else {}
+    report.pop("hoarding", None)
+    if len(ftri):
+        hoarding = f"{out_dir}/hoarding.glb"
+        hextras = {"height_source": f"{terrain.SOURCE}: fence_height_m above the terrain mesh", "estimated": True, "crs": frame.BAKE_CRS, "origin": origin}
+        glb.write(hoarding, [("hoarding", fpos, ftri, hextras | {"inputs": inputs}, HOARDING)], "seneca-simulator pipeline/collision.py")
+        _, hpos, htri, _ = glb.read(hoarding)[0]
+        with open(hoarding, "rb") as f:
+            hsha = hashlib.file_digest(f, "sha256").hexdigest()
+        report["hoarding"] = {
+            "sources": ["osm", terrain.SOURCE],
+            "contents": "the construction fence wall of collision.glb, rendered as hoarding along the OSM site boundary (not surveyed)",
+            "mesh": {"vertex_count": len(hpos), "triangles": len(htri)},
+            "glb": {"file": "hoarding.glb", "bytes": os.path.getsize(hoarding), "sha256": hsha},
+            "checks": {"matches_collision_fence": check_hoarding(hpos, htri, pos[tri[len(tri) - len(ftri) :]])},
+        }
     report["collision"] = {
         "sources": ["osm", terrain.SOURCE],
         "contents": "terrain, buildings with carved passages and their roof slabs, construction fence",
@@ -227,7 +251,8 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     }
     json.dump(report, open(report_path, "w"), indent=1)
     print("collision", report["collision"]["mesh"], {k: {a: v for a, v in c.items() if a != "rows"} for k, c in checks.items()})
-    return 0 if all(c["pass"] for c in checks.values()) else 1
+    hoarding_ok = "hoarding" in report and report["hoarding"]["checks"]["matches_collision_fence"]["pass"]
+    return 0 if hoarding_ok and all(c["pass"] for c in checks.values()) else 1
 
 
 if __name__ == "__main__":

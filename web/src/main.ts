@@ -1,10 +1,8 @@
 import {
   Box3,
-  Color,
-  DirectionalLight,
   DoubleSide,
   Euler,
-  HemisphereLight,
+  Matrix4,
   PerspectiveCamera,
   Raycaster,
   Scene,
@@ -14,10 +12,12 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Vec3 } from "./contracts";
+import { environment, SHADOW_BOX_M } from "./environment";
 import { hud } from "./hud";
 import { Input } from "./input";
 import { DT, FixedStep, start } from "./loop";
 import { begin, type Play, play } from "./objective";
+import { emptySamples, perfRun, shadowPassCalls } from "./perf";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
 import { groundCos, type InputFrame, interpolate, type SimWorld, type State } from "./sim";
 import { loadWorld, type World } from "./world";
@@ -36,9 +36,13 @@ document.body.dataset.state = "loading";
  * controller; Escape returns to orbit, where a click on walkable ground stands the player there. The steps also count
  * the objective's time and decide its arrival (`play`), which the HUD shows. With a `recording` the steps take its
  * frames instead of the keys, and when it runs out the page publishes the walked route's score on `window.route`
- * and sets `data-route="done"`.
+ * and sets `data-route="done"`; with `?perf` too, it also publishes the frame, step, draw-call and memory
+ * measurements of the replay on `window.perf`.
  */
-function view({ manifest, render, collider }: World, recording?: readonly InputFrame[]): number {
+function view(
+  { manifest, render, collider, trees }: World,
+  recording?: readonly InputFrame[],
+): number {
   const sim: SimWorld = { agent: manifest.agent, collider };
   const { gameplay } = manifest;
   const update = hud(manifest);
@@ -49,10 +53,8 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
   document.body.append(canvas);
 
   const scene = new Scene();
-  scene.background = new Color(0xc9d6e3);
-  const sun = new DirectionalLight(0xffffff, 2.5);
-  sun.position.set(0.4, 1, 0.3);
-  scene.add(new HemisphereLight(0xe8f0ff, 0x5a5040, 1.5), sun, render);
+  scene.add(render);
+  const sky = environment(scene, renderer, render, trees);
 
   const bounds = new Box3(new Vector3(...manifest.bounds.min), new Vector3(...manifest.bounds.max));
   const centre = bounds.getCenter(new Vector3());
@@ -69,7 +71,21 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(centre);
   controls.update();
-  const draw = () => renderer.render(scene, camera);
+  let walk: FixedStep<Play> | undefined;
+  /** The play when walk mode was left: walking again keeps its steps and arrival. */
+  let left: Play | undefined;
+  const ahead = new Vector3();
+  const drawnFrom = new Matrix4();
+  /** Renders a frame with the shadow box on what the view shows: ahead of the walker, or around the orbit target. */
+  const draw = () => {
+    if (walk === undefined) sky.follow(controls.target);
+    else {
+      camera.getWorldDirection(ahead).setY(0).normalize();
+      sky.follow(ahead.multiplyScalar(SHADOW_BOX_M / 3).add(camera.position));
+    }
+    renderer.render(scene, camera);
+    drawnFrom.copy(camera.matrixWorld);
+  };
   controls.addEventListener("change", draw);
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -91,9 +107,6 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
     if (document.pointerLockElement === canvas) input.look(e.movementX, e.movementY);
   });
 
-  let walk: FixedStep<Play> | undefined;
-  /** The play when walk mode was left: walking again keeps its steps and arrival. */
-  let left: Play | undefined;
   let reach = 0;
   const raycaster = new Raycaster();
   /** The walkable point under the pointer, if any: the first collision hit whose face is within the slope limit. */
@@ -176,12 +189,18 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
 
   let next = 0;
   const walked: Vec3[] = [];
+  const perf =
+    recording !== undefined && new URLSearchParams(window.location.search).has("perf")
+      ? { samples: emptySamples(), shadowCalls: shadowPassCalls(renderer) }
+      : undefined;
   const stepOnce = (state: Play): Play => {
     if (recording === undefined) return play(state, input.sample(), DT, sim, gameplay);
     const frame = recording[next];
     if (frame === undefined) return state;
     next++;
+    const begun = performance.now();
     const after = play(state, frame, DT, sim, gameplay);
+    perf?.samples.step_ms.push(performance.now() - begun);
     walked.push(feet(after.player, manifest.agent));
     return after;
   };
@@ -191,10 +210,24 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
   draw();
   start((elapsed) => {
     if (walk === undefined || document.body.dataset.route === "done") return;
-    const alpha = walk.advance(elapsed, stepOnce);
+    let alpha = 0;
+    // A replay for the tests steps one simulated second per frame whatever the clock says, so its wall time does not
+    // scale with render cost (CI renders in software); `?perf` keeps the real clock it measures.
+    if (recording !== undefined && perf === undefined)
+      for (let n = 0; n < REPLAY_STEPS_PER_FRAME; n++) alpha = walk.advance(DT, stepOnce);
+    else alpha = walk.advance(elapsed, stepOnce);
     pose(interpolate(walk.previous.player, walk.current.player, alpha));
-    draw();
+    // The scene is static, so like orbit mode a walker standing still draws nothing; `?perf` draws every frame it times.
+    camera.updateMatrixWorld();
+    if (perf !== undefined || !camera.matrixWorld.equals(drawnFrom)) draw();
     update(walk.current);
+    if (perf !== undefined && elapsed > 0) {
+      const { samples, shadowCalls } = perf;
+      samples.frame_ms.push(elapsed * 1000);
+      samples.calls.push(renderer.info.render.calls);
+      samples.shadow_calls.push(shadowCalls());
+      samples.triangles.push(renderer.info.render.triangles);
+    }
     if (recording !== undefined && gameplay !== undefined && next === recording.length) {
       pose(walk.current.player);
       draw();
@@ -202,11 +235,14 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
         score: scoreRoute(walked, sim, manifest.fences, gameplay),
         checkpoints: checkpoints(walked),
       };
+      if (perf !== undefined) window.perf = perfRun(perf.samples, scene, renderer);
       document.body.dataset.route = "done";
     }
   });
   return renderer.info.render.triangles;
 }
+
+const REPLAY_STEPS_PER_FRAME = 60;
 
 /** The recording named by `?replay=`, on this origin, or undefined without one. */
 async function loadRecording(): Promise<InputFrame[] | undefined> {

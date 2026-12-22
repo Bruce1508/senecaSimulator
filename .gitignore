@@ -20,6 +20,7 @@ __pycache__/
 # Tool output
 web/dist/
 web/dist-slice/
+web/dist-bake/
 web/test-results/
 web/playwright-report/
 

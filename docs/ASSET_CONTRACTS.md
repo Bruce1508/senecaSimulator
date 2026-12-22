@@ -33,7 +33,8 @@ The browser loads exactly one entry point: `manifest.json`, written by `pipeline
 - `uri` is a file name in the manifest's directory (no `/`, no leading `.`). Content-hashed names come with stage 11 (pack).
 - `manifest.py` refuses a GLB node that records other inputs than the run, a `bake_report.json` entry whose size or sha256 is not the GLB's, a failed bake check (glTF validator included), a `navcheck.json` that failed or was computed on other inputs or another `collision.glb`, a source id missing from `sources.json`, and anything the schema rejects.
 - `make bake` and `make navcheck` delete the old `manifest.json` before their first step, and `make navcheck` writes the new one only after the K/CITE route passed on these GLBs. A manifest therefore means every bake check and the route passed.
-- Not in schema 1: `trees` (M11) and `tiles` (full campus). Each arrives as an optional field, a minor version, as `gameplay.arrival_m` did in 1.2.
+- Trees (M11) needed no new field: `trees.bin` is an asset with role `instances` and `estimated: true`, and `hoarding.glb` one with role `render` and `estimated: true`, both allowed since schema 1.0. The page loads every `render` GLB and the `instances` asset with id `trees`, checking size and sha256 as for the GLBs.
+- Not in schema 1: `tiles` (full campus). It arrives as an optional field, a minor version, as `gameplay.arrival_m` did in 1.2.
 
 ## Files
 
@@ -41,7 +42,8 @@ The browser loads exactly one entry point: `manifest.json`, written by `pipeline
 |---|---|---|
 | Render GLB | glTF 2.0 binary; `EXT_meshopt_compression` and KHR_mesh_quantization from stage 11 (pack), plain until then (D-17) | Node names are `bld:<osm id>` and `terrain`; `extras` carry `{osm_id, height_m, height_source, estimated}`. Materials are PBR colour only in v1. |
 | Collision GLB | glTF 2.0, one mesh, positions + indices only, no materials | Triangles face outward; no decorative geometry |
-| Trees | Little-endian float32 records `(x, y, z, height)`, 16 B each | World frame |
+| Hoarding GLB | glTF 2.0, one node `hoarding`, the fence wall of `collision.glb` with a PBR colour; `extras` carry `{height_source, estimated: true, inputs}` | Exactly the collision fence's triangles (stage 6 check) |
+| Trees | Little-endian float32 records `(x, y, z, height)`, 16 B each; `y` is the trunk base on the DTM, `height` the canopy height above it | World frame; `estimated: true`; none in a footprint or the construction site |
 | Manifest | UTF-8 JSON | Validated by the schema when written (`manifest.py`) and in pytest, and at load by `isManifest` (`schema`, `world_version`, `frame`, `agent`, `bounds`, `assets`, `fences`, `sources`, and `gameplay` when present); `loadWorld` also refuses a GLB whose size or sha256 differs |
 | Recording | UTF-8 JSON array of input frames `{forward, right, run, yaw, pitch}`, one per 60 Hz step | Checked by `isRecording` before a `?replay=` runs; `web/e2e/route.json` is the slice route (M9) |
 
