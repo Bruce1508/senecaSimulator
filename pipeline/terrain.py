@@ -66,6 +66,20 @@ def lattice_mesh(dtm, T, nodata, area):
     return np.stack([x, y, z], 1).astype("<f4"), tri.reshape(-1, 3).astype("<u4")
 
 
+def surface(pos, tri, x, z):
+    """Height of the mesh under world points (x, z): the indices of the points it covers, and the world y there."""
+    v = pos[tri].astype("float64")
+    tree = shapely.STRtree(shapely.polygons(v[:, :, [0, 2]]))
+    pi, ti = tree.query(shapely.points(x, z), predicate="intersects")
+    first = np.unique(pi, return_index=True)[1]
+    pi, ti = pi[first], ti[first]
+    a, b, c = v[ti, 0], v[ti, 1], v[ti, 2]
+    d = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2])
+    wa = ((b[:, 2] - c[:, 2]) * (x[pi] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (z[pi] - c[:, 2])) / d
+    wb = ((c[:, 2] - a[:, 2]) * (x[pi] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (z[pi] - c[:, 2])) / d
+    return pi, wa * a[:, 1] + wb * b[:, 1] + (1 - wa - wb) * c[:, 1]
+
+
 def g4(pos, tri, dtm, T, nodata, envelope, footprints):
     """Mesh height minus DTM at DTM pixel centres inside envelope and outside footprints (EPSG:2952 polygons)."""
     ce, cn = np.array(envelope.exterior.coords).T
@@ -80,16 +94,7 @@ def g4(pos, tri, dtm, T, nodata, envelope, footprints):
     if nodata is not None and (h_dtm == nodata).any():
         raise ValueError("G4 sample touches DTM nodata")
     x, _, z = frame.to_world(e[keep], n[keep], 0.0)
-    v = pos[tri].astype("float64")
-    tree = shapely.STRtree(shapely.polygons(v[:, :, [0, 2]]))
-    pi, ti = tree.query(shapely.points(x, z), predicate="intersects")
-    first = np.unique(pi, return_index=True)[1]
-    pi, ti = pi[first], ti[first]
-    a, b, c = v[ti, 0], v[ti, 1], v[ti, 2]
-    d = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2])
-    wa = ((b[:, 2] - c[:, 2]) * (x[pi] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (z[pi] - c[:, 2])) / d
-    wb = ((c[:, 2] - a[:, 2]) * (x[pi] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (z[pi] - c[:, 2])) / d
-    y = wa * a[:, 1] + wb * b[:, 1] + (1 - wa - wb) * c[:, 1]
+    pi, y = surface(pos, tri, x, z)
     err = frame.from_world(x[pi], y, z[pi])[2] - h_dtm[pi]
     uncovered = int(keep.sum() - len(pi))
     if len(err) == 0:

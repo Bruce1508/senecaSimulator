@@ -1,0 +1,109 @@
+import json
+import struct
+
+import numpy as np
+import pytest
+import shapely
+from test_buildings import AREA, E0, FOOT, N0, lidar, write_inputs
+
+import buildings
+import collision
+import glb
+import osmgeom
+import terrain
+
+AGENT = json.load(open("agent.json"))
+PASSAGE = shapely.LineString([(E0 + 15, N0 - 25), (E0 + 15, N0 + 25)])
+TUNNEL = {"highway": "footway", "tunnel": "building_passage"}
+SITE = shapely.box(E0 - 30, N0 - 70, E0 + 30, N0 - 30)
+WAYS = [
+    ("7", shapely.Polygon(FOOT.exterior), {"building": "college"}),
+    ("21", PASSAGE, TUNNEL),
+    ("22", shapely.LineString([(E0 - 16, N0 - 25), (E0 - 16, N0 + 25)]), TUNNEL | {"foot": "private"}),
+    ("23", shapely.LineString([(E0 - 2, N0 - 25), (E0 - 2, N0 + 25)]), {"highway": "footway"}),
+    ("24", shapely.LineString([(E0 + 5, N0 - 25), (E0 + 5, N0 + 25)]), {"highway": "primary", "tunnel": "building_passage"}),
+    ("30", SITE, {"landuse": "construction"}),
+]
+
+
+@pytest.fixture(scope="module")
+def scene(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("scene")
+    osm, cv, hr = write_inputs(tmp, *WAYS)
+    out = tmp / "k_cite"
+    terrain.main(osm, cv, hr, out)
+    assert buildings.main(osm, cv, "agent.json", hr, out) == 0
+    code = collision.main(osm, cv, "agent.json", out)
+    _, tpos, ttri, _ = glb.read(out / "terrain.glb")[0]
+    return {"osm": osm, "out": out, "code": code, "terrain": (tpos, ttri), "ground": collision.ground_of(tpos, ttri)}
+
+
+def carve(scene, tags=TUNNEL, passage=AGENT["passage"]):
+    """The test building with PASSAGE carved under tags and passage, merged with the terrain."""
+    dtm, dsm, T, _ = lidar()
+    b = buildings.building(FOOT, dtm, dsm, T, [("21", PASSAGE, tags)], passage)
+    return buildings.merge([scene["terrain"], (b["pos"], b["tri"])])
+
+
+def test_hits_finds_segments_through_a_triangle_only():
+    pos = np.array([[0, 0, 0], [2, 0, 0], [0, 2, 0]], "<f4")
+    tri = np.array([[0, 1, 2]], "<u4")
+    p0 = np.array([[0.5, 0.5, -1], [3, 3, -1], [0.5, 0.5, 0.5], [-1, 0.5, 0]], "float64")
+    p1 = np.array([[0.5, 0.5, 1], [3, 3, 1], [0.5, 0.5, 2], [3, 0.5, 0]], "float64")
+    assert collision.hits(pos, tri, p0, p1).tolist() == [True, False, False, False], "through, beside, short of, and in the plane"
+
+
+def test_passage_ways_are_only_tagged_public_footways(scene):
+    ways = buildings.passage_ways(osmgeom.load(scene["osm"]), AREA)
+    assert [w for w, _, _ in ways] == ["21"], "a private, an untagged and a non-footway passage are never carved"
+
+
+def test_a_way_that_only_touches_a_footprint_or_has_no_width_carves_nothing():
+    corner = shapely.LineString([(E0 + 20, N0 + 15), (E0 + 30, N0 + 25)])
+    assert buildings.corridor(FOOT, [("25", corner, TUNNEL)], AGENT["passage"]) is None, "touching a corner is not passing through"
+    assert buildings.corridor(FOOT, [("26", PASSAGE, TUNNEL | {"width": "0"})], AGENT["passage"]) is None, "a zero-width corridor is no corridor"
+
+
+def test_bake_carves_the_passage_and_every_collision_check_passes(scene):
+    out = scene["out"]
+    report = json.loads((out / "bake_report.json").read_text())
+    c = report["collision"]["checks"]
+    assert scene["code"] == 0 and all(v["pass"] for v in c.values()), c
+    assert [r["way_id"] for r in c["passages"]["rows"]] == ["21"]
+    assert c["passages"]["clear_width_m"] == 1.0 and c["passages"]["clearance_m"] == 2.25
+    assert c["fence"]["length_m"] == pytest.approx(100, abs=0.5), "the site boundary inside the slice: 60 m north edge and 2 x 20 m sides"
+    assert report["buildings"]["checks"]["G8"]["pass"], "the slab roof keeps the footprint whole"
+    p = {b["node"]: b["passage"] for b in report["buildings"]["buildings"]}["bld:7"]
+    assert p["way_ids"] == ["21"] and p["ceiling_m"] == pytest.approx(p["floor_max_m"] + AGENT["passage"]["clearance_m"], abs=1e-3)
+    data = (out / "collision.glb").read_bytes()
+    doc = json.loads(data[20 : 20 + struct.unpack("<I", data[12:16])[0]])
+    assert len(doc["meshes"]) == 1 and "materials" not in doc, "collision.glb is one mesh, positions and indices only"
+
+
+def test_passage_check_fails_when_narrower_or_lower_than_the_player_needs(scene):
+    ground, line = scene["ground"], [("21", "bld:7", PASSAGE.intersection(FOOT))]
+    assert collision.check_passages(*carve(scene), line, ground, AGENT)["pass"]
+    narrow = collision.check_passages(*carve(scene, TUNNEL | {"width": "0.8"}), line, ground, AGENT)
+    assert not narrow["pass"] and narrow["rows"][0]["side_blocked"] > 0
+    low = collision.check_passages(*carve(scene, passage={"default_width_m": 3.0, "clearance_m": 2.0}), line, ground, AGENT)
+    assert not low["pass"] and low["rows"][0]["overhead_blocked"] > 0
+    assert not collision.check_passages(*scene["terrain"], [], ground, AGENT)["pass"], "no carved passage is a failure, not a pass"
+
+
+def test_fence_check_fails_when_the_fence_is_missing_or_too_low(scene):
+    ground, h = scene["ground"], AGENT["fence_height_m"]
+    lines, pos, tri = collision.fence(SITE, AREA, ground, h)
+    assert collision.check_fence(pos, tri, lines, ground, h)["pass"]
+    _, low_pos, low_tri = collision.fence(SITE, AREA, ground, h - 0.5)
+    assert collision.check_fence(low_pos, low_tri, lines, ground, h)["open"] == len(collision.across(lines, collision.SAMPLE_M)[0])
+    tpos, ttri = scene["terrain"]
+    assert not collision.check_fence(tpos, ttri[:0], lines, ground, h)["pass"]
+
+
+def test_seam_check_fails_when_walls_stop_at_the_base_on_a_slope(scene):
+    dtm, dsm, T, _ = lidar()
+    b = buildings.building(FOOT, dtm, dsm, T)
+    walls, ground = FOOT.boundary, scene["ground"]
+    assert collision.check_seam(b["pos"], b["tri"], walls, ground)["pass"]
+    pos, tri = buildings.prism(FOOT, b["base"], 185.0)
+    assert collision.check_seam(pos, tri, walls, ground)["open"] > 0, "walls cut at the DTM p10 leave a gap on the downhill side"

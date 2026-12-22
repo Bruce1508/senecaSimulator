@@ -124,15 +124,17 @@ def test_g8_fails_when_the_courtyard_is_lost_or_a_tier_is_dropped(tmp_path):
 
 
 def osm_xml(*ways):
+    """OSM XML for (id, EPSG:2952 polygon or line, tags) ways."""
     nodes, out, k = [], [], 1
-    for wid, poly, tags in ways:
+    for wid, g, tags in ways:
         refs = []
-        for e, n in list(poly.exterior.coords)[:-1]:
+        closed = g.geom_type == "Polygon"
+        for e, n in list(g.exterior.coords)[:-1] if closed else g.coords:
             lon, lat = frame.bake_to_lonlat(e, n)
             nodes.append(f'<node id="{k}" lon="{lon!r}" lat="{lat!r}"/>')
             refs.append(k)
             k += 1
-        nd = "".join(f'<nd ref="{r}"/>' for r in [*refs, refs[0]])
+        nd = "".join(f'<nd ref="{r}"/>' for r in ([*refs, refs[0]] if closed else refs))
         tg = "".join(f'<tag k="{a}" v="{b}"/>' for a, b in tags.items())
         out.append(f'<way id="{wid}">{nd}{tg}</way>')
     return f"<osm>{''.join(nodes)}{''.join(out)}</osm>"
@@ -157,7 +159,7 @@ def test_main_writes_buildings_glb_and_the_checks(tmp_path):
     out = tmp_path / "k_cite"
     out.mkdir()
     (out / "bake_report.json").write_text('{"terrain": {"kept": true}}')
-    assert buildings.main(osm, cv, hr, out) == 0
+    assert buildings.main(osm, cv, "agent.json", hr, out) == 0
     report = json.loads((out / "bake_report.json").read_text())
     assert report["terrain"] == {"kept": True}
     assert all(report["buildings"]["checks"][k]["pass"] for k in ("G1", "G2", "G3", "G8"))

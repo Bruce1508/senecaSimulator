@@ -39,5 +39,6 @@ An independent review found these defects in `navscene.py` (now `pipeline/navsce
 - **M1: done (2026-12-21).** PR #1, squash-merged as `9d8a463`. Code moved with `git mv`; `frame.py`; 34 pytest tests; Ruff; N-05; the preview no longer parses data as HTML. Measured results are in [research/HANDOFF.md](../research/HANDOFF.md).
 - **N-06: done (2026-12-21).** PR #3, squash-merged as `96733f2`. 42 pytest tests (8 new); offline `make process` in a clean environment reproduces `main`'s outputs, plus the grid hashes.
 - **M2: done (2026-12-21).** PR #5, squash-merged as `f75fb36`. `pipeline/terrain.py` and `make bake`: `terrain.glb` for the K/CITE slice, G4 RMSE < 1e-6 m and max 1.2e-5 m on 57,438 DTM samples outside footprints, recorded in `bake_report.json`; Khronos glTF validator 2.0.0-dev.3.10: 0 errors, 0 warnings. 50 pytest tests (8 new). Next: M3.
+- **M3: in progress (2026-12-21).** Part 1, PR #7, squash-merged as `06f8b68`: `buildings.glb` with roof tiers, G1 1.38 m at IoU 0.638, G2 max 0.209 m on 30 flat tiers, G3 0.000 m, G8 0/0 holes. Part 2: tagged passages carved (2 in the slice, 1.0 m clear, 2.25 m headroom), a 479 m fence wall, `collision.glb` with passage, fence and seam checks; 68 pytest tests.
 
 **Out of plan until specified:** the full campus, AI, survival systems and façades ([PRODUCT.md](PRODUCT.md) "Later").
