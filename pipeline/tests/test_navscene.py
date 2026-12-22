@@ -79,10 +79,12 @@ def test_goal_against_the_wall_is_not_exempt():
 
 
 def test_goal_is_defined_one_radius_outside_the_wall():
-    r = AGENT["player"]["radius_m"]
-    goal = navscene.clear_point(Point(10, 5), SQ, r)
+    r, move = AGENT["player"]["radius_m"], ACC["endpoint_error_m"]
+    goal = navscene.clear_point(Point(10, 5), SQ, r, move)
     assert r <= goal.distance(SQ) <= r + navscene.CLEARANCE_TOL_M + 1e-6 and goal.y == pytest.approx(5)
-    assert navscene.clear_point(Point(-5, -5), SQ, r) == Point(-5, -5)
+    assert navscene.clear_point(Point(-5, -5), SQ, r, move) == Point(-5, -5)
+    with pytest.raises(ValueError, match="clear ground"):
+        navscene.clear_point(Point(5, 5), SQ, r, move)
 
 
 def test_player_capsule_must_clear_construction():
@@ -111,6 +113,10 @@ def test_slice_regressions(tmp_path):
     assert r["A_baseline"]["construction_m"] > 0, "baseline must still expose the construction shortcut"
     assert r["C_fence_no_passage"]["success"] and not r["C_fence_no_passage"]["complete"], "partial path must be rejected"
 
+    other_agent = f"{tmp_path}/agent.json"
+    json.dump({**AGENT, "fence_height_m": AGENT["fence_height_m"] + 1}, open(other_agent, "w"))
+    with pytest.raises(ValueError, match="stale"):
+        navscene.check(scenes, paths, other_agent, out)
     scene = json.load(open(f"{scenes}/D_slice.json"))
     scene["target"][0] += 5
     json.dump(scene, open(f"{scenes}/D_slice.json", "w"))

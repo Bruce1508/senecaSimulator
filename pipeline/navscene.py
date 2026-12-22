@@ -112,12 +112,15 @@ class Mesh:
                 self.idx += [a, b, d, a, d, c]
 
 
-def clear_point(p, solids, radius):
-    """Move a spawn or goal point that lies within one player radius of a solid onto the nearest point that is a full radius outside."""
+def clear_point(p, solids, radius, max_move):
+    """Move a spawn or goal point that lies within one player radius of a solid onto the nearest point that is a full radius outside.
+    A point that would move further than max_move is a data error (a node deep inside a footprint), not something to hide."""
     if p.distance(solids) >= radius:
         return p
-    ring = solids.buffer(radius + CLEARANCE_TOL_M, quad_segs=64).boundary
-    return nearest_points(ring, p)[0]
+    q = nearest_points(solids.buffer(radius + CLEARANCE_TOL_M, quad_segs=64).boundary, p)[0]
+    if q.distance(p) > max_move:
+        raise ValueError(f"point {p} is {q.distance(p):.2f} m from clear ground, more than {max_move} m")
+    return q
 
 
 def input_hashes(osm_path, lid_dir, agent_path):
@@ -219,7 +222,7 @@ def build(osm_path, crossval_path, conflicts_path, lid_dir, agent_path, out_dir)
         cfg = recast_config(agent) if v["agent"] == "player" else agent["reviewer_navmesh"]
         h_at = lambda p: float(ground(p.x, p.y)) - z_ref
         solid_all = unary_union(solids)
-        spawn, goal = (clear_point(pt, solid_all, agent["player"]["radius_m"]) for pt in (start, target))
+        spawn, goal = (clear_point(pt, solid_all, agent["player"]["radius_m"], agent["acceptance"]["endpoint_error_m"]) for pt in (start, target))
         scene = {
             "variant": name,
             "inputs": inputs,
