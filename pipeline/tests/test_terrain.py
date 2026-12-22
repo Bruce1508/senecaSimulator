@@ -6,6 +6,7 @@ import shapely
 from rasterio.transform import Affine
 
 import frame
+import glb
 import terrain
 
 E0, N0 = 317010.0, 4850690.0
@@ -25,8 +26,8 @@ def dtm(surface, size=90):
 def baked(tmp_path, surface):
     z, T = dtm(surface)
     pos, tri = terrain.lattice_mesh(z, T, -32767.0, SLICE)
-    terrain.write_glb(tmp_path / "terrain.glb", pos, tri, {"estimated": False})
-    pos, tri = terrain.read_glb(tmp_path / "terrain.glb")
+    glb.write(tmp_path / "terrain.glb", [("terrain", pos, tri, {"estimated": False}, terrain.GROUND)], "test")
+    _, pos, tri, _ = glb.read(tmp_path / "terrain.glb")[0]
     return np.array(pos), tri, z, T
 
 
@@ -83,7 +84,7 @@ def test_lattice_mesh_refuses_nodata_and_areas_beyond_the_window():
 def test_glb_layout(tmp_path):
     pos = np.array([[0, 0, 0], [1, 0.5, 0], [0, 0.25, -1]], "<f4")
     tri = np.array([[0, 2, 1]], "<u4")
-    terrain.write_glb(tmp_path / "t.glb", pos, tri, {"estimated": False})
+    glb.write(tmp_path / "t.glb", [("terrain", pos, tri, {"estimated": False}, terrain.GROUND), ("bare", pos, tri, {}, None)], "test")
     data = (tmp_path / "t.glb").read_bytes()
     jlen = int.from_bytes(data[12:16], "little")
     doc = json.loads(data[20 : 20 + jlen])
@@ -91,8 +92,9 @@ def test_glb_layout(tmp_path):
     acc = doc["accessors"][doc["meshes"][0]["primitives"][0]["attributes"]["POSITION"]]
     assert acc["min"] == pos.min(0).tolist() and acc["max"] == pos.max(0).tolist()
     assert doc["nodes"][0]["name"] == "terrain"
-    got_pos, got_tri = terrain.read_glb(tmp_path / "t.glb")
-    assert (got_pos == pos).all() and (got_tri == tri).all()
+    assert "material" not in doc["meshes"][1]["primitives"][0] and len(doc["materials"]) == 1
+    (name, got_pos, got_tri, extras), bare = glb.read(tmp_path / "t.glb")
+    assert name == "terrain" and extras == {"estimated": False} and (got_pos == pos).all() and (got_tri == tri).all() and (bare[2] == tri).all()
 
 
 def test_main_writes_the_g4_check_into_bake_report(tmp_path):

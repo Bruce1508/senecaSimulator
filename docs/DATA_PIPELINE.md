@@ -11,8 +11,8 @@ Each stage is a pure function from files to files. It fails the build on its che
 | 0 | fetch | `sources.json` → `data/raw/<id>/` + `data/raw/provenance.json` | sha256 matches the pin; live drift is reported, and `--strict` fails |
 | 1 | frame | raw → frame fixtures | Round-trip EPSG:4326 ↔ 2952 ↔ world ≤ 1 mm; origin constants match `ARCHITECTURE §2` |
 | 2 | terrain | HRDEM DTM (1 m) → `terrain.glb` (render: a vertex at every DTM pixel centre in the slice, placed through EPSG:2952; D-15) | G4: RMSE vs DTM ≤ 0.3 m, max ≤ 1.0 m outside footprints, read back from the GLB; Khronos glTF validator 0 errors |
-| 3 | footprints | OSM → polygons with holes and relations (`osmgeom`) | G8: inner rings in = out; no self-intersections |
-| 4 | heights | lidar nDSM per roof tier → prisms | G2: roof vs DSM p50 ≤ 1.0 m per flat tier; G3: base vs DTM p10 ≤ 0.5 m |
+| 3 | footprints | OSM → polygons with holes and relations (`osmgeom`), clipped to the slice | G8: inner rings in = out; no self-intersections (on the outline read back from `buildings.glb`) |
+| 4 | heights | lidar DSM per roof tier → prisms → `buildings.glb` (`buildings.py`: DSM pixels join a tier across steps ≤ 0.5 m, tiers < 25 px join the nearest one; roof = tier DSM median, base = DTM p10, walls reach 0.5 m below the lowest ground around the footprint) | G1: footprint shift vs flat lidar roofs ≤ 1.5 m; G2: roof vs DSM p50 ≤ 1.0 m per flat tier (DSM p90 − p10 ≤ 1.5 m); G3: base vs DTM p10 ≤ 0.5 m, walls reach the base; all read back from the GLB; glTF validator 0 errors |
 | 5 | conflicts | paths × buildings × entrances × sites (`conflicts.py`) | 0 unclassified; every untagged pass-through has a decision in `passages.json` |
 | 6 | passages and fence | tagged + approved passages → corridors and roof slabs; construction → fence | Corridor width ≥ 2 × erosion + 0.2 m; clearance ≥ player height + 0.5 m |
 | 7 | collision | terrain + prisms + slabs + fence → `collision.glb` (merged, positions only) | Watertight-ish: no gaps > 0.05 m at the wall/terrain seam |
@@ -31,7 +31,7 @@ make fetch process navcheck
 make lint test
 ```
 
-`make bake` (after `process`) writes `terrain.glb` and `bake_report.json` to `data/processed/k_cite/`.
+`make bake` (after `process`) writes `terrain.glb`, `buildings.glb` and `bake_report.json` to `data/processed/k_cite/`.
 
 ## Rules
 - Raw data stays in `data/raw/`, outside Git. Processed data goes to `data/processed/`, also outside Git. Shipped output goes to `web/public/world/<content-hash>/`.
@@ -42,4 +42,4 @@ make lint test
 - Measured values and estimates carry a flag (`estimated: true`) all the way into the manifest.
 
 ## Current state
-Stages 0, 1, 2, 3, 5 and 8 exist in `pipeline/` and are tested (50 tests). Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 still scores the research navscene, not baked collision, and carries the open fixes N-01–N-04. The rest are milestones M3 and later in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Stages 0 to 5 and 8 exist in `pipeline/` and are tested (60 tests). Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 still scores the research navscene, not baked collision, and carries the open fixes N-01–N-04. The rest are milestones M3 and later in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
