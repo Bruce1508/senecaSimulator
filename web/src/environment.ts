@@ -1,5 +1,6 @@
 import {
   ACESFilmicToneMapping,
+  BasicShadowMap,
   type BufferGeometry,
   Color,
   ConeGeometry,
@@ -138,6 +139,8 @@ export function environment(
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.6;
   renderer.shadowMap.enabled = true;
+  // One shadow-map tap per fragment instead of PCF's filtered taps: on a software renderer (CI) that sampling dominates.
+  renderer.shadowMap.type = BasicShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
   scene.background = skyCube(renderer);
