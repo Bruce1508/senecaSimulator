@@ -82,16 +82,22 @@ def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck
     missing = [s for s in cited if s not in pins]
     if missing:
         raise ValueError(f"source ids {missing} are not in {sources_path}")
+    sources = [{k: pins[s][k] for k in ("id", "licence", "url", "sha256") if k in pins[s]} for s in cited]
+    return seal(agent["player"], assets, positions, fences(osmgeom.load(osm_path), crossval_path, agent["fence_height_m"]), inputs, sources)
+
+
+def seal(player, assets, positions, fence_lines, inputs, sources):
+    """The manifest of these assets (positions: their vertices, for bounds), with world_version, the sha256 of the rest; refuses one the schema rejects."""
     pos = np.concatenate(positions).astype("float64")
     manifest = {
         "schema": SCHEMA_VERSION,
         "frame": {"crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H], "axes": "x=E,y=up,z=-N"},
-        "agent": agent["player"],
+        "agent": player,
         "bounds": {"min": (np.floor(pos.min(0) * 1000) / 1000).tolist(), "max": (np.ceil(pos.max(0) * 1000) / 1000).tolist()},
         "assets": list(assets),
-        "fences": fences(osmgeom.load(osm_path), crossval_path, agent["fence_height_m"]),
+        "fences": fence_lines,
         "inputs": inputs,
-        "sources": [{k: pins[s][k] for k in ("id", "licence", "url", "sha256") if k in pins[s]} for s in cited],
+        "sources": sources,
     }
     manifest["world_version"] = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:16]
     jsonschema.validate(manifest, json.load(open(SCHEMA)))

@@ -6,6 +6,7 @@ world/
 *.laz
 *.tif
 !pipeline/tests/fixtures/geoid/*.tif
+!contracts/fixtures/synthetic/*.glb
 *.zip
 research/CAMPUS_PREVIEW.html
 

@@ -25,7 +25,7 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 | `make verify` | **The completion gate.** Runs `verify-web` and then `verify-py`. CI runs the same targets. |
 | `make verify-web` | typecheck, Biome lint and format check, Vitest, production build, Playwright smoke test |
 | `make verify-py` | Ruff lint and format check, then pytest, in `pipeline/` (no GIS downloads) |
-| `npm --prefix web run dev` | Dev server |
+| `npm --prefix web run dev` | Dev server with an orbit view of the real bake in `data/processed/k_cite/` (after `make -C pipeline … navcheck`); the build and E2E use the synthetic world in `contracts/fixtures/synthetic/` |
 | `make -C pipeline fetch process bake navcheck` | Hash-verified data, cross-validation, the bake (terrain, buildings, collision), Recast on `collision.glb`. It needs `data/raw/` and network, so it runs locally only. |
 
 ## Boundaries

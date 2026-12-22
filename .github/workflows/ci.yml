@@ -29,6 +29,12 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: web
       - run: make verify-web
+      # The E2E screenshot of the loaded fixture world (M6), and traces of any failure.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: playwright-results
+          path: web/test-results/
 
   python:
     runs-on: ubuntu-latest

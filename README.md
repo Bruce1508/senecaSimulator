@@ -11,7 +11,7 @@ Requires Node 24+, [uv](https://docs.astral.sh/uv/) and make.
 ```bash
 make install                 # npm ci, Playwright Chromium, uv sync (all from lockfiles)
 make verify                  # every check CI runs
-npm --prefix web run dev     # dev server
+npm --prefix web run dev     # orbit view of the bake in data/processed/k_cite/ (make -C pipeline fetch process bake navcheck)
 ```
 
 ## Layout

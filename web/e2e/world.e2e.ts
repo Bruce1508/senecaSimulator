@@ -1,0 +1,133 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const BUDGET_MS = 5000;
+
+function record(page: Page) {
+  const errors: string[] = [];
+  const glbs: string[] = [];
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`console.error: ${message.text()}`);
+  });
+  page.on("request", (request) => {
+    if (request.url().endsWith(".glb")) glbs.push(request.url());
+  });
+  return { errors, glbs };
+}
+
+test("loads the manifest and its GLBs, playable within 5 s on 50 Mbit/s", async ({
+  page,
+}, testInfo) => {
+  const seen = record(page);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false,
+    latency: 20,
+    downloadThroughput: 50e6 / 8,
+    uploadThroughput: 10e6 / 8,
+  });
+
+  const response = await page.goto("/");
+
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveTitle("Seneca Simulator");
+  await expect(page.locator("body")).toHaveAttribute("data-state", "playing", { timeout: 30_000 });
+  const playable = await page.evaluate(
+    () => performance.getEntriesByName("playable")[0]?.startTime ?? -1,
+  );
+  const screenshot = testInfo.outputPath("world.png");
+  await page.screenshot({ path: screenshot });
+  await testInfo.attach("world", { path: screenshot, contentType: "image/png" });
+  console.log(`time to playable: ${playable.toFixed(1)} ms (50 Mbit/s, 20 ms latency)`);
+  expect(seen.glbs.length).toBeGreaterThan(0);
+  expect(Number(await page.locator("body").getAttribute("data-triangles"))).toBeGreaterThan(0);
+  expect(playable).toBeGreaterThan(0);
+  expect(playable).toBeLessThanOrEqual(BUDGET_MS);
+  expect(seen.errors).toEqual([]);
+});
+
+const FOREIGN_FRAME = {
+  crs: "EPSG:3857",
+  vertical: "CGVD2013",
+  origin: [317000, 4850700, 160],
+  axes: "x=E,y=up,z=-N",
+};
+
+const refusals: [string, string, (body: Uint8Array) => string | Uint8Array, string][] = [
+  [
+    "schema major 2",
+    "manifest.json",
+    (b) => withJson(b, { schema: "2.0.0" }),
+    'not a valid schema 1 manifest (schema "2.0.0")',
+  ],
+  [
+    "another frame",
+    "manifest.json",
+    (b) => withJson(b, { frame: FOREIGN_FRAME }),
+    "not a valid schema 1 manifest",
+  ],
+  [
+    "an edited terrain.glb",
+    "terrain.glb",
+    (b) => {
+      b.set([(b.at(-1) ?? 0) ^ 0xff], b.length - 1);
+      return b;
+    },
+    "terrain.glb is not the file manifest.json lists",
+  ],
+];
+
+function withJson(body: Uint8Array, change: object): string {
+  return JSON.stringify({ ...JSON.parse(new TextDecoder().decode(body)), ...change });
+}
+
+for (const [name, file, edit, message] of refusals) {
+  test(`refuses ${name} with a visible error`, async ({ page }) => {
+    const seen = record(page);
+    await page.route(`**/${file}`, async (route) => {
+      const response = await route.fetch();
+      const contentType = response.headers()["content-type"];
+      await route.fulfill({
+        status: response.status(),
+        contentType,
+        body: edit(await response.body()),
+      });
+    });
+
+    await page.goto("/");
+
+    await expect(page.getByRole("alert")).toContainText(message);
+    await expect(page.locator("body")).toHaveAttribute("data-state", "error");
+    await expect(page.locator("canvas")).toHaveCount(0);
+    if (file === "manifest.json") expect(seen.glbs).toEqual([]);
+    expect(seen.errors).toEqual([]);
+  });
+}
+
+const environments: [string, string, string, string[]][] = [
+  [
+    "no WebGL",
+    "HTMLCanvasElement.prototype.getContext = () => null;",
+    "Error creating WebGL context",
+    ["console.error: THREE.WebGLRenderer: THREE.WebGLRenderer: Error creating WebGL context."],
+  ],
+  [
+    "no secure context",
+    "Object.defineProperty(crypto, 'subtle', { value: undefined });",
+    "the GLB sha256 check needs a secure context",
+    [],
+  ],
+];
+
+for (const [name, script, message, expectedErrors] of environments) {
+  test(`shows a visible error with ${name}`, async ({ page }) => {
+    const seen = record(page);
+    await page.addInitScript(script);
+
+    await page.goto("/");
+
+    await expect(page.getByRole("alert")).toContainText(message);
+    await expect(page.locator("body")).toHaveAttribute("data-state", "error");
+    expect(seen.errors).toEqual(expectedErrors);
+  });
+}

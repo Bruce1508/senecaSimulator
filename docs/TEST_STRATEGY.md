@@ -8,7 +8,7 @@ The rule: a measured claim or a fixed bug leaves an automated check. Each failur
 | Navigation | pytest + Node Recast (`make navcheck`) | Complete path; endpoint ≤ 1 m; 0 m in construction; 0 m in solid buildings; agent ≥ player dimensions | CI, on every bake |
 | Contracts | pytest (JSON Schema) + Vitest (type guard) | The same `manifest.example.json` fixture passes both; an unknown major version is refused | CI |
 | Runtime units | Vitest | Fixed-step accumulator, interpolation, controller on synthetic meshes (below), world-frame formula | CI |
-| End-to-end | Playwright (Chromium headless, WebKit locally) | Loads with 0 console errors; recorded input reaches the goal; never inside the fence or solids; attribution lists every manifest source; screenshot | CI (Chromium); WebKit before release |
+| End-to-end | Playwright (Chromium headless, WebKit locally) | Loads the synthetic world `contracts/fixtures/synthetic/` with 0 console errors, playable ≤ 5 s at 50 Mbit/s, screenshot uploaded by CI; refuses schema major 2, a foreign frame and an edited GLB with a visible error (M6); recorded input reaches the goal; never inside the fence or solids; attribution lists every manifest source; screenshot | CI (Chromium); WebKit before release |
 | Performance | Playwright local script | [PERFORMANCE_BUDGET.md](PERFORMANCE_BUDGET.md) | Local M-series, at milestones |
 
 ## Controller cases (Vitest, synthetic geometry)
