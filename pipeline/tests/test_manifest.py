@@ -138,6 +138,10 @@ def test_manifest_refuses_a_failed_or_stale_navcheck(baked, tmp_path):
     json.dump({**r, "inputs": {**r["inputs"], "collision": "0" * 64}}, open(other, "w"))
     with pytest.raises(ValueError, match="stale.*other.json"):
         manifest.build(sources, agent, osm, cv, hrdem, other, k_cite)
+    legacy = tmp_path / "legacy.json"
+    json.dump({k: v for k, v in r.items() if k != "gameplay"}, open(legacy, "w"))
+    with pytest.raises(ValueError, match="stale.*legacy.json.*no gameplay"):
+        manifest.build(sources, agent, osm, cv, hrdem, legacy, k_cite)
 
 
 @pytest.mark.parametrize("target", ["bake", "navcheck"])

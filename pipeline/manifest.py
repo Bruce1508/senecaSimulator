@@ -72,6 +72,8 @@ def route_passed(navcheck_path, inputs):
         raise ValueError(f"stale {navcheck_path}: not computed on this run's inputs and collision.glb; re-run make navcheck")
     if not r["k_cite"]["pass"]:
         raise ValueError(f"{navcheck_path}: the K/CITE route fails, so the world gets no manifest")
+    if "gameplay" not in r:
+        raise ValueError(f"stale {navcheck_path}: written before navcheck recorded spawn and goal (no gameplay); re-run make navcheck")
     return r["gameplay"]
 
 
