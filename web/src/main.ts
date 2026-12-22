@@ -97,7 +97,7 @@ function view(
   const input = new Input();
   // Keys pressed on the completion card or the credits neither walk the player behind them nor leave walk mode.
   const onDialog = (e: KeyboardEvent) =>
-    e.target instanceof Element && e.target.closest("dialog") !== null;
+    e.target instanceof Element && e.target.closest("dialog[open]") !== null;
   window.addEventListener("keydown", (e) => {
     if (!onDialog(e)) input.key(e.code, true);
   });
@@ -136,6 +136,8 @@ function view(
     controls.enabled = false;
     input.clear();
     pose(state);
+    // Drawn before the mode says so: the loop only redraws on its next frame.
+    draw();
     document.body.dataset.mode = "walk";
   };
   const leaveWalk = () => {

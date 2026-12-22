@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { Manifest } from "../src/contracts";
-import { AA, contrast } from "./a11y";
+import { AA, contrast, tabKey } from "./a11y";
 
 const BUDGET_MS = 5000;
 
@@ -19,15 +19,20 @@ function record(page: Page) {
 
 test("loads the manifest and its GLBs, playable within 5 s on 50 Mbit/s", async ({
   page,
+  browserName,
 }, testInfo) => {
   const seen = record(page);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Network.emulateNetworkConditions", {
-    offline: false,
-    latency: 20,
-    downloadThroughput: 50e6 / 8,
-    uploadThroughput: 10e6 / 8,
-  });
+  // Only Chromium can throttle the network (CDP); elsewhere the load time is unthrottled.
+  const throttled = browserName === "chromium";
+  if (throttled) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Network.emulateNetworkConditions", {
+      offline: false,
+      latency: 20,
+      downloadThroughput: 50e6 / 8,
+      uploadThroughput: 10e6 / 8,
+    });
+  }
 
   const response = await page.goto("/");
 
@@ -40,7 +45,8 @@ test("loads the manifest and its GLBs, playable within 5 s on 50 Mbit/s", async 
   const screenshot = testInfo.outputPath("world.png");
   await page.screenshot({ path: screenshot });
   await testInfo.attach("world", { path: screenshot, contentType: "image/png" });
-  console.log(`time to playable: ${playable.toFixed(1)} ms (50 Mbit/s, 20 ms latency)`);
+  const network = throttled ? "50 Mbit/s, 20 ms latency" : "unthrottled";
+  console.log(`time to playable: ${playable.toFixed(1)} ms (${network})`);
   expect(seen.glbs.length).toBeGreaterThan(0);
   expect(Number(await page.locator("body").getAttribute("data-triangles"))).toBeGreaterThan(0);
   expect(playable).toBeGreaterThan(0);
@@ -202,6 +208,36 @@ test("a click on the ground walks from there, W walks the view, Escape returns t
   expect(seen.errors).toEqual([]);
 });
 
+test("walk mode is drawn when it is announced, before the loop's next frame", async ({ page }) => {
+  const seen = record(page);
+  const body = page.locator("body");
+  const canvas = page.locator("canvas");
+  await page.goto("/");
+  await expect(body).toHaveAttribute("data-state", "playing");
+  const orbit = await canvas.screenshot();
+  // No frame callback runs from here, so only the click's own draw can change the canvas.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await canvas.click();
+  await expect(body).toHaveAttribute("data-mode", "walk");
+  expect((await canvas.screenshot()).equals(orbit)).toBe(false);
+  expect(seen.errors).toEqual([]);
+});
+
+test("a key that lands on a closed dialog's button still reaches the player", async ({ page }) => {
+  const seen = record(page);
+  const body = page.locator("body");
+  await page.goto("/");
+  await expect(body).toHaveAttribute("data-state", "playing");
+  await page.locator("canvas").click();
+  await expect(body).toHaveAttribute("data-mode", "walk");
+  // WebKit can leave focus on a closed dialog's button, so the next key has it as its target.
+  await page.locator("#credits button").dispatchEvent("keydown", { code: "Escape" });
+  await expect(body).toHaveAttribute("data-mode", "orbit");
+  expect(seen.errors).toEqual([]);
+});
+
 test("a click on the sky stays in orbit mode", async ({ page }) => {
   const seen = record(page);
   const body = page.locator("body");
@@ -240,6 +276,7 @@ test("the contrast helper measures known pairs, over an opaque and over a fixed 
 
 test("Credits are reachable by keyboard and list every manifest source; no objective without gameplay", async ({
   page,
+  browserName,
 }) => {
   const seen = record(page);
   await page.goto("/");
@@ -247,9 +284,10 @@ test("Credits are reachable by keyboard and list every manifest source; no objec
   const manifest = (await (await page.request.get("/manifest.json")).json()) as Manifest;
   await expect(page.locator("#objective")).toBeHidden();
   const open = page.getByRole("button", { name: "Credits" });
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(browserName));
   await expect(open).toBeFocused();
-  for (const text of [open, page.locator("#status")])
+  await expect(page.locator("#controls")).toContainText("WASD or arrow keys walk");
+  for (const text of [open, page.locator("#status"), page.locator("#controls")])
     expect(await contrast(text)).toBeGreaterThanOrEqual(AA);
   await page.keyboard.press("Enter");
   const credits = page.getByRole("dialog", { name: "Data sources and licences" });

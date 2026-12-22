@@ -9,11 +9,14 @@
 | Draw calls | ≤ 150 | `renderer.info.render.calls`, max over the replay |
 | Triangles on screen | ≤ 1.5 M | `renderer.info.render.triangles` |
 | Shadow casters | ≤ 60 draw calls | Separate shadow-pass count |
-| Download (compressed) | ≤ 15 MB world + ≤ 1 MB JS (gz) | Bake report + Vite build stats |
+| Download (compressed) | ≤ 15 MB world + ≤ 1 MB JS (gz) | Every `vite build` fails over it (`web/budget.ts`); 1 MB = 1,000,000 bytes |
 | Time to playable | ≤ 5 s on 50 Mbit/s, warm CDN | Playwright with network throttling |
 | GPU memory (geometry + textures) | ≤ 256 MB | `renderer.info.memory`, plus Safari Web Inspector |
 | JS heap | ≤ 300 MB | `performance.memory` (Chrome) |
 | BVH build at load | ≤ 100 ms | Timed in the loader. Experiment: 45k triangles in 12 ms. |
+
+## Download check (M12)
+`web/budget.ts` runs at the end of every `vite build` and fails it when a budget is exceeded. JS is every `.js` file in the output, gzipped. World is `manifest.json` plus the assets it lists, **uncompressed**, an upper bound on the compressed download, so passing needs no assumption about the server. CI builds the synthetic world and the navslice bake, whose geometry is the real one (D-19). `npm run perf` reports the same two numbers.
 
 ## Evidence so far
 Navmesh experiment (`research/validation/results/navcheck.json`, one Mac run):
@@ -23,7 +26,7 @@ Navmesh experiment (`research/validation/results/navcheck.json`, one Mac run):
 
 These show headroom for queries, not frame time.
 
-Time to playable (M6; navigation start to the first frame of the loaded world, `performance.mark("playable")`), measured 2026-12-22 on an Apple M4 Pro (macOS 26.6.2), Playwright 1.66.1 Chromium headless, production build, CDP throttling 50 Mbit/s down, 20 ms latency (`npm run build -- --mode bake && npx playwright test --repeat-each=3 --workers=1 -g loads`):
+Time to playable (M6; navigation start to the first frame of the loaded world, `performance.mark("playable")`), measured 2026-12-22 on an Apple M4 Pro (macOS 26.6.2), Playwright 1.66.1 Chromium headless, production build, CDP throttling 50 Mbit/s down, 20 ms latency (`npm run build -- --mode bake && npx playwright test --project chromium --repeat-each=3 --workers=1 -g loads`):
 - real bake (world `2f85847e0c8c7f7e`, 3,163,964 bytes of render GLB): 661.0, 676.8 and 711.0 ms;
 - synthetic fixture world (61,144 bytes): 216 ms. CI asserts ≤ 5 s on the fixture in every run.
 

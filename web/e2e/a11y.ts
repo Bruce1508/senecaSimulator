@@ -41,3 +41,7 @@ export function contrast(text: Locator): Promise<number> {
 
 /** WCAG 2.2 AA for normal text. */
 export const AA = 4.5;
+
+/** The key that moves focus to the next control: macOS WebKit, like Safari, skips buttons on a plain Tab. */
+export const tabKey = (browserName: string) =>
+  browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
