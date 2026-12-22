@@ -95,7 +95,14 @@
   - Real bake, `make -C pipeline fetch process bake navcheck` exit 0 (11 pins `ok`, manifest `c1b6444dacad3c25`, GLB hashes unchanged): Vitest and Playwright route tests pass with the same score; the owner got screenshots of the completion card and the attribution screen.
   - `make verify` exits 0 before the review fixes (pytest 98, Vitest 84, Playwright 15); after them Vitest 85 and the Chromium project 13 passed locally, and CI ran the full gate on the merged head.
   - Known gaps, left as they are: a click on the orbit view still stands the player anywhere (the M7/M8 debug orbit), so a player can teleport near the goal; the time keeps counting from the spawn, but that arrival is not walked. WebKit E2E is not run (M12).
-- Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6) and walks it on the fixed-step loop (M7) with the capsule controller against `collision.glb` (M8), from the baked spawn to the K/CITE entrance on a recorded route (M9), with a distance readout, an arrival card timed in simulation steps, and an attribution screen (M10).
+- **M11 is merged; its acceptance is open.** PR #27 was squash-merged into `main` as `64bcd1b` on 2026-12-22, after CI passed (`python`, `web`) and independent reviews of each fix. The acceptance, `web/perf_report.json` from the reference M1 MacBook Air, is not met: the committed report is from an Apple M4 Pro (`is_reference_device: false`). Measured on 2026-12-22 on that Mac:
+  - Pipeline stage 9 `pipeline/trees.py` bakes 194 trees from the TRCA 2023 lidar canopy into `trees.bin` (heights 4.01–16.93 m, placement and ground checks pass); `collision.py` writes the fence-line hoarding as `hoarding.glb`. Both are `estimated` in the manifest; neither is in `collision.glb` (unchanged, `140991bb3824`).
+  - `web/src/environment.ts`: a sun (azimuth 160°, elevation 60°) with one 2048² shadow map re-rendered only when its box moves a 9.4 m step, the Preetham sky drawn once into a cube map, fog, and the trees as 3 instanced models. Rendering only; the M9 route and the M10 arrival are unchanged (3,902 steps, endpoint 0.243 m, arrival step 3,837).
+  - `npm run perf` (ANGLE Metal on the M4 Pro GPU, 1440×900, DPR 2, 3 replays of the M9 route on the real bake): frame p95 and p99 16.67 ms, 25 draw calls, 218,625 triangles, 21.2 MB GPU, 18.2 MB heap, world 6.8 MB, JS 193 KB gz; all within budget on that device. Meshopt stays deferred (D-17).
+  - CI fixes in the PR: the route test's replay steps 60 steps per rendered frame instead of the real clock, and a walker standing still draws nothing (as the orbit view), so CI's software renderer no longer decides pass or fail. CI route test 24.2 s (was 100 s on `main`).
+  - Real bake, `make -C pipeline fetch process bake navcheck` exit 0 (manifest `c63de3bee49d86ed`); `make verify` exits 0 (pytest 102, Vitest 90, Playwright 17). The owner got screenshots of the sky, sun shadows and trees.
+  - Known gap: the walk E2E test reads its "walk" screenshot right after `data-mode` turns `walk`, before the first walk frame is guaranteed drawn (a race found in review, older than M11).
+- Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6) and walks it on the fixed-step loop (M7) with the capsule controller against `collision.glb` (M8), from the baked spawn to the K/CITE entrance on a recorded route (M9), with a distance readout, an arrival card timed in simulation steps, and an attribution screen (M10), in a lit scene with sky, shadows, trees and hoarding (M11).
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-20 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
 - Phase 3 navmesh findings (`validation/results/navcheck.json`, now `make -C pipeline navcheck`):
@@ -184,7 +191,7 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done).** Next engineering action: M11; see the plan.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged; acceptance needs `npm run perf` on the reference M1).** Next engineering action: the M1 perf report, then M12; see the plan.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
