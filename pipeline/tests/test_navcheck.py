@@ -40,24 +40,39 @@ def test_slice_route_passes_on_baked_collision(baked):
 
 
 def test_stale_inputs_are_refused(baked, tmp_path):
-    out = baked / "processed"
-    scene, paths, collision = out / "navscene.json", out / "navpaths.json", out / "k_cite" / "collision.glb"
-    result = tmp_path / "navcheck.json"
+    """N-04: check rehashes every input; a change to any of them since build, or a collision.glb baked from other inputs, is refused."""
+    raw, out = baked / "raw", baked / "processed"
+    osm, hrdem, collision = raw / "osm" / "campus_bbox.osm", raw / "hrdem", out / "k_cite" / "collision.glb"
+    scene, paths, result = out / "navscene.json", out / "navpaths.json", tmp_path / "navcheck.json"
+    copy = lambda src, name, extra=b"": (tmp_path / name).write_bytes(src.read_bytes() + extra) and tmp_path / name
+
     other_agent = tmp_path / "agent.json"
     json.dump({**json.load(open(AGENT)), "fence_height_m": 3.5}, open(other_agent, "w"))
+    with pytest.raises(ValueError, match="stale.*agent"):
+        navcheck.check(scene, paths, osm, hrdem, collision, other_agent, result)
+    with pytest.raises(ValueError, match="stale.*osm"):
+        navcheck.check(scene, paths, copy(osm, "campus.osm", b"\n"), hrdem, collision, AGENT, result)
+    other_hrdem = tmp_path / "hrdem"
+    other_hrdem.mkdir()
+    for f in navcheck.HRDEM:
+        (other_hrdem / f).write_bytes((hrdem / f).read_bytes() + (b" " if f.endswith(".json") else b""))
+    with pytest.raises(ValueError, match="stale.*hrdem_window"):
+        navcheck.check(scene, paths, osm, other_hrdem, collision, AGENT, result)
     with pytest.raises(ValueError, match="stale"):
-        navcheck.check(scene, paths, collision, other_agent, result)
-    edited = tmp_path / "collision.glb"
-    edited.write_bytes(collision.read_bytes() + b"\0\0\0\0")
-    with pytest.raises(ValueError, match="stale"):
-        navcheck.check(scene, paths, edited, AGENT, result)
+        navcheck.check(scene, paths, osm, hrdem, copy(collision, "collision.glb", b"\0\0\0\0"), AGENT, result)
     moved = json.load(open(scene))
     moved["target"][0] += 5
     json.dump(moved, open(tmp_path / "navscene.json", "w"))
     with pytest.raises(ValueError, match="stale"):
-        navcheck.check(tmp_path / "navscene.json", paths, collision, AGENT, result)
+        navcheck.check(tmp_path / "navscene.json", paths, osm, hrdem, collision, AGENT, result)
     with pytest.raises(FileNotFoundError):
-        navcheck.check(scene, tmp_path / "missing.json", collision, AGENT, result)
+        navcheck.check(scene, tmp_path / "missing.json", osm, hrdem, collision, AGENT, result)
+
+    ((name, pos, tri, extras),) = glb.read(collision)
+    rebaked = tmp_path / "rebaked.glb"
+    glb.write(rebaked, [(name, pos, tri, {**extras, "inputs": {**extras["inputs"], "osm": "0" * 64}}, None)], "test")
+    with pytest.raises(ValueError, match="baked from other inputs"):
+        navcheck.build(osm, out / "crossval.json", AGENT, hrdem, rebaked, tmp_path / "rebaked.json")
 
 
 def test_navcheck_fails_when_the_bake_opens_the_construction_shortcut(baked, tmp_path, monkeypatch):
@@ -69,9 +84,9 @@ def test_navcheck_fails_when_the_bake_opens_the_construction_shortcut(baked, tmp
     _, tpos, ttri, _ = glb.read(out / "k_cite" / "terrain.glb")[0]
     pos, tri = buildings.merge([(tpos, ttri)] + [(p, t) for _, p, t, _ in glb.read(tmp_path / "buildings.glb")])
     bare = tmp_path / "collision.glb"
-    glb.write(bare, [("collision", pos, tri, {}, None)], "test")
+    glb.write(bare, [("collision", pos, tri, glb.read(out / "k_cite" / "collision.glb")[0][3], None)], "test")
     navcheck.build(osm, cv, AGENT, hrdem, bare, tmp_path / "navscene.json")
     recast(tmp_path / "navscene.json", bare, tmp_path / "navpaths.json")
-    assert navcheck.check(tmp_path / "navscene.json", tmp_path / "navpaths.json", bare, AGENT, tmp_path / "navcheck.json") == 1
+    assert navcheck.check(tmp_path / "navscene.json", tmp_path / "navpaths.json", osm, hrdem, bare, AGENT, tmp_path / "navcheck.json") == 1
     r = json.load(open(tmp_path / "navcheck.json"))["k_cite"]
     assert r["complete"] and r["construction_m"] > 0, f"the unfenced path must be scored inside the construction site: {r}"

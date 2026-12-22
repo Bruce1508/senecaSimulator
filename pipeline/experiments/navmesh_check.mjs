@@ -17,6 +17,7 @@ function readCollision(buf) {
   const doc = JSON.parse(buf.toString('utf8', 20, 20 + jlen));
   const bin = buf.subarray(28 + jlen);
   if (doc.nodes.length !== 1 || doc.meshes.length !== 1 || doc.meshes[0].primitives.length !== 1) throw new Error(`${glbPath} must hold one node with one primitive`);
+  if (['matrix', 'translation', 'rotation', 'scale'].some(k => k in doc.nodes[0])) throw new Error(`${glbPath}: the collision node must have no transform (world frame)`);
   const read = (i, Type, componentType, type) => {
     const a = doc.accessors[i], v = doc.bufferViews[a.bufferView];
     if (a.componentType !== componentType || a.type !== type) throw new Error(`${glbPath}: accessor ${i} is ${a.componentType} ${a.type}`);

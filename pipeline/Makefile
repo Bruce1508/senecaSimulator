@@ -29,7 +29,7 @@ process:
 navcheck: $(EXP)/node_modules
 	$(PY) navcheck.py build $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite/collision.glb $(OUT)/navscene.json
 	cd $(EXP) && node navmesh_check.mjs $(abspath $(OUT))/navscene.json $(abspath $(OUT))/k_cite/collision.glb $(abspath $(OUT))/navpaths.json
-	$(PY) navcheck.py check $(OUT)/navscene.json $(OUT)/navpaths.json $(OUT)/k_cite/collision.glb agent.json $(OUT)/navcheck.json
+	$(PY) navcheck.py check $(OUT)/navscene.json $(OUT)/navpaths.json $(RAW)/osm/campus_bbox.osm $(RAW)/hrdem $(OUT)/k_cite/collision.glb agent.json $(OUT)/navcheck.json
 
 navfixture:
 	$(PY) navcheck.py fixture $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(FIX)
@@ -47,7 +47,7 @@ bake: $(EXP)/node_modules
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/terrain.glb $(OUT)/k_cite/bake_report.json terrain
 	$(PY) buildings.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/buildings.glb $(OUT)/k_cite/bake_report.json buildings
-	$(PY) collision.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(OUT)/k_cite
+	$(PY) collision.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/collision.glb $(OUT)/k_cite/bake_report.json collision
 
 preview: $(EXP)/node_modules

@@ -1,8 +1,9 @@
 """Stages 6 and 7: the construction fence, and collision.glb, the merged collision mesh, checked by casting segments into it.
 
-python -I collision.py <campus.osm> <crossval.json> <agent.json> <out_dir>
+python -I collision.py <campus.osm> <crossval.json> <agent.json> <hrdem_dir> <out_dir>
 
-Reads terrain.glb and buildings.glb (passages already carved) from out_dir. The fence is a FENCE_T_M wall along the construction-site boundary inside
+Reads terrain.glb and buildings.glb (passages already carved) from out_dir; the node extras record the sha256 of the bake inputs (bake_inputs) so navcheck
+can refuse a collision.glb baked from other inputs. The fence is a FENCE_T_M wall along the construction-site boundary inside
 the slice, fence_height_m (agent.json) above the terrain and SKIRT_M below it. collision.glb is one node, positions and indices only. Its checks
 read it back and cast segments into it:
 - passages: across each carved passage, 2 x navmesh erosion + 0.2 m is clear at the player's heights, and nothing within player height + 0.5 m of the floor;
@@ -23,6 +24,7 @@ import numpy as np
 import shapely
 
 import buildings
+import fetch
 import frame
 import glb
 import navscene
@@ -34,6 +36,7 @@ SAMPLE_M = 1.0
 PASSAGE_SAMPLE_M = 0.5
 SEAM_M = 0.05
 SEAM_HALF_M = 0.3
+HRDEM = ("TRCA-GTA_2023_dtm.npy", "TRCA-GTA_2023_dsm.npy", "TRCA-GTA_2023_meta.json")
 
 
 def ground_of(pos, tri):
@@ -156,6 +159,15 @@ def check_seam(pos, tri, walls, ground):
     return {"samples": len(pts), "open": int((~blocked).sum()), "above_ground_m": SEAM_M, "pass": bool(len(pts) and blocked.all())}
 
 
+def bake_inputs(osm_path, hrdem_dir, agent_path):
+    """sha256 of the inputs terrain, buildings and collision are baked from."""
+    return {
+        "osm": fetch.sha256([osm_path]),
+        "hrdem_window": fetch.sha256([f"{hrdem_dir}/{f}" for f in HRDEM]),
+        "agent": fetch.sha256([agent_path]),
+    }
+
+
 def walls(osm, area, passage):
     """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors; and, per carved passage,
     (way id, building node, centreline inside the footprint). navcheck scores paths against the same solids."""
@@ -168,7 +180,7 @@ def walls(osm, area, passage):
     return shapely.union_all(out), carved
 
 
-def main(osm_path, crossval_path, agent_path, out_dir):
+def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
     agent = json.load(open(agent_path))
     osm = osmgeom.load(osm_path)
@@ -180,7 +192,17 @@ def main(osm_path, crossval_path, agent_path, out_dir):
     path = f"{out_dir}/collision.glb"
     origin = [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H]
     glb.write(
-        path, [("collision", pos, tri, {"crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": origin}, None)], "seneca-simulator pipeline/collision.py"
+        path,
+        [
+            (
+                "collision",
+                pos,
+                tri,
+                {"crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": origin, "inputs": bake_inputs(osm_path, hrdem_dir, agent_path)},
+                None,
+            )
+        ],
+        "seneca-simulator pipeline/collision.py",
     )
     _, pos, tri, _ = glb.read(path)[0]
     solid = tri[len(ttri) :]

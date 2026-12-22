@@ -33,7 +33,7 @@ def scene(tmp_path_factory):
     out = tmp / "k_cite"
     terrain.main(osm, cv, hr, out)
     assert buildings.main(osm, cv, "agent.json", hr, out) == 0
-    code = collision.main(osm, cv, "agent.json", out)
+    code = collision.main(osm, cv, "agent.json", hr, out)
     _, tpos, ttri, _ = glb.read(out / "terrain.glb")[0]
     return {"osm": osm, "out": out, "code": code, "terrain": (tpos, ttri), "ground": collision.ground_of(tpos, ttri)}
 

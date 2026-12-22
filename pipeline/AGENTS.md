@@ -13,7 +13,7 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 | `uv run --locked ruff format .` | Apply formatting |
 | `make fetch` | Download missing inputs into `../data/raw/`, verify every sha256 pin, write `provenance.json` there |
 | `make process` | Validation outputs into `../data/processed/`. Set `DATA=<dir>` for another location. |
-| `make navcheck` | After `bake`: Recast on `k_cite/collision.glb` with the player from `agent.json`, scored by `navscene.check_path`; exits 1 on a failing path. `navcheck.json` records the sha256 of its inputs (OSM, HRDEM window, `agent.json`, `collision.glb`) |
+| `make navcheck` | After `bake`: Recast on `k_cite/collision.glb` with the player from `agent.json`, scored by `navscene.check_path`; exits 1 on a failing path. `navcheck.json` records the sha256 of its inputs (OSM, HRDEM window, `agent.json`, `collision.glb`); `check` rehashes them and refuses a changed input, or a `collision.glb` whose extras record other bake inputs |
 | `make navfixture` | After `process`: regenerate `tests/fixtures/navslice/` (the slice inputs of bake and navcheck, < 1 MB, licences and pins in `fixture.json`). The only target that writes into the source tree. |
 | `make fixture-inputs DATA=<dir>` | Unpack the fixture into `<dir>` as raw inputs, so `make bake navcheck DATA=<dir>` runs without downloads |
 | `make bake` | After `process`: `terrain.glb`, `buildings.glb`, `collision.glb` and `bake_report.json` (G1–G4, G8, passages, fence, seam, glTF validator) into `../data/processed/k_cite/`; fails on a failed check |
