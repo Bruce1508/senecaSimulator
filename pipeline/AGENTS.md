@@ -2,7 +2,7 @@
 
 Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules specific to `pipeline/`.
 
-**State (M4 in review):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), buildings (4), conflicts (5), passages and fence (6), collision (7) and navcheck on `collision.glb` (8). `glb.py` writes and reads every GLB. The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
+**State (M4 done):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), buildings (4), conflicts (5), passages and fence (6), collision (7) and navcheck on `collision.glb` (8). `glb.py` writes and reads every GLB. The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
 
 ## Commands (from `pipeline/`)
 
