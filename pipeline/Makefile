@@ -57,6 +57,8 @@ bake: $(EXP)/node_modules
 	$(PY) collision.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/collision.glb $(OUT)/k_cite/bake_report.json collision
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/hoarding.glb $(OUT)/k_cite/bake_report.json hoarding
+	$(PY) facades.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
+	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/facades.glb $(OUT)/k_cite/bake_report.json facades
 	$(PY) trees.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite
 
 preview: $(EXP)/node_modules

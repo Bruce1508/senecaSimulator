@@ -17,7 +17,14 @@ import { hud } from "./hud";
 import { Input } from "./input";
 import { DT, FixedStep, start } from "./loop";
 import { begin, type Play, play } from "./objective";
-import { emptySamples, perfRun, shadowPassCalls } from "./perf";
+import {
+  emptySamples,
+  type PerfSamples,
+  parseStop,
+  perfRun,
+  type Stop,
+  shadowPassCalls,
+} from "./perf";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
 import { groundCos, type InputFrame, interpolate, type SimWorld, type State } from "./sim";
 import { loadWorld, type World } from "./world";
@@ -37,7 +44,9 @@ document.body.dataset.state = "loading";
  * the objective's time and decide its arrival (`play`), which the HUD shows. With a `recording` the steps take its
  * frames instead of the keys, and when it runs out the page publishes the walked route's score on `window.route`
  * and sets `data-route="done"`; with `?perf` too, it also publishes the frame, step, draw-call and memory
- * measurements of the replay on `window.perf`.
+ * measurements of the replay on `window.perf`. `?stop=x,y,z,yaw,pitch` fixes the camera there: without a replay it is a
+ * still view (screenshots); with `?perf` the replay's frames are followed by STOP_FRAMES timed at that camera, published
+ * on `window.perfStop` with `data-stop="done"`.
  */
 function view(
   { manifest, render, collider, trees }: World,
@@ -185,7 +194,20 @@ function view(
     if (e.code === "Escape" && walk !== undefined && !onDialog(e)) leaveWalk();
   });
   document.body.dataset.mode = "orbit";
-  if (gameplay !== undefined) enterWalk(spawnState(gameplay, manifest.agent));
+  const stop = parseStop(window.location.search);
+  const aim = (at: Stop) => {
+    camera.position.set(...at.position);
+    camera.rotation.set(at.pitch, at.yaw, 0, "YXZ");
+  };
+  if (stop !== undefined && recording === undefined) {
+    aim(stop);
+    camera.updateMatrixWorld();
+    controls.enabled = false;
+    controls.target
+      .copy(camera.position)
+      .addScaledVector(camera.getWorldDirection(ahead), SHADOW_BOX_M / 3);
+    document.body.dataset.mode = "stop";
+  } else if (gameplay !== undefined) enterWalk(spawnState(gameplay, manifest.agent));
 
   let next = 0;
   const walked: Vec3[] = [];
@@ -193,6 +215,23 @@ function view(
     recording !== undefined && new URLSearchParams(window.location.search).has("perf")
       ? { samples: emptySamples(), shadowCalls: shadowPassCalls(renderer) }
       : undefined;
+  let stopSamples: PerfSamples | undefined;
+  let stopFrames = 0;
+  const sampleStop = (elapsed: number, samples: PerfSamples, shadowCalls: () => number) => {
+    if (document.body.dataset.stop === "done") return;
+    draw();
+    stopFrames++;
+    if (elapsed > 0 && stopFrames > STOP_WARMUP_FRAMES) {
+      samples.frame_ms.push(elapsed * 1000);
+      samples.calls.push(renderer.info.render.calls);
+      samples.shadow_calls.push(shadowCalls());
+      samples.triangles.push(renderer.info.render.triangles);
+    }
+    if (stopFrames === STOP_WARMUP_FRAMES + STOP_FRAMES) {
+      window.perfStop = perfRun(samples, scene, renderer);
+      document.body.dataset.stop = "done";
+    }
+  };
   const stepOnce = (state: Play): Play => {
     if (recording === undefined) return play(state, input.sample(), DT, sim, gameplay);
     const frame = recording[next];
@@ -209,6 +248,8 @@ function view(
 
   draw();
   start((elapsed) => {
+    if (stopSamples !== undefined && perf !== undefined)
+      return sampleStop(elapsed, stopSamples, perf.shadowCalls);
     if (walk === undefined || document.body.dataset.route === "done") return;
     let alpha = 0;
     // A replay for the tests steps one simulated second per frame whatever the clock says, so its wall time does not
@@ -236,6 +277,10 @@ function view(
         checkpoints: checkpoints(walked),
       };
       if (perf !== undefined) window.perf = perfRun(perf.samples, scene, renderer);
+      if (perf !== undefined && stop !== undefined) {
+        aim(stop);
+        stopSamples = emptySamples();
+      }
       document.body.dataset.route = "done";
     }
   });
@@ -243,6 +288,9 @@ function view(
 }
 
 const REPLAY_STEPS_PER_FRAME = 60;
+/** At a `?stop=` camera: frames drawn before sampling starts (texture upload, shadow map), then frames timed. */
+const STOP_WARMUP_FRAMES = 30;
+const STOP_FRAMES = 300;
 
 /** The recording named by `?replay=`, on this origin, or undefined without one. */
 async function loadRecording(): Promise<InputFrame[] | undefined> {

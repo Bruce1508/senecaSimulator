@@ -66,7 +66,16 @@ describe("the slice route", () => {
   let sim: SimWorld;
 
   beforeAll(async () => {
-    vi.stubGlobal("fetch", async (url: URL) => new Response(await readFile(url)));
+    // The façade GLB embeds PNGs: three reads them through `self`, a blob URL and createImageBitmap, which Node lacks.
+    // The route only needs the collision geometry, so the decoded images are placeholders.
+    const nodeFetch = fetch;
+    vi.stubGlobal("self", globalThis);
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 1, close() {} }));
+    vi.stubGlobal("fetch", async (url: URL | string) =>
+      typeof url === "string" && url.startsWith("blob:")
+        ? nodeFetch(url)
+        : new Response(await readFile(url as URL)),
+    );
     try {
       world = await loadWorld(pathToFileURL(`${SLICE}/`));
     } catch (error) {

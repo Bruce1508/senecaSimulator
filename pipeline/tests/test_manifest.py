@@ -53,10 +53,12 @@ def test_bake_writes_a_manifest_of_its_own_glbs(baked):
     jsonschema.validate(m, SCHEMA)
     assert m == manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite), "a re-run on the same bake must give the same manifest and world_version"
     assert {a["uri"]: (a["bytes"], a["sha256"]) for a in m["assets"]} == {
-        n: (os.path.getsize(k_cite / n), fetch.sha256([k_cite / n])) for n in ("terrain.glb", "buildings.glb", "hoarding.glb", "collision.glb", "trees.bin")
+        n: (os.path.getsize(k_cite / n), fetch.sha256([k_cite / n]))
+        for n in ("terrain.glb", "buildings.glb", "hoarding.glb", "facades.glb", "collision.glb", "trees.bin")
     }
     roles = {a["id"]: (a["role"], a["estimated"]) for a in m["assets"]}
     assert roles["trees"] == ("instances", True) and roles["hoarding"] == ("render", True), "trees and hoarding are flagged estimated"
+    assert roles["facades"] == ("render", True), "the facades are a render asset flagged estimated"
     assert roles["collision"] == ("collision", False) and roles["terrain"] == ("render", False)
     assert m["inputs"] == terrain.bake_inputs(osm, cv, hrdem, agent)
     assert m["agent"] == json.load(open(agent))["player"]

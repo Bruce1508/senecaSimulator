@@ -19,6 +19,8 @@ const BUDGET = {
   js_gz_bytes: 2 ** 20,
 } as const;
 const RUNS = 3;
+/** The south-wall camera stop: 30 m out from the CITE wall, looking at it (world frame x,y,z, yaw and pitch in radians). */
+const STOP = "62.87,15.85,191.59,0.2958,0.08";
 const REPORT = "perf_report.json";
 
 const max = (values: readonly number[]) => values.reduce((a, b) => Math.max(a, b), -Infinity);
@@ -80,8 +82,9 @@ test("the spawn→goal replay on the real bake, measured against the performance
   const manifest = (await (await page.request.get("/manifest.json")).json()) as Manifest;
 
   const runs: PerfRun[] = [];
+  const stops: PerfRun[] = [];
   for (let i = 0; i < RUNS; i++) {
-    await page.goto("/?replay=route.json&perf");
+    await page.goto(`/?replay=route.json&perf&stop=${STOP}`);
     expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
     if (i === 0) {
       await expect
@@ -105,6 +108,15 @@ test("the spawn→goal replay on the real bake, measured against the performance
     const run = await page.evaluate(() => window.perf);
     if (run === undefined) throw new Error("the replay published no window.perf");
     runs.push(run);
+    await expect(page.locator("body")).toHaveAttribute("data-stop", "done", { timeout: 60_000 });
+    if (i === 0) {
+      const shot = testInfo.outputPath("stop.png");
+      await page.screenshot({ path: shot });
+      await testInfo.attach("stop", { path: shot, contentType: "image/png" });
+    }
+    const stop = await page.evaluate(() => window.perfStop);
+    if (stop === undefined) throw new Error("the camera stop published no window.perfStop");
+    stops.push(stop);
   }
 
   const first = runs[0] as PerfRun;
@@ -112,11 +124,11 @@ test("the spawn→goal replay on the real bake, measured against the performance
     first.webgl_renderer,
     "frame times from a software renderer are not a GPU measurement",
   ).not.toMatch(/SwiftShader|llvmpipe|Software/i);
-  const worst = (pick: (run: PerfRun) => number) => max(runs.map(pick));
+  const worst = (pick: (run: PerfRun) => number) => max([...runs, ...stops].map(pick));
   const measured = {
     frame_p95_ms: worst((r) => percentile(r.frame_ms, 95)),
     frame_p99_ms: worst((r) => percentile(r.frame_ms, 99)),
-    step_p95_ms: worst((r) => percentile(r.step_ms, 95)),
+    step_p95_ms: max(runs.map((r) => percentile(r.step_ms, 95))),
     draw_calls: worst((r) => max(r.calls)),
     shadow_calls: worst((r) => max(r.shadow_calls)),
     triangles: worst((r) => max(r.triangles)),
@@ -150,6 +162,7 @@ test("the spawn→goal replay on the real bake, measured against the performance
     timer: "cross-origin isolated page: rAF and performance.now() at 5 µs resolution",
     note: "World bytes are the manifest's uncompressed asset sizes, an upper bound on the compressed download.",
     runs: runs.map(summary),
+    south_wall_stop: { camera: STOP, runs: stops.map(summary) },
     results,
   };
   writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);

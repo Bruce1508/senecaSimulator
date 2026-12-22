@@ -9,7 +9,9 @@ node, positions and indices only. Its checks
 read it back and cast segments into it:
 - passages: across each carved passage, 2 x navmesh erosion + 0.2 m is clear at the player's heights, and nothing within player height + 0.5 m of the floor;
 - fence: segments across the site boundary, from SEAM_M up to fence height - 0.1 m, are all blocked;
-- seam: a segment SEAM_M above the ground across every building wall is blocked, so the capsule cannot pass under a wall.
+- seam: a segment SEAM_M above the ground across every building wall is blocked, so the capsule cannot pass under a wall;
+- recess: in a covered walkway (facades.json massing) the player's heights are clear from outside to the glass line between the columns, the back wall
+  and every column are blocked.
 Fence segments are cast at the fence alone and seam segments at the buildings and fence: on a slope the terrain would block them and hide a gap.
 The fence wall is also written as hoarding.glb, the visible construction hoarding (render, estimated: it follows the OSM site boundary, not a
 surveyed hoarding line); its check reads it back and requires the same triangles as the fence in collision.glb.
@@ -168,20 +170,62 @@ def check_seam(pos, tri, walls, ground):
     return {"samples": len(pts), "open": int((~blocked).sum()), "above_ground_m": SEAM_M, "pass": bool(len(pts) and blocked.all())}
 
 
+def recess_row(pos, tri, node, rec, ground, p):
+    """One covered walkway (p: agent.json's player): see check_recess."""
+    a, u, n, length = rec["frame"]
+    depth, c = rec["spec"]["massing"]["recess"]["depth_m"], rec["spec"]["massing"]["columns"]
+    east = lambda s, d: a + np.asarray(s, "float64")[:, None] * u - d * n
+    gap = c["along_m"] / 2 + p["radius_m"] + 0.05
+    stations = np.array(c["stations_m"])
+    free = np.array([s for s in np.arange(0.5, length - 0.4, 1.0) if np.abs(s - stations).min() > gap])
+    g = ground(*east(free, depth / 2).T)
+    seg = lambda d0, d1, h: hits(pos, tri, *segment(east(free, d0), east(free, d1), g + h, g + h))
+    ahead = np.any([seg(-1.0, depth - 0.5, h) for h in (p["step_height_m"] + 0.05, 1.0, p["height_m"])], 0)
+    over = hits(pos, tri, *segment(east(free, depth / 2), east(free, depth / 2), g + SEAM_M, g + p["height_m"] + 0.5))
+    back = seg(depth - 0.5, depth + 0.5, 1.0)
+    cg = ground(*east(stations, c["inset_m"]).T)
+    cross = hits(pos, tri, *segment(east(stations - gap, c["inset_m"]), east(stations + gap, c["inset_m"]), cg + 1.0, cg + 1.0))
+    return {
+        "building": node,
+        "depth_m": depth,
+        "samples": len(free),
+        "ahead_blocked": int(ahead.sum()),
+        "overhead_blocked": int(over.sum()),
+        "back_open": int((~back).sum()),
+        "columns": len(stations),
+        "columns_open": int((~cross).sum()),
+    }
+
+
+def check_recess(pos, tri, recs, ground, agent):
+    """recs: [(building node, recess)] as buildings.recesses gives them. Between the columns, segments from 1 m outside the wall line to 0.5 m short of the
+    glass line at the player's step, 1 m and head heights, and a vertical one to head height + 0.5 m, are open; segments across the glass line and across
+    every column at 1 m are blocked."""
+    rows = [recess_row(pos, tri, node, rec, ground, agent["player"]) for node, rec in recs]
+    ok = [r["samples"] > 0 and r["ahead_blocked"] == r["overhead_blocked"] == r["back_open"] == r["columns_open"] == 0 for r in rows]
+    return {"covered": len(rows), "pass": all(ok), "rows": rows}
+
+
 def check_hoarding(hpos, htri, fence_triangles):
     """hoarding.glb read back against the fence triangles of collision.glb (world positions, (m, 3, 3)): the hoarding is drawn where the player is stopped."""
     same = len(htri) == len(fence_triangles) and np.array_equal(hpos[htri], fence_triangles)
     return {"triangles": len(htri), "pass": bool(len(htri)) and bool(same)}
 
 
-def walls(osm, area, passage):
-    """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors; and, per carved passage,
-    (way id, building node, centreline inside the footprint). navcheck scores paths against the same solids."""
+def walls(osm, area, passage, specs=None):
+    """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors and covered walkways (facades.json), plus
+    the columns standing in those; and, per carved passage, (way id, building node, centreline inside the footprint). navcheck scores paths against the
+    same solids."""
+    specs = buildings.massing() if specs is None else specs
     ways = buildings.passage_ways(osm, area)
     out, carved = [], []
     for i, poly, _, _ in buildings.footprints(osm, area):
         cut = buildings.corridor(poly, ways, passage)
-        out.append(poly if cut is None else poly.difference(cut))
+        solid = poly if cut is None else poly.difference(cut)
+        if "massing" in specs.get(str(i), {}):
+            rec = buildings.recess(poly, specs[str(i)])
+            solid = shapely.union_all([solid.difference(rec["cut"]), *rec["columns"]])
+        out.append(solid)
         carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in buildings.through(poly, ways)] if cut is not None else []
     return shapely.union_all(out), carved
 
@@ -221,6 +265,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
         "passages": check_passages(pos, tri, carved, ground, agent),
         "fence": check_fence(pos, tri[len(tri) - len(ftri) :], lines, ground, agent["fence_height_m"]),
         "seam": check_seam(pos, solid, solids.boundary, ground),
+        "recess": check_recess(pos, solid, buildings.recesses(osm, area, buildings.massing()), ground, agent),
     }
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
@@ -243,7 +288,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
         }
     report["collision"] = {
         "sources": ["osm", terrain.SOURCE],
-        "contents": "terrain, buildings with carved passages and their roof slabs, construction fence",
+        "contents": "terrain, buildings with carved passages, covered walkways, columns and their roof slabs, construction fence",
         "fence": {"height_m": agent["fence_height_m"], "thickness_m": FENCE_T_M, "length_m": round(lines.length, 1)},
         "mesh": {"vertex_count": len(pos), "triangles": len(tri)},
         "glb": {"file": "collision.glb", "bytes": os.path.getsize(path), "sha256": sha},

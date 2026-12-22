@@ -5,6 +5,7 @@ import {
   Color,
   ConeGeometry,
   CubeCamera,
+  type CubeTexture,
   CylinderGeometry,
   DirectionalLight,
   Fog,
@@ -16,10 +17,13 @@ import {
   Matrix4,
   Mesh,
   MeshLambertMaterial,
+  MeshStandardMaterial,
   type Object3D,
+  PMREMGenerator,
   Quaternion,
   type Scene,
   Scene as SkyScene,
+  type Texture,
   Vector3,
   WebGLCubeRenderTarget,
   type WebGLRenderer,
@@ -74,6 +78,34 @@ function skyCube(renderer: WebGLRenderer) {
   new CubeCamera(1, 20_000, target).update(renderer, new SkyScene().add(sky));
   sky.dispose();
   return target.texture;
+}
+
+/** The sky cube prefiltered for reflections (roughness-blurred), so glass and metal mirror the sky the scene draws. */
+function skyReflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
+  const pmrem = new PMREMGenerator(renderer);
+  const reflections = pmrem.fromCubemap(sky).texture;
+  pmrem.dispose();
+  return reflections;
+}
+
+/**
+ * Shadows and reflections for the render meshes: everything receives shadows; terrain casts none, and nor does a node
+ * whose glTF extras say `shadow: false` (thin louvres, glass: the façade's decoration). Metallic materials reflect `sky`:
+ * the scene has no `environment`, so the rest keeps the light it had.
+ */
+export function prepareMeshes(render: Object3D, sky?: Texture): void {
+  render.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const terrain = object.name === "terrain";
+    if (terrain && object.geometry.attributes.normal === undefined)
+      object.geometry.computeVertexNormals();
+    object.castShadow = !terrain && object.userData.shadow !== false;
+    object.receiveShadow = true;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials)
+      if (material instanceof MeshStandardMaterial && material.metalness > 0 && sky !== undefined)
+        material.envMap = sky;
+  });
 }
 
 const instanced = (geometry: BufferGeometry, colour: number, count: number) => {
@@ -143,7 +175,8 @@ export function environment(
   renderer.shadowMap.type = BasicShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
-  scene.background = skyCube(renderer);
+  const sky = skyCube(renderer);
+  scene.background = sky;
   scene.fog = new Fog(HORIZON, 120, 900);
 
   const sun = new DirectionalLight(0xfff1dc, 3.2);
@@ -162,14 +195,7 @@ export function environment(
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
 
-  render.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    const terrain = object.name === "terrain";
-    if (terrain && object.geometry.attributes.normal === undefined)
-      object.geometry.computeVertexNormals();
-    object.castShadow = !terrain;
-    object.receiveShadow = true;
-  });
+  prepareMeshes(render, skyReflections(renderer, sky));
   scene.add(new HemisphereLight(0xdbe7f5, 0x7a6e58, 1.6), sun, sun.target);
   if (trees !== undefined) scene.add(forest(trees));
   return { follow: shadowFollower(sun, renderer.shadowMap) };

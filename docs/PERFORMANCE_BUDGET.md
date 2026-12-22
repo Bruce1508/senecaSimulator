@@ -43,6 +43,13 @@ All within budget on the M4 Pro. The M11 acceptance, `perf_report.json` from the
 
 CI renders with SwiftShader too. The route test used to step the replay on the real clock (at most 5 steps a frame), so its wall time grew with render cost: 100 s on `main`, and 178–277 s on CI once M11 drew more, past its timeout and starving the walk test on the other worker. A test replay now steps 60 steps per rendered frame whatever the clock (4.3 s locally, same score); only `?perf` keeps the real clock it measures. Drawing the sky once into a cube map and re-rendering the shadow map only per 9.4 m step stay, as they cut the per-frame cost the perf replay measures.
 
+Perf replay with the CITE south-wall façade (D-21), measured 2026-12-22 (uncommitted work on top of `d7cc385`) on an Apple M4 Pro, 24 GB (macOS 26.6.2 kernel 25.6.0), Playwright Chromium 161 with the Metal flags, `npm run perf` (3 runs of the route, then 300 frames at the fixed stop `?stop=62.87,15.85,191.59,0.2958,0.08`, 30 m from the wall), world `639d5f05f125b9cb`. The M1 check is still open: this is not the reference device.
+- frame time: p95 16.67 ms, p99 16.67 ms on the route and at the stop (every run vsync-locked at 60 Hz, so this is a ceiling reading: no headroom figure); step p95 0.20 ms;
+- draw calls (max of `renderer.info.render.calls`, as the M11 figure): 33 on the route against 25 before (+8, target ≤ +8); shadow pass 14 against 11 (+3, target ≤ +3); 19 at the stop (the shadow map is not re-rendered there);
+- triangles: 219,769 against 218,625 (+1,144; the façade itself is 858 triangles, the recess changes `buildings.glb` by +143); 190,548 at the stop;
+- GPU memory as `renderer.info`/`gpuBytes` counts it: 21,248,196 bytes, geometry 4,470,980 + shadow map 16,777,216 (against 21.2 MB; the façade's geometry is inside the geometry figure). The three 512² RGBA textures add about 4.2 MB with mips (computed, 3 × 1,398,101 bytes, not measured), and the sky PMREM for metallic materials is not counted by `gpuBytes`: the +20 MB target holds with room, but only the geometry part is measured;
+- world: 6,888,420 bytes uncompressed against 6,795,028 (+93,392; `facades.glb` is 81,268 of them); JS 193,411 bytes gzipped (+8.5 KB, 192,904 before); JS heap 20.5 MB.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.
