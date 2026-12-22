@@ -10,7 +10,7 @@ Small milestones, each independently testable. "Done" means its acceptance check
 | M3 | Buildings, passages, fence, collision | M2 | G1–G3, G8 pass; tagged passages carved (width ≥ 1.0 m clear); fence wall present; `collision.glb` built | Pipeline tests for each rule |
 | M4 | Navcheck on baked collision | M3, N-01–N-04 | Recast on `collision.glb` with `agent.json`: complete path, endpoint ≤ 1 m, 0 m construction, 0 m solids; Node deps from the lockfile | `make navcheck` in CI fails on any regression |
 | M5 | Manifest and contracts | M3 | Manifest v1 with hashes and sources; the schema validates in pytest; the Vitest type guard accepts the fixture and refuses major 2 | Both contract tests in CI |
-| M6 | Load and view | M5, M0 | The browser loads the manifest and GLBs (meshopt) with an orbit debug camera; Playwright: 0 errors, a screenshot, time to playable ≤ 5 s locally | E2E test plus screenshot artifact in CI |
+| M6 | Load and view | M5, M0 | The browser loads the manifest and GLBs (meshopt deferred to stage 11, D-17) with an orbit debug camera; Playwright: 0 errors, a screenshot, time to playable ≤ 5 s locally | E2E test plus screenshot artifact in CI |
 | M7 | Fixed-step loop and input | M0 | Accumulator, max 5 steps, interpolation; replaying a recording twice gives identical states | Vitest determinism tests |
 | M8 | Capsule controller | M7 | Every controller case in TEST_STRATEGY passes on synthetic meshes | Vitest suite in CI |
 | M9 | Walk the slice | M6, M8 | The recorded spawn→goal input reaches within 1 m of the goal; no sample inside fence or solids; the passage is traversed | Playwright route test in CI |
