@@ -71,8 +71,7 @@ function skyCube(renderer: WebGLRenderer) {
   sky.material.uniforms.sunPosition = { value: SUN };
   const target = new WebGLCubeRenderTarget(SKY_FACE_PX, { type: HalfFloatType });
   new CubeCamera(1, 20_000, target).update(renderer, new SkyScene().add(sky));
-  sky.geometry.dispose();
-  sky.material.dispose();
+  sky.dispose();
   return target.texture;
 }
 
@@ -170,16 +169,24 @@ export function environment(
   });
   scene.add(new HemisphereLight(0xdbe7f5, 0x7a6e58, 1.6), sun, sun.target);
   if (trees !== undefined) scene.add(forest(trees));
-  let shadowAt: Vector3 | undefined;
+  return { follow: shadowFollower(sun, renderer.shadowMap) };
+}
 
-  return {
-    follow(at) {
-      const centre = shadowCentre(at);
-      if (shadowAt?.equals(centre)) return;
-      shadowAt = centre;
-      sun.target.position.copy(centre);
-      sun.position.copy(centre).addScaledVector(SUN, SUN_DISTANCE_M);
-      renderer.shadowMap.needsUpdate = true;
-    },
+/**
+ * Moves the sun and its shadow box to the view, and marks the (static) scene's shadow map for one re-render only
+ * when the box moved to another grid cell.
+ */
+export function shadowFollower(
+  sun: DirectionalLight,
+  shadowMap: { needsUpdate: boolean },
+): (at: Vector3) => void {
+  let shadowAt: Vector3 | undefined;
+  return (at) => {
+    const centre = shadowCentre(at);
+    if (shadowAt?.equals(centre)) return;
+    shadowAt = centre;
+    sun.target.position.copy(centre);
+    sun.position.copy(centre).addScaledVector(SUN, SUN_DISTANCE_M);
+    shadowMap.needsUpdate = true;
   };
 }

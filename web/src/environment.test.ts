@@ -1,4 +1,12 @@
-import { BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Vector3 } from "three";
+import {
+  BoxGeometry,
+  DirectionalLight,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  Vector3,
+} from "three";
 import { expect, test } from "vitest";
 import {
   forest,
@@ -7,6 +15,7 @@ import {
   SHADOW_STEP_TEXELS,
   SUN,
   shadowCentre,
+  shadowFollower,
 } from "./environment";
 import { gpuBytes, percentile } from "./perf";
 
@@ -31,6 +40,24 @@ test("the shadow box moves along the light's axes in whole steps of whole texels
   const a = shadowCentre(new Vector3(5, 0, 5));
   expect(shadowCentre(new Vector3(5.5, 0.2, 4.6)).equals(a)).toBe(true);
   expect(shadowCentre(new Vector3(5, 0, 5).addScaledVector(across, STEP)).equals(a)).toBe(false);
+});
+
+test("the shadow map is marked for one re-render when the box moves a cell, not while the view stays in it", () => {
+  const sun = new DirectionalLight();
+  const shadowMap = { needsUpdate: false };
+  const follow = shadowFollower(sun, shadowMap);
+  const at = new Vector3(5, 0, 5);
+  follow(at);
+  expect(shadowMap.needsUpdate).toBe(true);
+  expect(sun.target.position.equals(shadowCentre(at))).toBe(true);
+  expect(sun.position.clone().sub(sun.target.position).normalize().dot(SUN)).toBeCloseTo(1, 9);
+  shadowMap.needsUpdate = false;
+  follow(at.clone());
+  follow(new Vector3(5.5, 0.2, 4.6));
+  expect(shadowMap.needsUpdate).toBe(false);
+  const across = new Vector3(0, 1, 0).cross(SUN).normalize();
+  follow(at.clone().addScaledVector(across, STEP));
+  expect(shadowMap.needsUpdate).toBe(true);
 });
 
 test("forest places one trunk per tree and a round or conical crown, scaled by the measured height", () => {
