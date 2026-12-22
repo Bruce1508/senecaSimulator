@@ -98,11 +98,12 @@ def test_manifest_refuses_a_failed_or_stale_navcheck(baked, tmp_path):
         manifest.build(sources, agent, osm, cv, hrdem, other, k_cite)
 
 
-def test_a_failed_bake_leaves_no_manifest(tmp_path):
-    """make bake deletes the old manifest before any stage can fail, so new GLBs never sit next to the previous world's manifest."""
+@pytest.mark.parametrize("target", ["bake", "navcheck"])
+def test_a_failed_bake_or_navcheck_leaves_no_manifest(tmp_path, target):
+    """make bake and make navcheck delete the old manifest before any step can fail, so it never outlives a changed or failing world."""
     old = tmp_path / "processed" / "k_cite" / "manifest.json"
     old.parent.mkdir(parents=True)
     old.write_text("{}")
-    run = subprocess.run(["make", "bake", f"DATA={tmp_path}"], cwd=PIPE, capture_output=True, text=True)
-    assert run.returncode != 0, "a bake without raw inputs must fail"
-    assert not old.exists(), "make bake must delete the previous manifest.json before its first stage"
+    run = subprocess.run(["make", target, f"DATA={tmp_path}"], cwd=PIPE, capture_output=True, text=True)
+    assert run.returncode != 0, f"make {target} without raw inputs must fail"
+    assert not old.exists(), f"make {target} must delete the previous manifest.json before its first step"

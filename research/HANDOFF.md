@@ -58,7 +58,7 @@
   - New dependency: `jsonschema` 4.26.0 (pipeline).
   - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`): GLBs unchanged from M4 (collision `140991bb…`); path 193.87 m, endpoint 0.35 m, 0 m in construction and solids. The manifest is `world_version 2f85847e0c8c7f7e`, 2,809 bytes, byte-identical to the committed example.
   - `make verify` exits 0: pytest 85 passed, Ruff clean, Vitest 18 passed, Playwright smoke 1 passed.
-  - Follow-up (2026-12-22): the two gaps left at merge are closed. `manifest.py` now runs at the end of `make navcheck` and refuses a `navcheck.json` that failed or was computed on other inputs or another `collision.glb`. `test_a_failed_bake_leaves_no_manifest` checks that `make bake` deletes the old manifest. Both tests failed under a targeted mutation.
+  - Follow-up (2026-12-22): the two gaps left at merge are closed. `manifest.py` now runs at the end of `make navcheck` and refuses a `navcheck.json` that failed or was computed on other inputs or another `collision.glb`. `test_a_failed_bake_or_navcheck_leaves_no_manifest` checks that `make bake` and `make navcheck` each delete the old manifest first. Both tests failed under a targeted mutation.
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-15 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.

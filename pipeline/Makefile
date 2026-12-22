@@ -27,6 +27,7 @@ process:
 	$(PY) crossval.py $(RAW)/osm/campus_bbox.osm $(RAW)/toronto $(RAW)/hrdem $(RAW)/proj $(OUT)/massing_2026_campus.geojson $(RAW)/seneca_map/NH-Campus-Map-2025.pdf $(OUT)/conflicts.json $(OUT)/preview.json $(OUT) > $(OUT)/crossval.log
 
 navcheck: $(EXP)/node_modules
+	rm -f $(OUT)/k_cite/manifest.json
 	$(PY) navcheck.py build $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite/collision.glb $(OUT)/navscene.json
 	cd $(EXP) && node navmesh_check.mjs $(abspath $(OUT))/navscene.json $(abspath $(OUT))/k_cite/collision.glb $(abspath $(OUT))/navpaths.json
 	$(PY) navcheck.py check $(OUT)/navscene.json $(OUT)/navpaths.json $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite/collision.glb agent.json $(OUT)/navcheck.json
