@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, test, vi } from "vitest";
 import recording from "../e2e/route.json";
 import type { Fence, Gameplay, Vec2, Vec3 } from "./contracts";
 import { DT } from "./loop";
+import { begin, type Play, play } from "./objective";
 import { checkpoints, feet, isRecording, replay, scoreRoute, spawnState } from "./route";
 import { type InputFrame, type SimWorld, type State, step } from "./sim";
 import { box, level, syntheticWorld } from "./testworld";
@@ -86,9 +87,10 @@ describe("the slice route", () => {
     await expect(`${JSON.stringify(frames)}\n`).toMatchFileSnapshot("../e2e/route.json");
   }, 60_000);
 
-  test("replaying it reaches the goal through the passage, never inside the fence or a solid", async () => {
+  test("replaying it reaches the goal through the passage, never inside the fence or a solid, and arrives", async () => {
     expect(isRecording(recording)).toBe(true);
     const path = replay(spawnState(gameplay, sim.agent), recording as InputFrame[], sim);
+    const goal = gameplay.goal.position;
     const score = scoreRoute(path, sim, world.manifest.fences, gameplay);
     console.log("route score (Node):", JSON.stringify(score));
     expect(score.pass).toBe(true);
@@ -96,8 +98,20 @@ describe("the slice route", () => {
     expect(score.building_m).toBe(0);
     expect(score.construction_m).toBe(0);
     expect(score.passages).toEqual(["1227543906"]);
+    let walked: Play = begin(spawnState(gameplay, sim.agent), sim.agent, gameplay);
+    for (const frame of recording as InputFrame[]) walked = play(walked, frame, DT, sim, gameplay);
+    expect(feet(walked.player, sim.agent)).toEqual(path[path.length - 1]);
+    expect(walked.arrived_step).toBeDefined();
+    const arrived = path.findIndex(
+      ([x, y, z]) => Math.hypot(x - goal[0], y - goal[1], z - goal[2]) <= (gameplay.arrival_m ?? 0),
+    );
+    expect(walked.arrived_step).toBe(arrived);
     const round = (p: Vec3) => p.map((v) => Math.round(v * 1e6) / 1e6);
-    const node = { checkpoints: checkpoints(path).map(round), passages: score.passages };
+    const node = {
+      checkpoints: checkpoints(path).map(round),
+      passages: score.passages,
+      arrived_step: walked.arrived_step,
+    };
     await expect(`${JSON.stringify(node)}\n`).toMatchFileSnapshot("../e2e/route.node.json");
   }, 60_000);
 });

@@ -14,10 +14,12 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Vec3 } from "./contracts";
+import { hud } from "./hud";
 import { Input } from "./input";
 import { DT, FixedStep, start } from "./loop";
+import { begin, type Play, play } from "./objective";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
-import { groundCos, type InputFrame, interpolate, type SimWorld, type State, step } from "./sim";
+import { groundCos, type InputFrame, interpolate, type SimWorld, type State } from "./sim";
 import { loadWorld, type World } from "./world";
 
 /** A press that moves further than this before release is an orbit drag, not a click into walk mode. */
@@ -31,12 +33,15 @@ document.body.dataset.state = "loading";
  * Renders the world (already in the runtime frame: X east, Y up, Z south). A world with a gameplay block starts the
  * player at its spawn, facing the goal; one without starts in an orbit debug camera. The player walks on the
  * fixed-step loop (WASD or arrows, Shift runs, mouse look under pointer lock after a click) with the capsule
- * controller; Escape returns to orbit, where a click on walkable ground stands the player there. With a `recording`
- * the steps take its frames instead of the keys, and when it runs out the page publishes the walked route's score on
- * `window.route` and sets `data-route="done"`.
+ * controller; Escape returns to orbit, where a click on walkable ground stands the player there. The steps also count
+ * the objective's time and decide its arrival (`play`), which the HUD shows. With a `recording` the steps take its
+ * frames instead of the keys, and when it runs out the page publishes the walked route's score on `window.route`
+ * and sets `data-route="done"`.
  */
 function view({ manifest, render, collider }: World, recording?: readonly InputFrame[]): number {
   const sim: SimWorld = { agent: manifest.agent, collider };
+  const { gameplay } = manifest;
+  const update = hud(manifest);
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -74,14 +79,21 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
   });
 
   const input = new Input();
-  window.addEventListener("keydown", (e) => input.key(e.code, true));
+  // Keys pressed on the completion card or the credits neither walk the player behind them nor leave walk mode.
+  const onDialog = (e: KeyboardEvent) =>
+    e.target instanceof Element && e.target.closest("dialog") !== null;
+  window.addEventListener("keydown", (e) => {
+    if (!onDialog(e)) input.key(e.code, true);
+  });
   window.addEventListener("keyup", (e) => input.key(e.code, false));
   window.addEventListener("blur", () => input.clear());
   document.addEventListener("mousemove", (e) => {
     if (document.pointerLockElement === canvas) input.look(e.movementX, e.movementY);
   });
 
-  let walk: FixedStep<State> | undefined;
+  let walk: FixedStep<Play> | undefined;
+  /** The play when walk mode was left: walking again keeps its steps and arrival. */
+  let left: Play | undefined;
   let reach = 0;
   const raycaster = new Raycaster();
   /** The walkable point under the pointer, if any: the first collision hit whose face is within the slope limit. */
@@ -103,7 +115,7 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
     camera.rotation.set(state.pitch, state.yaw, 0, "YXZ");
   };
   const enterWalk = (state: State) => {
-    walk = new FixedStep<State>(state);
+    walk = new FixedStep(begin(state, manifest.agent, gameplay, left?.steps, left?.arrived_step));
     reach = camera.position.distanceTo(controls.target);
     // A near plane inside the capsule radius, so a wall the player touches is not clipped open.
     camera.near = manifest.agent.radius_m / 3;
@@ -114,6 +126,7 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
     document.body.dataset.mode = "walk";
   };
   const leaveWalk = () => {
+    left = walk?.current;
     walk = undefined;
     camera.near = orbitNear;
     camera.updateProjectionMatrix();
@@ -156,34 +169,34 @@ function view({ manifest, render, collider }: World, recording?: readonly InputF
     else if (!locked && walk !== undefined) leaveWalk();
   });
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Escape" && walk !== undefined) leaveWalk();
+    if (e.code === "Escape" && walk !== undefined && !onDialog(e)) leaveWalk();
   });
   document.body.dataset.mode = "orbit";
-  const { gameplay } = manifest;
   if (gameplay !== undefined) enterWalk(spawnState(gameplay, manifest.agent));
 
   let next = 0;
   const walked: Vec3[] = [];
-  const stepOnce = (state: State): State => {
-    if (recording === undefined) return step(state, input.sample(), DT, sim);
+  const stepOnce = (state: Play): Play => {
+    if (recording === undefined) return play(state, input.sample(), DT, sim, gameplay);
     const frame = recording[next];
     if (frame === undefined) return state;
     next++;
-    const after = step(state, frame, DT, sim);
-    walked.push(feet(after, manifest.agent));
+    const after = play(state, frame, DT, sim, gameplay);
+    walked.push(feet(after.player, manifest.agent));
     return after;
   };
   if (recording !== undefined && walk !== undefined)
-    walked.push(feet(walk.current, manifest.agent));
+    walked.push(feet(walk.current.player, manifest.agent));
 
   draw();
   start((elapsed) => {
     if (walk === undefined || document.body.dataset.route === "done") return;
     const alpha = walk.advance(elapsed, stepOnce);
-    pose(interpolate(walk.previous, walk.current, alpha));
+    pose(interpolate(walk.previous.player, walk.current.player, alpha));
     draw();
+    update(walk.current);
     if (recording !== undefined && gameplay !== undefined && next === recording.length) {
-      pose(walk.current);
+      pose(walk.current.player);
       draw();
       window.route = {
         score: scoreRoute(walked, sim, manifest.fences, gameplay),

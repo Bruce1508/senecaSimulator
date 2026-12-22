@@ -6,6 +6,7 @@ const asset = example.assets[0];
 const fence = example.fences[0];
 const gameplay = example.gameplay;
 const passage = gameplay.passages[0];
+const source = example.sources[0];
 
 test("accepts the committed example manifest", () => {
   expect(isManifest(example)).toBe(true);
@@ -17,6 +18,12 @@ test("accepts a later minor or patch of schema major 1", () => {
 
 test("accepts a manifest without a gameplay block (schema 1.0, the synthetic fixture)", () => {
   expect(isManifest({ ...example, gameplay: undefined })).toBe(true);
+});
+
+test("accepts a schema 1.1 gameplay block, without arrival_m, and a source without a URL", () => {
+  const { arrival_m: _, ...older } = gameplay;
+  expect(isManifest({ ...example, gameplay: older })).toBe(true);
+  expect(isManifest({ ...example, sources: [{ ...source, url: undefined }] })).toBe(true);
 });
 
 test.each([
@@ -63,6 +70,14 @@ test.each([
     { ...example, gameplay: { ...gameplay, passages: [{ ...passage, width_m: 0 }] } },
   ],
   ["gameplay without acceptance", { ...example, gameplay: { ...gameplay, acceptance: undefined } }],
+  ["an arrival radius of 0", { ...example, gameplay: { ...gameplay, arrival_m: 0 } }],
+  ["no sources", { ...example, sources: [] }],
+  ["a source without a licence", { ...example, sources: [{ ...source, licence: "" }] }],
+  [
+    "a source URL that is not https",
+    { ...example, sources: [{ ...source, url: "javascript:alert(1)" }] },
+  ],
+  ["a source without sha256", { ...example, sources: [{ ...source, sha256: undefined }] }],
   [
     "a negative tolerance",
     {

@@ -4,7 +4,8 @@ python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <
 
 Lists terrain.glb, buildings.glb and collision.glb from out_dir with their size, sha256 and source ids, the construction fence line, the player from
 agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). The gameplay
-block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route acceptance of agent.json. It refuses a
+block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route acceptance of agent.json, and since
+schema 1.2 the arrival radius of the objective. It refuses a
 GLB node that records other bake inputs than this run, a bake_report.json entry whose size or sha256 is not the GLB's, a failed bake check, a
 navcheck.json that failed or was computed on other inputs or another collision.glb, a source id missing from sources.json, and a manifest the
 schema rejects. world_version is the sha256 of the rest of the manifest, so a re-bake of the same
@@ -30,7 +31,9 @@ import navscene
 import osmgeom
 import terrain
 
-SCHEMA_VERSION = "1.1.0"
+SCHEMA_VERSION = "1.2.0"
+# The objective "Walk to the CITE building" is reached when the player's feet come within this of the goal (docs/PRODUCT.md, plan M10).
+ARRIVAL_M = 2.0
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts", "manifest.schema.json")
 ASSETS = (("terrain", "render"), ("buildings", "render"), ("collision", "collision"))
 
@@ -78,7 +81,8 @@ def route_passed(navcheck_path, inputs):
 
 
 def gameplay(route, osm, crossval_path, agent):
-    """Spawn and goal (world frame, mm), each carved passage's centreline inside its footprint (world x, z) and width, and the route acceptance."""
+    """Spawn and goal (world frame, mm), each carved passage's centreline inside its footprint (world x, z) and width, the route acceptance and the
+    objective's arrival radius."""
     area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
     passages = []
     for wid, building, line in collision.walls(osm, area, agent["passage"])[1]:
@@ -90,7 +94,7 @@ def gameplay(route, osm, crossval_path, agent):
             passages.append({"osm_way": wid, "building": building, "centreline": centreline, "width_m": width})
     point = lambda p: {"osm_node": p["osm_node"], "position": [round(float(v), 3) for v in p["position"]]}
     acceptance = {**agent["acceptance"], "clearance_tol_m": navscene.CLEARANCE_TOL_M}
-    return {"spawn": point(route["spawn"]), "goal": point(route["goal"]), "passages": passages, "acceptance": acceptance}
+    return {"spawn": point(route["spawn"]), "goal": point(route["goal"]), "passages": passages, "acceptance": acceptance, "arrival_m": ARRIVAL_M}
 
 
 def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck_path, out_dir):

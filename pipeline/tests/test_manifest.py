@@ -77,6 +77,7 @@ def test_gameplay_is_the_route_navcheck_passed(baked):
         (x0, z0), (x1, z1) = p["centreline"][0], p["centreline"][-1]
         assert abs(((x1 - x0) ** 2 + (z1 - z0) ** 2) ** 0.5 - r["length_m"]) < 0.01, "the centreline is the carved line inside the footprint"
     assert g["acceptance"] == {**json.load(open(agent))["acceptance"], "clearance_tol_m": navscene.CLEARANCE_TOL_M}
+    assert g["arrival_m"] == manifest.ARRIVAL_M == 2.0, "the objective triggers within 2 m of the goal (plan M10)"
 
 
 @pytest.mark.parametrize(
@@ -87,6 +88,8 @@ def test_gameplay_is_the_route_navcheck_passed(baked):
         {"passages": [{"osm_way": "1", "building": "bld:1", "centreline": [[0, 0]], "width_m": 3}]},
         {"passages": [{"osm_way": "1", "building": "1", "centreline": [[0, 0], [1, 0]], "width_m": 3}]},
         {"acceptance": None},
+        {"arrival_m": 0},
+        {"arrival_m": "2"},
         {"extra": 1},
     ],
 )
