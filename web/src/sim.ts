@@ -111,7 +111,11 @@ function pushOut(feet: Vector3, world: SimWorld): { ground: boolean; free: boole
       else {
         // The axis crosses the triangle, so the closest points coincide: push to the side holding the axis' middle.
         triangle.getNormal(normal);
-        if (normal.dot(push.addVectors(segment.start, segment.end).multiplyScalar(0.5).sub(onTriangle)) < 0)
+        if (
+          normal.dot(
+            push.addVectors(segment.start, segment.end).multiplyScalar(0.5).sub(onTriangle),
+          ) < 0
+        )
           normal.negate();
       }
       const depth = r - distance;
