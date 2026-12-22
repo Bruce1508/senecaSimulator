@@ -67,7 +67,14 @@
   - Meshopt is deferred to stage 11 (D-17): render GLBs are 3,163,964 bytes, 21 % of the 15 MB budget.
   - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`): path 193.87 m, endpoint 0.35 m, 0 m in construction and solids; manifest `2f85847e0c8c7f7e` byte-identical to the committed example.
   - `make verify` exits 0: pytest 89 passed, Ruff clean, Vitest 18 passed, Playwright 6 passed.
-- Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6); there is no player or simulation yet.
+- **M7 is done.** PR #19 was squash-merged into `main` as `bce7332` on 2026-12-22, after CI passed (`python`, `web`) and two independent reviews. The first found 2 bugs (an orbit drag ended in walk mode; entering walk mode jumped the eye onto the bounds edge) and 5 smaller issues, fixed in the PR; the re-review found none. Measured on 2026-12-22 on one Mac (Apple M4 Pro):
+  - `web/src/loop.ts`: `FixedStep` at 60 Hz, at most 5 steps per frame, excess dropped, alpha in [0, 1); `start()` is the only `requestAnimationFrame`. `web/src/sim.ts`: pure `step(state, input, dt, world)` and `interpolate`. Until M8 `step` moves the eye along the view direction at 1.4 m/s (Shift 3.0) without collision. `web/src/input.ts`: one JSON input frame per step; held keys repeat, the mouse movement goes to the first step of a frame only.
+  - `web/src/main.ts`: the M6 orbit view (rendered on demand) is unchanged until a click (not a drag); the click walks from the exact view (WASD or arrows, mouse look under pointer lock), Escape returns to orbit. Walking does not need the lock, which headless Chromium and the in-app browser refuse.
+  - Vitest: two replays of a 1,200-step recording, a replay after a JSON round trip, and replays through the loop at constant and jittered frame times are bit-identical; a 10 s frame runs exactly 5 steps; the drawn pose stays between the last two states. Removing the cap, the time drop or the mouse drain, or adding `Math.random` to `step`, each failed tests.
+  - Real bake (`npm --prefix web run dev`): click → walk, W moves, Escape → orbit; the only console message is the pointer-lock warning.
+  - `make verify` exits 0: pytest 89 passed, Ruff clean, Vitest 37 passed, Playwright 8 passed.
+  - Not covered: mouse look in a browser (pointer lock is refused headless; Vitest covers `Input`); Node-vs-browser agreement within 1 mm waits for the M9 replay. Low-severity review notes, not fixed: a drag that returns within 4 px of its start still enters walk; no Vitest case for a start pose outside the bounds (the E2E covers it); the drag E2E does not check that the view moved.
+- Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6) and walks it on the fixed-step loop without collision (M7); there is no capsule controller yet.
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-18 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
 - Phase 3 navmesh findings (`validation/results/navcheck.json`, now `make -C pipeline navcheck`):
@@ -156,7 +163,7 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done).** Next engineering action: M7 (fixed-step loop and input), then M8; see the plan. M7–M8 can run in parallel with M2–M5.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done).** Next engineering action: M8 (capsule controller); see the plan.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
