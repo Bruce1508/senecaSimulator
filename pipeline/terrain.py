@@ -9,7 +9,6 @@ OSM building footprints. The result is merged into <out_dir>/bake_report.json; a
 import hashlib
 import json
 import os
-import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,12 +19,13 @@ from pyproj import Transformer
 from rasterio.transform import Affine
 
 import frame
+import glb
 import osmgeom
 
 DTM_CRS = "EPSG:3979"
 SOURCE = "hrdem_trca_gta_2023"
 G4 = {"rmse_m": 0.3, "max_m": 1.0}
-GROUND_RGBA = [0.36, 0.42, 0.30, 1.0]
+GROUND = ("ground", [0.36, 0.42, 0.30, 1.0])
 
 bake_to_dtm = Transformer.from_crs(frame.BAKE_CRS, DTM_CRS, always_xy=True).transform
 dtm_to_bake = Transformer.from_crs(DTM_CRS, frame.BAKE_CRS, always_xy=True).transform
@@ -64,55 +64,6 @@ def lattice_mesh(dtm, T, nodata, area):
     used, tri = np.unique(tri, return_inverse=True)
     x, y, z = frame.to_world(e[used], n[used], h[used])
     return np.stack([x, y, z], 1).astype("<f4"), tri.reshape(-1, 3).astype("<u4")
-
-
-def write_glb(path, pos, tri, extras):
-    idx, vtx = tri.astype("<u4").tobytes(), pos.astype("<f4").tobytes()
-    doc = {
-        "asset": {"version": "2.0", "generator": "seneca-simulator pipeline/terrain.py"},
-        "scene": 0,
-        "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": "terrain", "mesh": 0, "extras": extras}],
-        "meshes": [{"name": "terrain", "primitives": [{"attributes": {"POSITION": 1}, "indices": 0, "material": 0}]}],
-        "materials": [{"name": "ground", "pbrMetallicRoughness": {"baseColorFactor": GROUND_RGBA, "metallicFactor": 0.0, "roughnessFactor": 1.0}}],
-        "buffers": [{"byteLength": len(idx) + len(vtx)}],
-        "bufferViews": [
-            {"buffer": 0, "byteOffset": 0, "byteLength": len(idx), "target": 34963},
-            {"buffer": 0, "byteOffset": len(idx), "byteLength": len(vtx), "target": 34962},
-        ],
-        "accessors": [
-            {"bufferView": 0, "componentType": 5125, "count": int(tri.size), "type": "SCALAR"},
-            {"bufferView": 1, "componentType": 5126, "count": len(pos), "type": "VEC3", "min": pos.min(0).tolist(), "max": pos.max(0).tolist()},
-        ],
-    }
-    js = json.dumps(doc, separators=(",", ":")).encode()
-    js += b" " * (-len(js) % 4)
-    binary = idx + vtx
-    binary += b"\0" * (-len(binary) % 4)
-    with open(path, "wb") as f:
-        f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + 8 + len(binary)))
-        f.write(struct.pack("<I4s", len(js), b"JSON") + js)
-        f.write(struct.pack("<I4s", len(binary), b"BIN\0") + binary)
-
-
-def read_glb(path):
-    """Positions and triangles of the first primitive, read through the file's own accessors."""
-    data = open(path, "rb").read()
-    magic, version, length = struct.unpack_from("<4sII", data)
-    if magic != b"glTF" or version != 2 or length != len(data):
-        raise ValueError(f"{path} is not a glTF 2.0 binary")
-    jlen = struct.unpack_from("<I", data, 12)[0]
-    doc = json.loads(data[20 : 20 + jlen])
-    binary = data[20 + jlen + 8 :]
-    prim = doc["meshes"][0]["primitives"][0]
-
-    def read(i, dtype, width):
-        acc = doc["accessors"][i]
-        view = doc["bufferViews"][acc["bufferView"]]
-        start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
-        return np.frombuffer(binary, dtype, acc["count"] * width, start).reshape(-1, width)
-
-    return read(prim["attributes"]["POSITION"], "<f4", 3), read(prim["indices"], "<u4", 1).reshape(-1, 3)
 
 
 def g4(pos, tri, dtm, T, nodata, envelope, footprints):
@@ -166,12 +117,13 @@ def main(osm_path, crossval_path, hrdem_dir, out_dir):
     dtm, T, nodata = load_dtm(hrdem_dir)
     pos, tri = lattice_mesh(dtm, T, nodata, envelope)
     os.makedirs(out_dir, exist_ok=True)
-    glb = f"{out_dir}/terrain.glb"
+    path = f"{out_dir}/terrain.glb"
     origin = [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H]
-    write_glb(glb, pos, tri, {"height_source": SOURCE, "estimated": False, "crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": origin})
-    pos, tri = read_glb(glb)
+    extras = {"height_source": SOURCE, "estimated": False, "crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": origin}
+    glb.write(path, [("terrain", pos, tri, extras, GROUND)], "seneca-simulator pipeline/terrain.py")
+    _, pos, tri, _ = glb.read(path)[0]
     check = g4(pos, tri, dtm, T, nodata, envelope, footprints_2952(osm_path))
-    with open(glb, "rb") as f:
+    with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     h = pos[:, 1].astype("float64") + frame.ORIGIN_H
     report_path = f"{out_dir}/bake_report.json"
@@ -182,7 +134,7 @@ def main(osm_path, crossval_path, hrdem_dir, out_dir):
         "slice_envelope_2952": [round(v, 2) for v in envelope.bounds],
         "mesh": {"vertices": "DTM pixel centres (1 m EPSG:3979 lattice) via EPSG:2952", "vertex_count": len(pos), "triangles": len(tri)},
         "height_cgvd2013_m": {"min": round(float(h.min()), 3), "max": round(float(h.max()), 3)},
-        "glb": {"file": "terrain.glb", "bytes": os.path.getsize(glb), "sha256": sha},
+        "glb": {"file": "terrain.glb", "bytes": os.path.getsize(path), "sha256": sha},
         "checks": {"G4": check},
     }
     json.dump(report, open(report_path, "w"), indent=1)
