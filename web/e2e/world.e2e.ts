@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import type { Manifest } from "../src/contracts";
+import { AA, contrast } from "./a11y";
 
 const BUDGET_MS = 5000;
 
@@ -211,5 +213,35 @@ test("an orbit drag stays in orbit mode", async ({ page }) => {
   await page.mouse.move(520, 340, { steps: 8 });
   await page.mouse.up();
   await expect(body).toHaveAttribute("data-mode", "orbit");
+  expect(seen.errors).toEqual([]);
+});
+
+test("Credits are reachable by keyboard and list every manifest source; no objective without gameplay", async ({
+  page,
+}) => {
+  const seen = record(page);
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveAttribute("data-state", "playing");
+  const manifest = (await (await page.request.get("/manifest.json")).json()) as Manifest;
+  await expect(page.locator("#objective")).toBeHidden();
+  const open = page.getByRole("button", { name: "Credits" });
+  await page.keyboard.press("Tab");
+  await expect(open).toBeFocused();
+  for (const text of [open, page.locator("#status")])
+    expect(await contrast(text)).toBeGreaterThanOrEqual(AA);
+  await page.keyboard.press("Enter");
+  const credits = page.getByRole("dialog", { name: "Data sources and licences" });
+  await expect(credits).toBeVisible();
+  await expect(credits.getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(credits.locator("li")).toHaveCount(manifest.sources.length);
+  for (const source of manifest.sources)
+    await expect(credits.locator(`li[data-source="${source.id}"] .licence`)).toHaveText(
+      source.licence,
+    );
+  await expect(credits).toContainText("CC0-1.0");
+  expect(await contrast(credits.locator(".licence").first())).toBeGreaterThanOrEqual(AA);
+  await page.keyboard.press("Escape");
+  await expect(credits).toBeHidden();
+  await expect(open).toBeFocused();
   expect(seen.errors).toEqual([]);
 });

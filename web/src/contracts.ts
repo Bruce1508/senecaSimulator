@@ -62,12 +62,24 @@ export interface Acceptance {
   readonly clearance_tol_m: number;
 }
 
-/** Schema 1.1: the spawn and goal navcheck routed between, the carved passages and the route acceptance. */
+/**
+ * Schema 1.1: the spawn and goal navcheck routed between, the carved passages and the route acceptance. Schema 1.2
+ * adds the objective's arrival radius: the player arrives when its feet come within arrival_m of the goal.
+ */
 export interface Gameplay {
   readonly spawn: Point;
   readonly goal: Point;
   readonly passages: readonly Passage[];
   readonly acceptance: Acceptance;
+  readonly arrival_m?: number;
+}
+
+/** A data source the world was baked from, with its licence, URL and pinned sha256 (pipeline/sources.json). */
+export interface Source {
+  readonly id: string;
+  readonly licence: string;
+  readonly url?: string;
+  readonly sha256: string;
 }
 
 export interface Manifest {
@@ -78,6 +90,7 @@ export interface Manifest {
   readonly bounds: { readonly min: Vec3; readonly max: Vec3 };
   readonly assets: readonly Asset[];
   readonly fences: readonly Fence[];
+  readonly sources: readonly Source[];
   readonly gameplay?: Gameplay;
 }
 
@@ -180,11 +193,21 @@ const isGameplay = (v: unknown): v is Gameplay =>
   isPoint(v.goal) &&
   Array.isArray(v.passages) &&
   v.passages.every(isPassage) &&
-  isAcceptance(v.acceptance);
+  isAcceptance(v.acceptance) &&
+  (v.arrival_m === undefined || isPositive(v.arrival_m));
+
+/** The attribution screen links `url`, so only https is accepted, as the schema does. */
+const isSource = (v: unknown): v is Source =>
+  isRecord(v) &&
+  matches(v.id, ID) &&
+  typeof v.licence === "string" &&
+  v.licence.length > 0 &&
+  (v.url === undefined || (typeof v.url === "string" && v.url.startsWith("https://"))) &&
+  matches(v.sha256, SHA256);
 
 /**
- * True for a manifest of schema major 1 with a valid frame, agent, bounds, assets and fences, and a valid gameplay
- * block when it has one (schema 1.1); any other major is refused.
+ * True for a manifest of schema major 1 with a valid frame, agent, bounds, assets, fences and sources, and a valid
+ * gameplay block when it has one (schema 1.1, arrival_m since 1.2); any other major is refused.
  */
 export function isManifest(value: unknown): value is Manifest {
   if (!isRecord(value) || typeof value.schema !== "string") return false;
@@ -202,6 +225,9 @@ export function isManifest(value: unknown): value is Manifest {
     value.assets.every(isAsset) &&
     Array.isArray(value.fences) &&
     value.fences.every(isFence) &&
+    Array.isArray(value.sources) &&
+    value.sources.length > 0 &&
+    value.sources.every(isSource) &&
     (value.gameplay === undefined || isGameplay(value.gameplay))
   );
 }

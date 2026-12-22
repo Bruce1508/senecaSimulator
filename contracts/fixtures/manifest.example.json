@@ -1,5 +1,5 @@
 {
- "schema": "1.1.0",
+ "schema": "1.2.0",
  "frame": {
   "crs": "EPSG:2952",
   "vertical": "CGVD2013",
@@ -153,7 +153,7 @@
  "sources": [
   {
    "id": "hrdem_trca_gta_2023",
-   "licence": "OGL-Canada (NRCan HRDEM, CGVD2013)",
+   "licence": "OGL-Canada: contains information licensed under the Open Government Licence \u2013 Canada (NRCan HRDEM, TRCA-GTA 2023 lidar project, CGVD2013)",
    "sha256": "70f81c48636de0acd2493694459baf99c6bd090b85f10ca9f0d381e246624002"
   },
   {
@@ -218,7 +218,8 @@
    "construction_m": 0.0,
    "building_m": 0.0,
    "clearance_tol_m": 0.01
-  }
+  },
+  "arrival_m": 2.0
  },
- "world_version": "374f0dbfba5f6205"
+ "world_version": "c1b6444dacad3c25"
 }

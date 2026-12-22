@@ -1,10 +1,10 @@
-# Asset contracts (schema 1.1.0)
+# Asset contracts (schema 1.2.0)
 
 The browser loads exactly one entry point: `manifest.json`, written by `pipeline/manifest.py` as the last step of `make navcheck`, next to the GLBs in `data/processed/k_cite/`. The JSON Schema [`contracts/manifest.schema.json`](../contracts/manifest.schema.json) is the full contract; the hand-written type and guard `isManifest` in [`web/src/contracts.ts`](../web/src/contracts.ts) cover the fields the runtime reads. Both are tested against [`contracts/fixtures/manifest.example.json`](../contracts/fixtures/manifest.example.json), by pytest and by Vitest. The example is the manifest of the real bake of 2026-12-22; no test compares it with a newer bake.
 
 ```jsonc
 {
-  "schema": "1.1.0",                         // semver; the schema and isManifest refuse another major
+  "schema": "1.2.0",                         // semver; the schema and isManifest refuse another major
   "frame": { "crs": "EPSG:2952", "vertical": "CGVD2013", "origin": [317000, 4850700, 160], "axes": "x=E,y=up,z=-N" },
   "agent": { "radius_m": 0.30, "height_m": 1.75, "eye_height_m": 1.62, "step_height_m": 0.35, "max_slope_deg": 40 },  // agent.json "player"
   "bounds": { "min": [-130.92, 9.419, -91.234], "max": [120.949, 53.878, 217.301] },  // all asset vertices, world frame
@@ -15,24 +15,25 @@ The browser loads exactly one entry point: `manifest.json`, written by `pipeline
   ],
   "fences": [ { "id": "construction_0", "polyline": [[x, z], …], "height_m": 2.5, "label": "Construction site" } ],
   "inputs": { "osm": "d5a3d1a6…", "crossval": "d9cc3181…", "hrdem_window": "14793da3…", "agent": "fc6ca4ea…" },
-  "sources": [ { "id": "osm", "licence": "ODbL 1.0, (c) OpenStreetMap contributors", "url": "https://…", "sha256": "d5a3d1a6…" }, … ],
+  "sources": [ { "id": "osm", "licence": "ODbL 1.0, (c) OpenStreetMap contributors", "url": "https://…", "sha256": "d5a3d1a6…" }, … ],  // the attribution screen
   "gameplay": {                              // optional, schema 1.1 (M9); only a world whose route passed has one
     "spawn": { "osm_node": "13095098020", "position": [-62.373, 10.573, -18.936] },   // navcheck's start, world frame
     "goal":  { "osm_node": "10223122908", "position": [75.861, 12.064, 111.77] },     // the K/CITE entrance, one radius off the wall
     "passages": [ { "osm_way": "1227543906", "building": "bld:703666025", "centreline": [[x, z], …], "width_m": 3.0 }, … ],
-    "acceptance": { "start_error_m": 1.0, "endpoint_error_m": 1.0, "construction_m": 0.0, "building_m": 0.0, "clearance_tol_m": 0.01 }
+    "acceptance": { "start_error_m": 1.0, "endpoint_error_m": 1.0, "construction_m": 0.0, "building_m": 0.0, "clearance_tol_m": 0.01 },
+    "arrival_m": 2.0                         // optional, schema 1.2 (M10): the objective's arrival radius around the goal
   },
-  "world_version": "374f0dbfba5f6205"       // first 16 hex of the sha256 of the rest of the manifest
+  "world_version": "c1b6444dacad3c25"       // first 16 hex of the sha256 of the rest of the manifest
 }
 ```
 
-- `gameplay` (schema 1.1, `manifest.py` from `navcheck.json`): spawn and goal are the points navcheck routed between (the slice's OSM nodes, moved one player radius off any wall, heights from the DTM), rounded to 1 mm; `passages` are the carved passages (`collision.walls`), each centreline the way inside its footprint in world (x, z), with the corridor width; `acceptance` is `agent.json`'s plus `navscene.CLEARANCE_TOL_M`, so the browser scores a walk as `check_path` scores a navcheck path. The synthetic fixture has no gameplay block, and the page then starts in orbit.
-- `assets[].sources` are the ids each bake stage records in `bake_report.json`; `sources[]` holds the licence, URL and pinned sha256 of each cited id from `pipeline/sources.json`, for the attribution screen to be generated from (`isManifest` does not check `sources` or `inputs` yet).
+- `gameplay` (schema 1.1, `manifest.py` from `navcheck.json`): spawn and goal are the points navcheck routed between (the slice's OSM nodes, moved one player radius off any wall, heights from the DTM), rounded to 1 mm; `passages` are the carved passages (`collision.walls`), each centreline the way inside its footprint in world (x, z), with the corridor width; `acceptance` is `agent.json`'s plus `navscene.CLEARANCE_TOL_M`, so the browser scores a walk as `check_path` scores a navcheck path. `arrival_m` (schema 1.2, `manifest.ARRIVAL_M`, 2 m) is the objective's trigger: the player arrives on the first fixed step whose feet are within it of the goal, in 3D (`web/src/objective.ts`); a schema 1.1 block without it has no arrival. The synthetic fixture has no gameplay block, and the page then starts in orbit with no objective.
+- `assets[].sources` are the ids each bake stage records in `bake_report.json`; `sources[]` holds the licence, URL and pinned sha256 of each cited id from `pipeline/sources.json`, from which the attribution screen (M10) lists every source with its licence, URL and pin. Each licence string carries the attribution the licence asks for (OGL-Canada's "Contains information licensed under the Open Government Licence – Canada"). `isManifest` checks `sources` (non-empty, `url` https only, since the screen links it), not `inputs`.
 - `inputs` are the sha256 of the files the GLBs were baked from (`terrain.bake_inputs`, also in each GLB node's extras). They can differ from the source pins: the HRDEM window is hashed as the three files the bake reads, and a fixture bake reads an extract.
 - `uri` is a file name in the manifest's directory (no `/`, no leading `.`). Content-hashed names come with stage 11 (pack).
 - `manifest.py` refuses a GLB node that records other inputs than the run, a `bake_report.json` entry whose size or sha256 is not the GLB's, a failed bake check (glTF validator included), a `navcheck.json` that failed or was computed on other inputs or another `collision.glb`, a source id missing from `sources.json`, and anything the schema rejects.
 - `make bake` and `make navcheck` delete the old `manifest.json` before their first step, and `make navcheck` writes the new one only after the K/CITE route passed on these GLBs. A manifest therefore means every bake check and the route passed.
-- Not in schema 1: `trees` (M11) and `tiles` (full campus); the M10 trigger joins `gameplay`. Each arrives as an optional field, a minor version.
+- Not in schema 1: `trees` (M11) and `tiles` (full campus). Each arrives as an optional field, a minor version, as `gameplay.arrival_m` did in 1.2.
 
 ## Files
 
@@ -41,7 +42,7 @@ The browser loads exactly one entry point: `manifest.json`, written by `pipeline
 | Render GLB | glTF 2.0 binary; `EXT_meshopt_compression` and KHR_mesh_quantization from stage 11 (pack), plain until then (D-17) | Node names are `bld:<osm id>` and `terrain`; `extras` carry `{osm_id, height_m, height_source, estimated}`. Materials are PBR colour only in v1. |
 | Collision GLB | glTF 2.0, one mesh, positions + indices only, no materials | Triangles face outward; no decorative geometry |
 | Trees | Little-endian float32 records `(x, y, z, height)`, 16 B each | World frame |
-| Manifest | UTF-8 JSON | Validated by the schema when written (`manifest.py`) and in pytest, and at load by `isManifest` (`schema`, `world_version`, `frame`, `agent`, `bounds`, `assets`, `fences`, and `gameplay` when present); `loadWorld` also refuses a GLB whose size or sha256 differs |
+| Manifest | UTF-8 JSON | Validated by the schema when written (`manifest.py`) and in pytest, and at load by `isManifest` (`schema`, `world_version`, `frame`, `agent`, `bounds`, `assets`, `fences`, `sources`, and `gameplay` when present); `loadWorld` also refuses a GLB whose size or sha256 differs |
 | Recording | UTF-8 JSON array of input frames `{forward, right, run, yaw, pitch}`, one per 60 Hz step | Checked by `isRecording` before a `?replay=` runs; `web/e2e/route.json` is the slice route (M9) |
 
 ## Versioning rules

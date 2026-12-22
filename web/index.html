@@ -6,13 +6,47 @@
     <link rel="icon" href="data:," />
     <title>Seneca Simulator</title>
     <style>
-      body { margin: 0; overflow: hidden; background: #c9d6e3; font: 13px/1.4 system-ui, sans-serif; }
+      body { margin: 0; overflow: hidden; background: #c9d6e3; color: #1b1f24; font: 13px/1.4 system-ui, sans-serif; }
       canvas { display: block; }
-      #status { position: fixed; top: 8px; left: 8px; margin: 0; padding: 4px 8px; background: #fffd; border-radius: 4px; }
+      .panel { position: fixed; top: 8px; margin: 0; padding: 4px 8px; background: #fffd; border-radius: 4px; }
+      #status { left: 8px; }
+      #objective { left: 50%; transform: translateX(-50%); font-size: 15px; }
+      #objective[hidden] { display: none; }
+      #credits-open { right: 8px; }
+      a { color: #0b5cad; }
+      button { font: inherit; color: #1b1f24; background: #fff; border: 1px solid #4a5563; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+      button:focus-visible, a:focus-visible { outline: 3px solid #0b5cad; outline-offset: 2px; }
+      dialog { max-width: min(36rem, 90vw); border: 0; border-radius: 8px; padding: 16px 20px; color: #1b1f24; background: #fff; }
+      dialog::backdrop { background: #0006; }
+      dialog h2 { margin: 0 0 8px; font-size: 18px; }
+      dialog form { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+      #complete-time { font-size: 28px; font-variant-numeric: tabular-nums; }
+      #credits-list { padding-left: 18px; }
+      #credits-list p { margin: 0; }
+      #credits-list li { margin-bottom: 10px; }
+      .licence { font-weight: 600; }
+      .meta { color: #4a5563; overflow-wrap: anywhere; }
     </style>
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
-    <p id="status" role="status">Loading the world…</p>
+    <p id="status" class="panel" role="status">Loading the world…</p>
+    <p id="objective" class="panel" hidden>Walk to the CITE building: <strong id="distance"></strong> to go</p>
+    <button id="credits-open" class="panel" type="button">Credits</button>
+    <dialog id="complete" aria-labelledby="complete-title">
+      <h2 id="complete-title">You reached the CITE building</h2>
+      <p>Time <span id="complete-time"></span></p>
+      <p id="complete-steps" class="meta"></p>
+      <form method="dialog">
+        <button id="complete-credits" type="button">Credits</button>
+        <button type="submit" autofocus>Keep exploring</button>
+      </form>
+    </dialog>
+    <dialog id="credits" aria-labelledby="credits-title">
+      <h2 id="credits-title">Data sources and licences</h2>
+      <p>This world is baked from the data below, under the licence each one names.</p>
+      <ul id="credits-list"></ul>
+      <form method="dialog"><button type="submit" autofocus>Close</button></form>
+    </dialog>
   </body>
 </html>
