@@ -1,32 +1,36 @@
 import { BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Vector3 } from "three";
 import { expect, test } from "vitest";
-import { forest, SHADOW_BOX_M, SHADOW_MAP_PX, SUN, snapToTexel } from "./environment";
+import {
+  forest,
+  SHADOW_BOX_M,
+  SHADOW_MAP_PX,
+  SHADOW_STEP_TEXELS,
+  SUN,
+  shadowCentre,
+} from "./environment";
 import { gpuBytes, percentile } from "./perf";
 
-const TEXEL = SHADOW_BOX_M / SHADOW_MAP_PX;
+const STEP = (SHADOW_STEP_TEXELS * SHADOW_BOX_M) / SHADOW_MAP_PX;
 
-test("the shadow box moves across the light in whole texels and keeps its depth along it", () => {
+test("the shadow box moves along the light's axes in whole steps of whole texels, staying within a step of the view", () => {
   const across = new Vector3(0, 1, 0).cross(SUN).normalize();
   const along = SUN.clone().cross(across);
+  expect(SHADOW_STEP_TEXELS).toBe(Math.round(SHADOW_STEP_TEXELS));
   for (const at of [
     new Vector3(0, 0, 0),
     new Vector3(12.345, 3.2, -98.76),
     new Vector3(-61.3, 11, 140.02),
   ]) {
-    const centre = snapToTexel(at);
-    for (const axis of [across, along]) {
-      const texels = centre.dot(axis) / TEXEL;
-      expect(Math.abs(texels - Math.round(texels))).toBeLessThan(1e-6);
-      expect(Math.abs(centre.dot(axis) - at.dot(axis))).toBeLessThanOrEqual(TEXEL / 2 + 1e-9);
+    const centre = shadowCentre(at);
+    for (const axis of [across, along, SUN]) {
+      const steps = centre.dot(axis) / STEP;
+      expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-6);
+      expect(Math.abs(centre.dot(axis) - at.dot(axis))).toBeLessThanOrEqual(STEP / 2 + 1e-9);
     }
-    expect(centre.dot(SUN)).toBeCloseTo(at.dot(SUN), 9);
   }
-  const a = snapToTexel(new Vector3(5, 0, 5));
-  expect(
-    snapToTexel(new Vector3(5, 0, 5).addScaledVector(SUN, 3))
-      .sub(a)
-      .dot(across),
-  ).toBeCloseTo(0, 9);
+  const a = shadowCentre(new Vector3(5, 0, 5));
+  expect(shadowCentre(new Vector3(5.5, 0.2, 4.6)).equals(a)).toBe(true);
+  expect(shadowCentre(new Vector3(5, 0, 5).addScaledVector(across, STEP)).equals(a)).toBe(false);
 });
 
 test("forest places one trunk per tree and a round or conical crown, scaled by the measured height", () => {

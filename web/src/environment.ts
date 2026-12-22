@@ -3,10 +3,12 @@ import {
   type BufferGeometry,
   Color,
   ConeGeometry,
+  CubeCamera,
   CylinderGeometry,
   DirectionalLight,
   Fog,
   Group,
+  HalfFloatType,
   HemisphereLight,
   IcosahedronGeometry,
   InstancedMesh,
@@ -16,39 +18,62 @@ import {
   type Object3D,
   Quaternion,
   type Scene,
+  Scene as SkyScene,
   Vector3,
+  WebGLCubeRenderTarget,
   type WebGLRenderer,
 } from "three";
 import { Sky } from "three/addons/objects/Sky.js";
 
 const DEG = Math.PI / 180;
-/** Towards the sun: azimuth 200° (south-southwest), elevation 40°, in the runtime frame (X east, Y up, Z south). */
+const AZIMUTH = 160 * DEG;
+const ELEVATION = 60 * DEG;
+/**
+ * Towards the sun: azimuth 160°, elevation 60° (a late morning in summer), in the runtime frame (X east, Y up, Z south).
+ * The slice's trees grow beside buildings: a lower sun leaves them, and the spawn, in a building's shadow.
+ */
 export const SUN = new Vector3(
-  Math.sin(200 * DEG) * Math.cos(40 * DEG),
-  Math.sin(40 * DEG),
-  -Math.cos(200 * DEG) * Math.cos(40 * DEG),
+  Math.sin(AZIMUTH) * Math.cos(ELEVATION),
+  Math.sin(ELEVATION),
+  -Math.cos(AZIMUTH) * Math.cos(ELEVATION),
 );
 /** The one shadow map covers this square around the view (docs/ARCHITECTURE.md §8). */
 export const SHADOW_BOX_M = 120;
 export const SHADOW_MAP_PX = 2048;
 const SUN_DISTANCE_M = 300;
+/** The shadow box moves in steps of this many texels, and the shadow map is re-rendered only after a step. */
+export const SHADOW_STEP_TEXELS = 160;
+const SKY_FACE_PX = 256;
 const HORIZON = new Color(0xc4d3e2);
 
 const across = new Vector3(0, 1, 0).cross(SUN).normalize();
 const along = SUN.clone().cross(across);
 
 /**
- * The shadow box centre for a view centred on `at`: moved across the light in whole shadow-map texels, so shadow
- * edges stay put while the view moves instead of shimmering.
+ * The shadow box centre for a view centred on `at`, on a grid of SHADOW_STEP_TEXELS shadow-map texels along the
+ * light's axes: shadow edges stay put while the view moves instead of shimmering, and a static scene's shadow map
+ * stays valid until the view leaves its grid cell.
  */
-export function snapToTexel(at: Vector3): Vector3 {
-  const texel = SHADOW_BOX_M / SHADOW_MAP_PX;
-  const snap = (axis: Vector3) => Math.round(at.dot(axis) / texel) * texel;
+export function shadowCentre(at: Vector3): Vector3 {
+  const step = (SHADOW_STEP_TEXELS * SHADOW_BOX_M) / SHADOW_MAP_PX;
+  const snap = (axis: Vector3) => Math.round(at.dot(axis) / step) * step;
   return across
     .clone()
     .multiplyScalar(snap(across))
     .addScaledVector(along, snap(along))
-    .addScaledVector(SUN, at.dot(SUN));
+    .addScaledVector(SUN, snap(SUN));
+}
+
+/** The sky drawn once into a cube map: its scattering and cloud shader is too costly to run for every pixel each frame. */
+function skyCube(renderer: WebGLRenderer) {
+  const sky = new Sky();
+  sky.scale.setScalar(10_000);
+  sky.material.uniforms.sunPosition = { value: SUN };
+  const target = new WebGLCubeRenderTarget(SKY_FACE_PX, { type: HalfFloatType });
+  new CubeCamera(1, 20_000, target).update(renderer, new SkyScene().add(sky));
+  sky.geometry.dispose();
+  sky.material.dispose();
+  return target.texture;
 }
 
 const instanced = (geometry: BufferGeometry, colour: number, count: number) => {
@@ -114,10 +139,9 @@ export function environment(
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.6;
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
 
-  const sky = new Sky();
-  sky.scale.setScalar(10_000);
-  sky.material.uniforms.sunPosition = { value: SUN };
+  scene.background = skyCube(renderer);
   scene.fog = new Fog(HORIZON, 120, 900);
 
   const sun = new DirectionalLight(0xfff1dc, 3.2);
@@ -144,14 +168,18 @@ export function environment(
     object.castShadow = !terrain;
     object.receiveShadow = true;
   });
-  scene.add(sky, new HemisphereLight(0xdbe7f5, 0x7a6e58, 2.2), sun, sun.target);
+  scene.add(new HemisphereLight(0xdbe7f5, 0x7a6e58, 1.6), sun, sun.target);
   if (trees !== undefined) scene.add(forest(trees));
+  let shadowAt: Vector3 | undefined;
 
   return {
     follow(at) {
-      const centre = snapToTexel(at);
+      const centre = shadowCentre(at);
+      if (shadowAt?.equals(centre)) return;
+      shadowAt = centre;
       sun.target.position.copy(centre);
       sun.position.copy(centre).addScaledVector(SUN, SUN_DISTANCE_M);
+      renderer.shadowMap.needsUpdate = true;
     },
   };
 }

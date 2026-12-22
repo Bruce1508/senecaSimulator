@@ -71,8 +71,8 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 - **Future monster AI.** Ship the Detour navmesh from the same bake (`exportNavMesh`) and run `@recast-navigation/core` in a Web Worker: path queries, plus Crowd if there are several agents. AI gets its own agent profile and navmesh; the player stays on the capsule.
 
 ## 9. Lighting, shadows, vegetation, environment
-- Hemisphere light plus one directional sun, with **one 2048² shadow map** fitted to a 120 m box around the player that moves in texel-snapped steps. No CSM until the budget shows a need.
-- Sky: three's `Sky` addon (Preetham, sun at azimuth 200°, elevation 40°) with linear distance fog (120–900 m), ACES tone mapping. Day only.
+- Hemisphere light plus one directional sun (azimuth 160°, elevation 60°), with **one 2048² shadow map** fitted to a 120 m box around the view that moves in steps of 160 texels (9.4 m); the scene is static, so the map is re-rendered only after a step. No CSM until the budget shows a need.
+- Sky: three's `Sky` addon (Preetham, with clouds), drawn once at load into a 256² half-float cube map that is the scene background; its shader is too costly to run per pixel each frame. Linear distance fog (120–900 m), ACES tone mapping. Day only.
 - Buildings: flat-roof prisms. Untextured PBR colours per building class in milestone 1; owner-photo façades come later.
 - Trees: lidar peaks, instanced: one trunk mesh and two crown shapes (round for 3 in 4 trees, conical for the rest), flat-shaded Lambert, scaled by measured height, 3 draw calls plus their shadow pass. Marked estimated in the manifest; never in `collision.glb`.
 - Construction: `hoarding.glb`, the fence wall drawn as blue hoarding along the OSM site boundary. The "construction site" sign decal is not drawn yet.
