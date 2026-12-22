@@ -39,6 +39,12 @@ def bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path=None):
     return out if agent_path is None else {**out, "agent": fetch.sha256([agent_path])}
 
 
+def same_inputs(extras, inputs):
+    """True if a GLB node's extras record these bake inputs; terrain records all of them but agent."""
+    recorded = extras.get("inputs")
+    return recorded is not None and recorded == {k: inputs.get(k) for k in recorded}
+
+
 def load_dtm(hrdem_dir):
     meta = json.load(open(f"{hrdem_dir}/TRCA-GTA_2023_meta.json"))["dtm"]
     T = Affine(*meta["window_transform"])

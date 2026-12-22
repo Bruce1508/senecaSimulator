@@ -12,7 +12,8 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "types": []
+    "types": [],
+    "resolveJsonModule": true
   },
-  "include": ["e2e", "playwright.config.ts"]
+  "include": ["src", "e2e", "playwright.config.ts"]
 }

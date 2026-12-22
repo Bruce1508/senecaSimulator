@@ -19,7 +19,7 @@ Each stage is a pure function from files to files. It fails the build on its che
 | 8 | navcheck | `collision.glb` → Recast (`navscene.recast_config` from `agent.json`) → spawn → goal path (`navcheck.py`), scored by `navscene.check_path` against the baked walls (`collision.walls`) and the construction sites | Complete; endpoint ≤ 1 m; 0 m in construction; 0 m in solids; `navcheck.json` records the sha256 of the OSM, `crossval.json`, HRDEM window, `agent.json` and `collision.glb`; `check` rehashes them all and refuses a changed input or a GLB baked from other inputs |
 | 9 | vegetation | lidar tree peaks → `trees.bin` (x, y, z, h) | Count within ±1 % of the audit; none inside footprints or the fence |
 | 10 | gameplay | spawn, goal, trigger and fence lines → `gameplay.json` | Spawn on navmesh; goal within 1 m of the K entrance node |
-| 11 | pack | GLBs → `gltf-transform meshopt` → content hash → `manifest.json` | Schema validates; every asset has sources; total ≤ budget |
+| 11 | pack | GLBs → `gltf-transform meshopt` → content hash → `manifest.json`. Until then `manifest.py` (end of `make bake`, M5) lists the plain GLBs | Schema validates; every asset has sources; every GLB records this run's inputs; no failed bake check; total ≤ budget |
 
 ## Commands (from `pipeline/`)
 

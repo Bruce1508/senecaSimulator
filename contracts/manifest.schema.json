@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Bruce1508/senecaSimulator/contracts/manifest.schema.json",
+  "title": "Seneca Simulator world manifest, schema 1",
+  "type": "object",
+  "required": ["schema", "world_version", "frame", "agent", "bounds", "assets", "fences", "inputs", "sources"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "type": "string", "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "world_version": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "frame": {
+      "type": "object",
+      "required": ["crs", "vertical", "origin", "axes"],
+      "additionalProperties": false,
+      "properties": {
+        "crs": { "const": "EPSG:2952" },
+        "vertical": { "const": "CGVD2013" },
+        "origin": { "const": [317000, 4850700, 160] },
+        "axes": { "const": "x=E,y=up,z=-N" }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": ["radius_m", "height_m", "eye_height_m", "step_height_m", "max_slope_deg"],
+      "additionalProperties": false,
+      "properties": {
+        "radius_m": { "$ref": "#/$defs/positive" },
+        "height_m": { "$ref": "#/$defs/positive" },
+        "eye_height_m": { "$ref": "#/$defs/positive" },
+        "step_height_m": { "$ref": "#/$defs/positive" },
+        "max_slope_deg": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 90 }
+      }
+    },
+    "bounds": {
+      "type": "object",
+      "required": ["min", "max"],
+      "additionalProperties": false,
+      "properties": { "min": { "$ref": "#/$defs/vec3" }, "max": { "$ref": "#/$defs/vec3" } }
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "role", "uri", "bytes", "sha256", "sources", "estimated"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "role": { "enum": ["render", "collision", "instances"] },
+          "uri": { "type": "string", "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]*$" },
+          "bytes": { "type": "integer", "minimum": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "sources": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+          "estimated": { "type": "boolean" }
+        }
+      }
+    },
+    "fences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "polyline", "height_m", "label"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "polyline": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/vec2" } },
+          "height_m": { "$ref": "#/$defs/positive" },
+          "label": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/sha256" }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "licence", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "licence": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "pattern": "^https://" },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "vec2": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "items": false, "minItems": 2 },
+    "vec3": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number" }], "items": false, "minItems": 3 }
+  }
+}
