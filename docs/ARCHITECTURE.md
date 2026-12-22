@@ -28,7 +28,7 @@ See [DATA_PIPELINE.md](DATA_PIPELINE.md). It promotes the validated research cod
 See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per world version, with semver `schema`. The loader refuses an unknown major version.
 
 ## 4. Scene management and loading
-- One `World` module: it fetches the manifest, loads GLBs with `GLTFLoader` + `MeshoptDecoder` (both ship with three), builds one `MeshBVH` over the collision mesh, and adds render groups.
+- One `World` module (`web/src/world.ts`, M6): it fetches the manifest, refuses one `isManifest` rejects, checks each render GLB's size and sha256 against it, and loads them with `GLTFLoader`. `MeshoptDecoder` (it ships with three) joins when stage 11 compresses the GLBs (D-17). M8 adds one `MeshBVH` over the collision mesh.
 - Scenes are plain functions (`loadSlice()`), not a scene graph framework. There are two states, `loading` and `playing`; the completion card is an overlay.
 - No streaming in milestone 1: the slice is one load, under 15 MB compressed.
 

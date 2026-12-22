@@ -8,7 +8,7 @@ THREE := $(EXP)/node_modules/three
 export GDAL_DISABLE_READDIR_ON_OPEN := EMPTY_DIR
 export PROJ_NETWORK := OFF
 
-.PHONY: all fetch process navcheck navfixture fixture-inputs bake preview test lint clean-processed
+.PHONY: all fetch process navcheck navfixture webfixture fixture-inputs bake preview test lint clean-processed
 
 all: fetch process bake navcheck test
 
@@ -35,6 +35,9 @@ navcheck: $(EXP)/node_modules
 
 navfixture:
 	$(PY) navcheck.py fixture $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(FIX)
+
+webfixture:
+	$(PY) webfixture.py agent.json ../contracts/fixtures/synthetic
 
 fixture-inputs:
 	$(if $(filter command line,$(origin DATA)),,$(error fixture-inputs overwrites raw inputs: give DATA=<scratch dir>))

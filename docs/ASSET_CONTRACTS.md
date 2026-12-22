@@ -31,10 +31,10 @@ The browser loads exactly one entry point: `manifest.json`, written by `pipeline
 
 | Asset | Format | Content rules |
 |---|---|---|
-| Render GLB | glTF 2.0 binary, `EXT_meshopt_compression`, KHR_mesh_quantization | Node names are `bld:<osm id>` and `terrain`; `extras` carry `{osm_id, height_m, height_source, estimated}`. Materials are PBR colour only in v1. |
+| Render GLB | glTF 2.0 binary; `EXT_meshopt_compression` and KHR_mesh_quantization from stage 11 (pack), plain until then (D-17) | Node names are `bld:<osm id>` and `terrain`; `extras` carry `{osm_id, height_m, height_source, estimated}`. Materials are PBR colour only in v1. |
 | Collision GLB | glTF 2.0, one mesh, positions + indices only, no materials | Triangles face outward; no decorative geometry |
 | Trees | Little-endian float32 records `(x, y, z, height)`, 16 B each | World frame |
-| Manifest | UTF-8 JSON | Validated by the schema when written (`manifest.py`) and in pytest, and at load by `isManifest` (`schema`, `world_version`, `frame`, `agent`, `bounds`, `assets`) |
+| Manifest | UTF-8 JSON | Validated by the schema when written (`manifest.py`) and in pytest, and at load by `isManifest` (`schema`, `world_version`, `frame`, `agent`, `bounds`, `assets`); `loadWorld` also refuses a GLB whose size or sha256 differs |
 
 ## Versioning rules
 - **Patch:** data refresh, same shapes. **Minor:** new optional fields or assets. **Major:** a renamed or removed field, or a changed frame or units.
