@@ -60,6 +60,13 @@ Perf replay with the CITE ground (D-22), measured 2026-12-22 (uncommitted work o
 - GPU memory as `gpuBytes` counts it: 25,008,776 bytes (geometry 8,231,560). The ten generated textures add about 7.4 MB with mips (computed, not measured);
 - world: 11,517,968 bytes uncompressed against 6,888,420 (+4,629,548, `ground.glb`), 73 % of the 15 MiB budget; JS 194,251 bytes gzipped; JS heap 23.1 MB.
 
+Perf replay after the ground review fixes (D-23), measured 2026-12-22 (uncommitted work on top of `c302730`) on the same Apple M4 Pro and browser, `npm run perf`, world `e4d8f51dd7ce5ca4`, against the D-22 figures above. The route is longer (223 m against 194 m) and follows the walkways. The M1 check is still open.
+- frame time: p95 16.67 ms, p99 16.67 ms (vsync-locked, a ceiling reading: it shows no regression below 60 Hz, not a gain); longest frame of the three runs 183, 100, 100 ms; step p95 0.18 ms with the curbs, walls and stairs in the BVH;
+- draw calls: 50 against 48; shadow pass 14 against 15; 36 at the stop against 32;
+- triangles: 486,778 against 360,972 (+35 %), 442,256 at the stop against 299,493: 3,235 plants instead of 1,782 and fuller crowns, drawn from 64,700 bytes; `ground.glb` itself is 107,843;
+- GPU memory as `gpuBytes` counts it: 23,377,278 bytes against 25,008,776;
+- world: 9,979,793 bytes uncompressed against 11,517,968 (13 % less), 67 % of the 15 MB budget; JS 194,375 bytes gzipped; JS heap 23.1 MB.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.

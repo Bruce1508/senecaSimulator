@@ -195,6 +195,8 @@ From Phase 2.5 (measured unless marked):
    - the 7,273 m² Massing-only structure north of the Residence.
 5. **Construction state:** show today's fenced site, or the finished HWC from published facts?
 
+**CITE ground review fixes (2026-12-22, branch `cite-ground-fixes`, not merged).** D-22's validation claims corrected; the walk follows OSM's walkways on modelled ground (D-23); false trees removed; curbs, walls and stairs solid; `ground.glb` quantized and shrubs instanced. World `e4d8f51dd7ce5ca4`. Open: the M1 perf report, and the retaining wall south of the spawn that the 1 m lidar draws as a slope.
+
 ## Next steps, in order
 
 1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged) → M12 (merged).** Next action, the owner's: the M1 perf report and the 3-tester playtest, then the `v0.1.0` tag.

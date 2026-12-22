@@ -1,15 +1,32 @@
 """glTF 2.0 binary (GLB) with one node and one indexed triangle mesh per entry, in one buffer: positions only, or with a 6th mesh element also NORMAL and
-TEXCOORD_0 and, in the material, PBR factors and an embedded PNG (facades). Entries without them are written exactly as before."""
+TEXCOORD_0 and, in the material, PBR factors and an embedded PNG (facades). Entries without them are written exactly as before.
+A quantized file (ground) stores the same meshes in half the bytes: KHR_mesh_quantization integers on a fixed grid, and 16-bit indices where they fit."""
 
 import json
 import struct
 
 import numpy as np
 
+# Quantized positions sit on this grid (x, y, z in metres) and texture coordinates on UV_GRID_M.
+GRID_M = np.array([0.005, 0.001, 0.005])
+UV_GRID_M = 0.008
+COMPONENT = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
+WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
-def write(path, meshes, generator, textures=None):
+
+def fit(values, dtype):
+    """values rounded to an integer dtype; a value outside its range is refused, never wrapped."""
+    v, limit = np.rint(values), np.iinfo(dtype)
+    if len(v) and (v.min() < limit.min or v.max() > limit.max):
+        raise ValueError(f"a mesh leaves the {dtype} range of the quantization grid: {v.min()} to {v.max()}")
+    return v.astype(dtype)
+
+
+def write(path, meshes, generator, textures=None, quantize=False):
     """meshes: [(name, pos (n, 3), tri (m, 3), extras, material[, attrs])]; material is (name, rgba[, look]), or None for no material (collision).
-    attrs is {"normal": (n, 3) float32, "uv": (n, 2) float32}. look is {"metallic", "roughness", "texture"}: texture names a PNG (bytes) in `textures`."""
+    attrs is {"normal": (n, 3) float32, "uv": (n, 2) float32}. look is {"metallic", "roughness", "texture"}: texture names a PNG (bytes) in `textures`.
+    attrs may also hold "colour": (n, 4) RGBA in 0-1, blended over what is behind it. With quantize, uv is in metres and look has "tile", the metres one
+    texture repeat covers."""
     textures = textures or {}
     materials = list({m[4][0]: m[4] for m in meshes if m[4] is not None}.values())
     doc = {"asset": {"version": "2.0", "generator": generator}, "scene": 0, "scenes": [{"nodes": list(range(len(meshes)))}], "nodes": [], "meshes": []}
@@ -30,37 +47,62 @@ def write(path, meshes, generator, textures=None):
                 pbr.update(metallicFactor=m[2].get("metallic", 0.0), roughnessFactor=m[2].get("roughness", 1.0))
                 if m[2].get("texture"):
                     pbr["baseColorTexture"] = {"index": used.index(m[2]["texture"])}
+                    if quantize:
+                        scale = UV_GRID_M / m[2]["tile"]
+                        pbr["baseColorTexture"]["extensions"] = {"KHR_texture_transform": {"scale": [scale, scale]}}
+                if m[2].get("blend"):
+                    entry["alphaMode"] = "BLEND"
     doc.update(buffers=[], bufferViews=[], accessors=[])
     binary = b""
+    if quantize:
+        doc["extensionsUsed"] = ["KHR_mesh_quantization", *(["KHR_texture_transform"] if textures else [])]
+        doc["extensionsRequired"] = ["KHR_mesh_quantization"]
+        # One origin for every node, so vertices two meshes share stay equal.
+        origin = np.floor(np.min([np.min(m[1], 0) for m in meshes], 0) / GRID_M) * GRID_M
+
+    def accessor(data, kind, target, stride=None, **extra):
+        nonlocal binary
+        view = {"buffer": 0, "byteOffset": len(binary), "byteLength": data.nbytes, "target": target}
+        doc["bufferViews"].append(view | ({"byteStride": stride} if stride else {}))
+        binary += data.tobytes() + b"\0" * (-data.nbytes % 4)
+        code = next(c for c, t in COMPONENT.items() if data.dtype == np.dtype(t))
+        count = data.size if kind == "SCALAR" else len(data)
+        doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": code, "count": int(count), "type": kind, **extra})
+        return len(doc["accessors"]) - 1
+
+    def padded(values, width):
+        """Integer rows padded to a multiple of 4 bytes, as glTF aligns vertex attributes."""
+        return np.pad(values, ((0, 0), (0, width - values.shape[1])))
+
     for i, (name, pos, tri, extras, material, *rest) in enumerate(meshes):
-        pos, tri = np.asarray(pos, "<f4"), np.asarray(tri, "<u4")
         attrs = rest[0] if rest else {}
-        for data, target in ((tri.tobytes(), 34963), (pos.tobytes(), 34962)):
-            doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(data), "target": target})
-            binary += data
-        doc["accessors"] += [
-            {"bufferView": len(doc["bufferViews"]) - 2, "componentType": 5125, "count": int(tri.size), "type": "SCALAR"},
-            {
-                "bufferView": len(doc["bufferViews"]) - 1,
-                "componentType": 5126,
-                "count": len(pos),
-                "type": "VEC3",
-                "min": pos.min(0).tolist(),
-                "max": pos.max(0).tolist(),
-            },
-        ]
-        prim = {"attributes": {"POSITION": len(doc["accessors"]) - 1}, "indices": len(doc["accessors"]) - 2}
-        for key, semantic, kind in (("normal", "NORMAL", "VEC3"), ("uv", "TEXCOORD_0", "VEC2")):
-            if key in attrs:
-                data = np.asarray(attrs[key], "<f4")
-                doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": data.nbytes, "target": 34962})
-                binary += data.tobytes()
-                doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": 5126, "count": len(data), "type": kind})
-                prim["attributes"][semantic] = len(doc["accessors"]) - 1
+        node = {"name": name, "mesh": i, "extras": extras}
+        if quantize:
+            grid = fit((np.asarray(pos, "float64") - origin) / GRID_M, "uint16")
+            tri = np.asarray(tri, "<u2" if len(pos) < 65535 else "<u4")
+            index = accessor(tri, "SCALAR", 34963)
+            at = {"POSITION": accessor(padded(grid, 4), "VEC3", 34962, 8, min=grid.min(0).tolist(), max=grid.max(0).tolist())}
+            node |= {"translation": origin.tolist(), "scale": GRID_M.tolist()}
+        else:
+            pos, tri = np.asarray(pos, "<f4"), np.asarray(tri, "<u4")
+            index = accessor(tri, "SCALAR", 34963)
+            at = {"POSITION": accessor(pos, "VEC3", 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist())}
+        if "normal" in attrs and quantize:
+            # The node's scale differs per axis, and a renderer divides normals by it.
+            n = np.asarray(attrs["normal"], "float64") * GRID_M
+            at["NORMAL"] = accessor(padded(fit(127 * n / np.linalg.norm(n, axis=1)[:, None], "int8"), 4), "VEC3", 34962, 4, normalized=True)
+        elif "normal" in attrs:
+            at["NORMAL"] = accessor(np.asarray(attrs["normal"], "<f4"), "VEC3", 34962)
+        if "uv" in attrs:
+            uv = fit(np.asarray(attrs["uv"]) / UV_GRID_M, "int16") if quantize else np.asarray(attrs["uv"], "<f4")
+            at["TEXCOORD_0"] = accessor(uv, "VEC2", 34962)
+        if "colour" in attrs:
+            at["COLOR_0"] = accessor(fit(255 * np.asarray(attrs["colour"]), "uint8"), "VEC4", 34962, normalized=True)
+        prim = {"attributes": at, "indices": index}
         if material is not None:
             prim["material"] = next(k for k, m in enumerate(materials) if m[0] == material[0])
         doc["meshes"].append({"name": name, "primitives": [prim]})
-        doc["nodes"].append({"name": name, "mesh": i, "extras": extras})
+        doc["nodes"].append(node)
     for t in doc.get("images", []):
         png = textures[t["name"]]
         doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(png)})
@@ -77,7 +119,7 @@ def write(path, meshes, generator, textures=None):
 
 
 def read(path):
-    """[(name, pos float32 (n, 3), tri uint32 (m, 3), extras)] for each node, read through the file's own accessors."""
+    """[(name, pos (n, 3), tri uint32 (m, 3), extras)] for each node, read through the file's own accessors: float32, or float64 from quantized integers."""
     data = open(path, "rb").read()
     magic, version, length = struct.unpack_from("<4sII", data)
     if magic != b"glTF" or version != 2 or length != len(data):
@@ -86,16 +128,19 @@ def read(path):
     doc = json.loads(data[20 : 20 + jlen])
     binary = data[20 + jlen + 8 :]
 
-    def accessor(i, dtype, width):
+    def accessor(i):
         acc = doc["accessors"][i]
         view = doc["bufferViews"][acc["bufferView"]]
+        dtype, width = np.dtype(COMPONENT[acc["componentType"]]), WIDTH[acc["type"]]
         start = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
-        return np.frombuffer(binary, dtype, acc["count"] * width, start).reshape(-1, width)
+        columns = view.get("byteStride", dtype.itemsize * width) // dtype.itemsize
+        return np.frombuffer(binary, dtype, acc["count"] * columns, start).reshape(-1, columns)[:, :width]
 
     out = []
     for node in doc["nodes"]:
         prim = doc["meshes"][node["mesh"]]["primitives"][0]
-        out.append(
-            (node["name"], accessor(prim["attributes"]["POSITION"], "<f4", 3), accessor(prim["indices"], "<u4", 1).reshape(-1, 3), node.get("extras", {}))
-        )
+        pos, tri = accessor(prim["attributes"]["POSITION"]), accessor(prim["indices"]).reshape(-1, 3)
+        if "scale" in node:
+            pos = pos * np.array(node["scale"]) + node["translation"]
+        out.append((node["name"], pos, tri if tri.dtype == np.dtype("<u4") else tri.astype("<u4"), node.get("extras", {})))
     return out

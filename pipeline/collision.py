@@ -2,7 +2,8 @@
 
 python -I collision.py <campus.osm> <crossval.json> <agent.json> <hrdem_dir> <out_dir>
 
-Reads terrain.glb and buildings.glb (passages already carved) from out_dir; both must record the same bake inputs (terrain.bake_inputs) as this run,
+Reads terrain.glb and buildings.glb (passages already carved) from out_dir, and ground.json, whose curbs, seat walls, seating tiers and stair ramps are
+solid (ground.structures); both GLBs must record the same bake inputs (terrain.bake_inputs) as this run,
 or collision stops: a stale terrain or building mesh is never stamped as current. The node extras record them for navcheck. The fence is a FENCE_T_M
 wall along the construction-site boundary inside the slice, fence_height_m (agent.json) above the terrain and SKIRT_M below it. collision.glb is one
 node, positions and indices only. Its checks
@@ -11,7 +12,9 @@ read it back and cast segments into it:
 - fence: segments across the site boundary, from SEAM_M up to fence height - 0.1 m, are all blocked;
 - seam: a segment SEAM_M above the ground across every building wall is blocked, so the capsule cannot pass under a wall;
 - recess: in a covered walkway (facades.json massing) the player's heights are clear from outside to the glass line between the columns, the back wall
-  and every column are blocked.
+  and every column are blocked;
+- walls: a segment across every ground.json wall at half its height is blocked;
+- stairs: over every tread the walked surface lies between the tread and one riser above it, so a foot never sinks into a step.
 Fence segments are cast at the fence alone and seam segments at the buildings and fence: on a slope the terrain would block them and hide a gap.
 The fence wall is also written as hoarding.glb, the visible construction hoarding (render, estimated: it follows the OSM site boundary, not a
 surveyed hoarding line); its check reads it back and requires the same triangles as the fence in collision.glb.
@@ -31,6 +34,7 @@ import shapely
 import buildings
 import frame
 import glb
+import ground as ground_stage
 import navscene
 import osmgeom
 import terrain
@@ -206,6 +210,28 @@ def check_recess(pos, tri, recs, ground, agent):
     return {"covered": len(rows), "pass": all(ok), "rows": rows}
 
 
+def check_walls(pos, tri, layout, area, ground):
+    """The ground.json walls of area (world x, z) in the solid mesh: across each, at half its height above the terrain. ground(e, n) is CGVD2013."""
+    samples = opened = 0
+    for f in layout["features"]:
+        if f["kind"] == "wall":
+            line = shapely.intersection(shapely.LineString(f["line"]), area.buffer(-SEAM_HALF_M))
+            pts, nrm = across(shapely.transform(line, lambda c: np.stack(frame.from_world(c[:, 0], 0.0, c[:, 1])[:2], 1)), PASSAGE_SAMPLE_M)
+            if len(pts):
+                blocked = crossing(pos, tri, pts, nrm, f["width"] / 2 + SEAM_M, ground(*pts.T) + f["height"] / 2)
+                samples, opened = samples + len(pts), opened + int((~blocked).sum())
+    return {"samples": samples, "open": opened, "pass": opened == 0}
+
+
+def check_stairs(pos, tri, treads):
+    """treads: [(world (x, y, z) points on a flight's treads, riser)]. A vertical segment from each tread to one riser above it meets the walked surface."""
+    sunk = 0
+    for p, riser in treads:
+        up = np.array([0.0, 1.0, 0.0])
+        sunk += int((~hits(pos, tri, p - SEAM_M * up, p + (riser + SEAM_M) * up)).sum())
+    return {"flights": len(treads), "sunk": sunk, "pass": sunk == 0}
+
+
 def check_hoarding(hpos, htri, fence_triangles):
     """hoarding.glb read back against the fence triangles of collision.glb (world positions, (m, 3, 3)): the hoarding is drawn where the player is stopped."""
     same = len(htri) == len(fence_triangles) and np.array_equal(hpos[htri], fence_triangles)
@@ -242,7 +268,9 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
             raise ValueError(f"stale {out_dir}/{name}: baked from other inputs than this run; re-run make bake")
     ground = ground_of(tpos, ttri)
     lines, fpos, ftri = fence(buildings.construction(osm), area, ground, agent["fence_height_m"])
-    pos, tri = buildings.merge([(tpos, ttri)] + [(p, t) for _, p, t, _ in nodes] + [(fpos, ftri)])
+    layout, slice_area = json.load(open(ground_stage.LAYOUT)), ground_stage.to_plan(area)
+    gpos, gtri, treads = ground_stage.solids(layout, slice_area, tpos, ttri, osm)
+    pos, tri = buildings.merge([(tpos, ttri)] + [(p, t) for _, p, t, _ in nodes] + [(gpos, gtri), (fpos, ftri)])
     path = f"{out_dir}/collision.glb"
     origin = [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H]
     glb.write(
@@ -265,6 +293,8 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
         "passages": check_passages(pos, tri, carved, ground, agent),
         "fence": check_fence(pos, tri[len(tri) - len(ftri) :], lines, ground, agent["fence_height_m"]),
         "seam": check_seam(pos, solid, solids.boundary, ground),
+        "walls": check_walls(pos, solid, layout, ground_stage.modelled(layout, slice_area), ground),
+        "stairs": check_stairs(pos, solid, treads),
         "recess": check_recess(pos, solid, buildings.recesses(osm, area, buildings.massing()), ground, agent),
     }
     with open(path, "rb") as f:
@@ -288,8 +318,9 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
         }
     report["collision"] = {
         "sources": ["osm", terrain.SOURCE],
-        "contents": "terrain, buildings with carved passages, covered walkways, columns and their roof slabs, construction fence",
+        "contents": "terrain, buildings with passages, covered walkways and columns, curbs, seat walls, seating and stair ramps, construction fence",
         "fence": {"height_m": agent["fence_height_m"], "thickness_m": FENCE_T_M, "length_m": round(lines.length, 1)},
+        "ground_triangles": len(gtri),
         "mesh": {"vertex_count": len(pos), "triangles": len(tri)},
         "glb": {"file": "collision.glb", "bytes": os.path.getsize(path), "sha256": sha},
         "checks": checks,

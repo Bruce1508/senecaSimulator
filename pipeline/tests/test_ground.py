@@ -4,9 +4,12 @@ import numpy as np
 import pytest
 import shapely
 
+import collision
 import facades
+import frame
 import glb
 import ground
+import instances
 
 AREA = shapely.box(0, 0, 30, 20)
 BED = shapely.box(22, 1, 28, 6)
@@ -41,7 +44,7 @@ LAYOUT = {
 @pytest.fixture
 def built(tmp_path):
     g = ground.Ground(*terrain_mesh(), AREA)
-    meshes, painted, risers = ground.build(LAYOUT, AREA, g, lambda pts: np.full(len(pts), 0.5))
+    meshes, painted, risers, _ = ground.build(LAYOUT, AREA, g, lambda pts: np.full(len(pts), 0.5), outside=AREA.buffer(2))
 
     def check(shift=0.0, only=None, risers=risers, osm=BED):
         """The checks on ground.glb as written, or written wrong: shifted up, with some materials only, with other risers or another OSM outline."""
@@ -50,7 +53,7 @@ def built(tmp_path):
             for k, m in meshes.items()
             if only is None or k in only
         ]
-        glb.write(tmp_path / "ground.glb", nodes, "test")
+        glb.write(tmp_path / "ground.glb", nodes, "test", quantize=True)
         return ground.check(tmp_path / "ground.glb", LAYOUT, AREA, g, risers, lambda ref: osm)
 
     return g, meshes, painted, risers, check
@@ -95,6 +98,71 @@ def test_curbs_stand_beside_the_road_and_solid_faces_point_out(built):
     assert (shapely.distance(shapely.box(4, 4, 7, 6).boundary, shapely.points(x, z)) < 0.2).any(), "the island has a curb"
 
 
+WALKWAY = shapely.LineString([(24.6, -2), (24.6, 22)])
+
+
+def plants(tmp_path, clear_of=WALKWAY):
+    """The bed's shrubs written and read back, planted clear of a walkway through the bed."""
+    g = ground.Ground(*terrain_mesh(), AREA)
+    _, painted, _, p = ground.build(LAYOUT, AREA, g, lambda pts: np.full(len(pts), 0.5), crossings=clear_of, radius=0.3)
+    instances.write(tmp_path / "shrubs.bin", p[:, 0], g.height(p[:, 0], p[:, 1]) + ground.LIFT_M, p[:, 1], p[:, 2], p[:, 3])
+    return instances.read(tmp_path / "shrubs.bin"), painted, g
+
+
+def test_a_shrub_keeps_its_whole_radius_off_the_paving_and_the_walkway(tmp_path):
+    """Beds were inset by 0.3 m whatever the plant's size, so wide shrubs overhung the paving, and beds on a mapped walkway were planted across it."""
+    p, painted, g = plants(tmp_path)
+    r = ground.check_shrubs(p, painted, g, WALKWAY, 0.3)
+    assert len(p) > 8 and r["placement"]["pass"] and r["on_terrain"]["pass"], r
+    unaware, *_ = plants(tmp_path, clear_of=ground.NOWHERE)
+    assert ground.check_shrubs(unaware, painted, g, WALKWAY, 0.3)["placement"]["in_walkway"] > 0, "the check sees a shrub in the player's way"
+    wide = p.copy()
+    wide[:, 4] = 10.0
+    assert ground.check_shrubs(wide, painted, g, ground.NOWHERE, 0.3)["placement"]["over_paving"] == len(p), "the check sees a shrub over the paving"
+    sunk = p - np.array([0, 0.1, 0, 0, 0], "f4")
+    assert not ground.check_shrubs(sunk, painted, g, WALKWAY, 0.3)["on_terrain"]["pass"]
+
+
+def test_stairs_are_walked_on_a_ramp_over_every_nosing_and_curbs_drop_at_a_crossing():
+    g = ground.Ground(*terrain_mesh(), AREA)
+    _, _, solid, risers, ((tread, riser),) = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), ground.NOWHERE)
+    pos, tri = np.concatenate(solid.pos), np.concatenate(solid.tri)
+    assert len(tread) == 6 and riser == risers["stairs"]
+    assert collision.check_stairs(pos, tri, [(tread, riser)])["pass"], "a foot must never sink into a tread"
+    drawn = np.concatenate([np.concatenate(terrain_mesh()[0][terrain_mesh()[1]])]).reshape(-1, 3)
+    assert not collision.check_stairs(drawn, np.arange(len(drawn)).reshape(-1, 3), [(tread, riser)])["pass"], "the lidar ramp alone runs under the treads"
+    near = lambda s, p: (np.hypot(*(np.concatenate(s.pos)[:, [0, 2]] - p).T) < 1.0).any()
+    crossed = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), shapely.LineString([(10, 15), (18, 15)]))[2]
+    assert near(solid, [14.4, 15]) and not near(crossed, [14.4, 15]), "a mapped walkway crosses at a dropped curb"
+
+
+def test_the_wall_check_fails_when_a_ground_wall_can_be_walked_through():
+    """The player walked through every seat wall while ground.glb was only drawn."""
+    layout = {
+        "area": list(AREA.exterior.coords),
+        "features": [{"id": "seat", "kind": "wall", "line": [[2, 10], [18, 10]], "width": 0.4, "height": 0.45, "evidence": ["ortho"]}],
+    }
+    tpos, ttri = terrain_mesh()
+    g = ground.Ground(tpos, ttri, AREA)
+    solid = ground.structures(layout, AREA, g, ground.NOWHERE, ground.NOWHERE)[2]
+
+    def height(e, n):
+        x, _, z = frame.to_world(e, n, 0.0)
+        return g.height(x, z) + frame.from_world(0.0, 0.0, 0.0)[2]
+
+    check = lambda pos, tri: collision.check_walls(pos, tri, layout, AREA, height)
+    ok = check(np.concatenate(solid.pos), np.concatenate(solid.tri))
+    assert ok["pass"] and ok["samples"] > 10, ok
+    assert check(tpos, ttri)["open"] == ok["samples"], "with the terrain alone the whole wall is open"
+    assert ground.blocking(layout, AREA, 0.35).area == pytest.approx(16 * 0.4, rel=0.1) and ground.blocking(layout, AREA, 0.5).is_empty
+
+
+def test_the_lawn_fades_out_over_open_ground_only(built):
+    edge = np.concatenate(built[1]["lawn_edge"].pos)
+    d = shapely.distance(AREA, shapely.points(edge[:, 0], edge[:, 2]))
+    assert d.max() == pytest.approx(2, abs=0.05) and not shapely.contains_xy(AREA, edge[:, 0], edge[:, 2]).any()
+
+
 def test_the_layout_cites_its_evidence_and_two_sources_make_an_outline_verified():
     assert ground.status({"evidence": ["ortho"]}) == "estimated"
     assert ground.status({"evidence": ["ortho", "tour"]}) == "verified"
@@ -105,8 +173,7 @@ def test_the_layout_cites_its_evidence_and_two_sources_make_an_outline_verified(
         assert "osm" not in f or "osm" in f["evidence"], f"{f['id']} copies an OSM outline without citing it"
 
 
-# Concrete wraps on an expansion joint, and a shrub's texture runs up the plant, not on.
-@pytest.mark.parametrize("name", [n for n, (_, _, tex) in ground.MATERIALS.items() if tex and n not in ("shrubs", *ground.CONCRETE)])
+@pytest.mark.parametrize("name", [n for n, (_, _, tex) in ground.MATERIALS.items() if tex and n != "lawn_edge"])
 def test_textures_are_reproducible_and_tile_without_a_seam(name):
     n = ground.MATERIALS[name][2][1]
     img = ground.texture(name, n)

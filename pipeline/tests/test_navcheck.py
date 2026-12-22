@@ -3,10 +3,12 @@ import os
 import subprocess
 
 import pytest
+import shapely
 
 import buildings
 import collision
 import glb
+import ground
 import navcheck
 
 PIPE = os.path.join(os.path.dirname(__file__), "..")
@@ -23,9 +25,26 @@ def test_slice_route_passes_on_baked_collision(baked):
     r = json.load(open(out / "navcheck.json"))
     now = navcheck.input_hashes(raw / "osm" / "campus_bbox.osm", out / "crossval.json", raw / "hrdem", AGENT, out / "k_cite" / "collision.glb")
     assert r["inputs"] == now, "navcheck.json must record the inputs of this run"
-    k = r["k_cite"]
-    assert k["complete"] and k["pass"], f"the K/CITE route must pass on the baked collision.glb: {k}"
-    assert k["construction_m"] == 0 and k["building_m"] == 0 and k["endpoint_error_m"] <= 1.0
+    for k in (r["k_cite"], r["shortest"]):
+        assert k["complete"] and k["pass"], f"the K/CITE route must pass on the baked collision.glb: {k}"
+        assert k["construction_m"] == 0 and k["building_m"] == 0 and k["endpoint_error_m"] <= 1.0
+
+
+def test_the_route_follows_the_mapped_walkways_not_the_shortest_line(baked):
+    """The shortest path cut across lawns and beds, 147 m of it outside the modelled ground; a visitor walks the paths OSM maps."""
+    out = baked / "processed"
+    k = json.load(open(out / "navcheck.json"))["k_cite"]
+    route = shapely.LineString(json.load(open(out / "crossval.json"))["slice"]["geometry_2952"]["route"])
+    off = shapely.distance(route, shapely.points(shapely.segmentize(shapely.LineString(k["path_2952"]), 1.0).coords)).max()
+    assert off < 1.0 and k["length_m"] > 0.97 * route.length, f"the path leaves OSM's walkways by {off:.2f} m"
+
+
+def test_the_route_stays_on_the_modelled_ground(baked):
+    k = json.load(open(baked / "processed" / "navcheck.json"))["k_cite"]
+    plan = ground.to_plan(shapely.LineString(k["path_2952"]))
+    area = shapely.Polygon(json.load(open(ground.LAYOUT))["area"])
+    outside = plan.difference(area).length
+    assert outside < 0.5, f"{outside:.1f} m of the {plan.length:.1f} m route crosses bare terrain: ground.json's area ends short of it"
 
 
 def test_stale_inputs_are_refused(baked, tmp_path):
@@ -90,7 +109,7 @@ def test_navcheck_fails_when_the_bake_opens_the_construction_shortcut(baked, tmp
     navcheck.build(osm, cv, AGENT, hrdem, bare, tmp_path / "navscene.json")
     recast(tmp_path / "navscene.json", bare, tmp_path / "navpaths.json")
     assert navcheck.check(tmp_path / "navscene.json", tmp_path / "navpaths.json", osm, cv, hrdem, bare, AGENT, tmp_path / "navcheck.json") == 1
-    r = json.load(open(tmp_path / "navcheck.json"))["k_cite"]
+    r = json.load(open(tmp_path / "navcheck.json"))["shortest"]
     assert r["complete"] and r["construction_m"] > 0, f"the unfenced path must be scored inside the construction site: {r}"
 
 

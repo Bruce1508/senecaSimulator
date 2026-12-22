@@ -1,18 +1,19 @@
-"""Stage 7c, ground: paving, roads, lawns, planting beds, curbs, seat walls and steps around CITE as render-only geometry, ground.glb.
+"""Stage 7c, ground: paving, roads, lawns, planting beds, curbs, seat walls and steps along the K/CITE walk as render geometry, ground.glb, and the bed
+shrubs as instances, shrubs.bin.
 
-python -I ground.py <campus.osm> <crossval.json> <hrdem_dir> <out_dir>
+python -I ground.py <campus.osm> <crossval.json> <agent.json> <hrdem_dir> <out_dir>
 
 Reads terrain.glb from out_dir and ground.json, the plan layout in world metres (x east, z south). Surfaces are painted in the file's order (a later
 feature covers an earlier one), so they never overlap, and each is clipped against the terrain triangles: every surface vertex keeps the lidar height
-plus LIFT_M. The player still walks on collision.glb, which this stage neither reads nor writes.
+plus LIFT_M. The player walks on collision.glb, which takes its curbs, walls, seating tiers and stair ramps from structures() here.
 
-A plan outline is verified when two or more independent sources in the feature's `evidence` show it, and estimated when one does. Curb, wall, step and
-shrub sizes are always estimates. Textures are generated here, deterministically; no photograph is stored.
-The checks read ground.glb back: heights against the terrain, the surfaces tiling the area once, OSM-linked outlines against the OSM file, step risers and
-the budget. The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
+A plan outline is verified when two or more sources in the feature's `evidence` show it, and estimated when one does. The sources can share an origin: OSM
+is often traced from aerial photos, so osm with ortho is agreement, not independent proof. Curb, wall, step and shrub sizes are always estimates.
+Textures are generated here, deterministically; no photograph is stored.
+The checks read both files back: heights against the terrain, the surfaces tiling the area once, OSM-linked outlines against the OSM file, step risers,
+the shrubs clear of paving and of the mapped walkways, and the budget. The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
 """
 
-import hashlib
 import json
 import os
 import sys
@@ -28,10 +29,11 @@ import facades
 import fetch
 import frame
 import glb
+import instances
 import osmgeom
 import terrain
 
-LAYOUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ground.json")
+LAYOUT = terrain.GROUND_PLAN
 GENERATOR = "seneca-simulator pipeline/ground.py"
 LIFT_M = 0.03
 PAINT_LIFT_M = 0.012
@@ -42,6 +44,16 @@ NOSING_M = 0.06
 SHRUB_PITCH_M = 1.0
 ROW_PITCH_M = 0.7
 SHRUB_H_M = (0.2, 0.65)
+SHRUB_R_M = (0.2, 0.42)
+# Ornamental grasses stand in rows, narrower than they are tall.
+TUFT_R = 0.45
+# Curbs drop where a mapped walkway crosses them.
+CROSSING_M = 3.0
+WALKWAYS = {"footway", "path", "pedestrian", "steps", "cycleway"}
+# Lawn that fades out over the bare terrain around the modelled area.
+FADE_M = 4.0
+# Lawn does not fade up a slope steeper than this (the up component of its normal): there the lidar smears a wall.
+FADE_UP = 0.8
 # A tier to climb and a tier to sit on, both flights of equal steps.
 RISER_M = {"steps": (0.05, 0.2), "seating": (0.25, 0.5)}
 # The 1 m lidar grid smears a flight into a ramp that runs this far past both ends.
@@ -51,26 +63,31 @@ TILING_TOL = 0.002
 OSM_IOU = 0.95
 BUDGET = {"nodes": 16, "triangles": 200_000, "bytes": 5_000_000}
 UP = np.array([0.0, 1.0, 0.0])
+NOWHERE = shapely.Polygon()
 # The plaza's joints run along CITE's south wall.
 PLAZA = np.array([0.9566, -0.2915])
 # surface or solid material: (linear RGB, roughness, texture (tile_m, size_px) or None)
 MATERIALS = {
-    "grass": ((1, 1, 1), 1.0, (6.0, 512)),
+    "grass": ((1, 1, 1), 1.0, (9.0, 512)),
     "asphalt": ((1, 1, 1), 0.95, (3.0, 256)),
     "concrete": ((1, 1, 1), 0.9, (6.0, 512)),
     "concrete_old": ((1, 1, 1), 0.92, (6.0, 512)),
     "concrete_red": ((1, 1, 1), 0.92, (6.0, 512)),
     "pavers": ((1, 1, 1), 0.92, (1.2, 256)),
-    "pavers_grey": ((1, 1, 1), 0.92, (3.0, 256)),
+    "pavers_grey": ((1, 1, 1), 0.92, (1.2, 256)),
+    "pavers_red": ((1, 1, 1), 0.92, (1.2, 256)),
     "gravel": ((1, 1, 1), 1.0, (1.5, 256)),
     "mulch": ((1, 1, 1), 1.0, (3.0, 256)),
     "paint_white": ((0.72, 0.72, 0.70), 0.8, None),
     "paint_yellow": ((0.68, 0.42, 0.05), 0.8, None),
+    "paint_joint": ((0.24, 0.23, 0.21), 0.95, None),
     "works": ((0.56, 0.55, 0.52), 0.9, None),
     "nosing": ((0.06, 0.065, 0.07), 0.8, None),
-    "shrubs": ((1, 1, 1), 1.0, (1.0, 64)),
+    "lawn_edge": ((1, 1, 1), 1.0, (9.0, 512)),
 }
-SURFACES = ("grass", "asphalt", "concrete", "concrete_old", "concrete_red", "pavers", "pavers_grey", "gravel", "mulch")
+SOFT = ("grass", "mulch")
+SURFACES = (*SOFT, "asphalt", "concrete", "concrete_old", "concrete_red", "pavers", "pavers_grey", "pavers_red", "gravel")
+SETTS = {"pavers_grey": (118, 118, 120), "pavers_red": (150, 92, 78)}
 CONCRETE = {"concrete": (190, 188, 181), "concrete_old": (171, 161, 146), "concrete_red": (168, 104, 90)}
 
 
@@ -91,12 +108,9 @@ def texture(name, n):
     y, x = np.mgrid[0:n, 0:n]
     grain = rng.integers(-1, 2, (n, n))
     if name in CONCRETE:
-        # Four 3 m slabs a tile, each poured a slightly different tone, broom-finished, with a dark expansion joint and a fine score line.
-        half = n // 2
-        tone = rng.integers(-6, 7, (2, 2))[y // half, x // half] + 5 * noise(rng, n, 6) + 3 * grain + 2 * ((x + y // 7) % 4 == 0)
+        # Broom-finished and weathered; the joints are layout features, because no two bays of the plaza have the same ones.
+        tone = 6 * noise(rng, n, 4) + 4 * noise(rng, n, 11) + 3 * grain + 2 * ((x + y // 7) % 4 == 0)
         img = np.asarray(CONCRETE[name], float) + tone[..., None]
-        img[(x % half == half // 2) | (y % half == half // 2)] -= 22
-        img[(x % n < 2) | (y % n < 2) | (abs(x - half) < 1) | (abs(y - half) < 1)] -= 70
     elif name == "pavers":
         # Herringbone of 1 x 3 cell blocks: (x - y) mod 6 says which cell of a lying (0-2) or standing (3-5) block this is.
         c = n / 12
@@ -107,30 +121,27 @@ def texture(name, n):
         img = np.asarray((142, 143, 145), float) + (rng.integers(-13, 14, (12, 12))[bj, bi] + 4 * grain)[..., None]
         px, py = x % c, y % c
         img[((px < 1.5) & (~lying | (k == 0))) | ((py < 1.5) & (lying | (k == 5)))] = (92, 91, 90)
-    elif name == "pavers_grey":
-        c = n // 4
-        row = y // (c // 2)
-        col = ((x + (row % 2) * c // 2) // c) % 4
-        img = np.asarray((128, 129, 131), float) + (rng.integers(-8, 9, (8, 4))[row, col] + 4 * grain)[..., None]
-        img[(y % (c // 2) < 1) | ((x + (row % 2) * c // 2) % c < 1)] -= 34
+    elif name in SETTS:
+        # 0.2 x 0.1 m blocks in running bond, their long side along the texture's x.
+        cols, rows = 6, 12
+        row = y * rows // n
+        across = x * cols / n + (row % 2) / 2
+        img = np.asarray(SETTS[name], float) + (rng.integers(-11, 12, (rows, cols))[row, across.astype(int) % cols] + 4 * grain)[..., None]
+        img[(y * rows % n < rows) | (across % 1 < cols / n)] -= 30
     elif name == "asphalt":
         img = np.asarray((92, 92, 93), float) + (7 * noise(rng, n, 5) + 9 * grain + 16 * (rng.random((n, n)) > 0.97))[..., None]
-    elif name == "grass":
+    elif name in ("grass", "lawn_edge"):
+        # Green with worn, dry patches, as the orthophoto shows the lawns in summer.
+        rng = np.random.default_rng(103)
         blade = noise(rng, n, 128)
-        patch = 0.6 * noise(rng, n, 5) + 0.4 * noise(rng, n, 13)
-        img = np.stack([96 + 15 * patch + 15 * blade, 121 + 9 * patch + 17 * blade, 62 + 7 * patch + 10 * blade], -1)
+        dry = np.clip(0.35 + 0.55 * noise(rng, n, 4) + 0.35 * noise(rng, n, 11) + 0.15 * blade, 0, 1)[..., None]
+        img = (1 - dry) * (92, 116, 60) + dry * (138, 134, 84) + blade[..., None] * (15, 16, 10)
     elif name == "mulch":
         chip = noise(rng, n, 64) + 0.6 * noise(rng, n, 100)
         img = np.stack([84 + 24 * chip, 62 + 19 * chip, 46 + 15 * chip], -1)
     elif name == "gravel":
         stone = noise(rng, n, 28) + 0.5 * noise(rng, n, 60)
         img = np.asarray((186, 180, 166), float) + (30 * stone)[..., None]
-    elif name == "shrubs":
-        up = (y / n)[..., None]
-        # Eight plants side by side, evergreens to dry grass: each shrub takes one column (see shrubs).
-        tops = [(70, 96, 48), (104, 126, 62), (86, 112, 70), (150, 138, 80), (112, 134, 66), (74, 88, 52), (108, 84, 62), (120, 128, 74)]
-        top = np.asarray(tops, float)[x * len(tops) // n]
-        img = top * (0.45 + 0.55 * up) + 5 * grain[..., None]
     else:
         raise ValueError(f"no generator for texture {name}")
     # Steps of 4 levels keep the noise compressible (PNG size) and are below what the eye sees on a lit ground.
@@ -162,13 +173,33 @@ def paint(features, area):
     return out[::-1]
 
 
+def surfaces(layout, slice_area, footprints):
+    """(paved, planted) plan regions of the layout outside the buildings: what a trunk may not and may stand on."""
+    painted = paint(layout["features"], modelled(layout, slice_area))
+    built = shapely.union_all([footprints, *(shape(f) for f in layout["features"] if f["kind"] in ("wall", *RISER_M))])
+    part = lambda soft: shapely.difference(shapely.union_all([g for f, g in painted if (f["kind"] in SOFT) == soft]), built)
+    return part(False), part(True)
+
+
+def modelled(layout, slice_area):
+    """The layout's area inside the slice, world (x, z)."""
+    return buildings.polygons(shapely.intersection(shapely.Polygon(layout["area"]), slice_area))
+
+
+def walkways(osm, area):
+    """The centrelines of OSM's public walkways inside area, world (x, z)."""
+    lines = [osmgeom.way_geom(osm, i)[0] for i, (_, t) in osm.ways.items() if t.get("highway") in WALKWAYS and osmgeom.is_public_pedestrian(t)]
+    plan = [to_plan(buildings.from_lonlat(g)) for g in lines if g is not None]
+    return shapely.intersection(shapely.union_all([g if g.geom_type == "LineString" else g.exterior for g in plan]), area)
+
+
 class Ground:
     """The terrain triangles under an area: heights, smooth normals, and draping of plan regions onto them."""
 
     def __init__(self, pos, tri, area):
         v = pos.astype("float64")
         plan = shapely.polygons(v[tri][:, :, [0, 2]])
-        near = shapely.intersects(plan, area.buffer(2.0))
+        near = shapely.intersects(plan, area.buffer(FADE_M + 1.0))
         self.pos, self.tri, self.plan = v, tri[near], plan[near]
         face = np.cross(v[self.tri[:, 1]] - v[self.tri[:, 0]], v[self.tri[:, 2]] - v[self.tri[:, 0]])
         self.normal = np.zeros_like(v)
@@ -217,12 +248,17 @@ class Ground:
         u, v = c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]
         down = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0] > 0
         c[down] = c[down][:, ::-1]
-        x, z = c.reshape(-1, 2).T
-        y, nrm = self.interpolate(np.repeat(s, 3), x, z)
+        # On the file's grid before the heights are taken, so a stored vertex is on the terrain; a sliver the grid flattens or flips is dropped.
+        c = np.round(c / glb.GRID_M[0]) * glb.GRID_M[0]
+        u, v = c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]
+        keep = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0] < -1e-9
+        x, z = c[keep].reshape(-1, 2).T
+        nrm = self.interpolate(np.repeat(s[keep], 3), x, z)[1]
         _, first, tri = np.unique(np.round(np.c_[x, z], 4), axis=0, return_index=True, return_inverse=True)
+        x, z, nrm = x[first], z[first], nrm[first]
         tri = tri.reshape(-1, 3)
         solid = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 2] != tri[:, 0])
-        return np.stack([x, y + lift, z], 1)[first], nrm[first], tri[solid]
+        return np.stack([x, self.height(x, z) + lift, z], 1), nrm, tri[solid]
 
 
 class Mesh:
@@ -238,6 +274,10 @@ class Mesh:
         self.tri.append(tri + self.count)
         self.count += len(pos)
 
+    def extend(self, other):
+        if other.count:
+            self.add(np.concatenate(other.pos), np.concatenate(other.nrm), np.concatenate(other.tri), np.concatenate(other.uv))
+
     def quads(self, corners, normal):
         """(n, 4, 3) corners in order around each quad, wound to face its normal."""
         c, nrm = np.array(corners, "float64").reshape(-1, 4, 3), np.array(normal, "float64").reshape(-1, 3)
@@ -247,9 +287,10 @@ class Mesh:
         self.add(c.reshape(-1, 3), np.repeat(nrm, 4, 0), np.concatenate([k + [0, 1, 2], k + [0, 2, 3]]))
 
 
-def plaza_uv(pos, tile):
+def plaza_uv(pos):
+    """Texture coordinates in metres along and across the plaza's grid."""
     along, across = pos[:, 0] * PLAZA[0] + pos[:, 2] * PLAZA[1], pos[:, 2] * PLAZA[0] - pos[:, 0] * PLAZA[1]
-    return np.stack([along, across], 1) / tile
+    return np.stack([along, across], 1)
 
 
 def extrude(mesh, ground, region, height):
@@ -269,9 +310,10 @@ def extrude(mesh, ground, region, height):
             mesh.quads(quads[keep], out[keep] / np.linalg.norm(out[keep], axis=1)[:, None])
 
 
-def flight(works, nosing, ground, f):
+def flight(works, nosing, ramps, ground, f):
     """A flight of `count` equal steps over a four-corner ring whose first and third edges are its two ends; returns the riser. The end heights are the
-    terrain's SMEAR_M beyond the flight."""
+    terrain's SMEAR_M beyond the flight. Steps are walked on a ramp from one tread before the first nosing through every nosing, so no foot sinks into a
+    tread and the eye does not jump; seating tiers are solid as drawn, and the player's step height decides which can be climbed."""
     a, b, c, d = np.asarray(f["ring"], "float64")
     run = (d - a) / np.linalg.norm(d - a)
     low, high = (float(ground.height(*p)[0]) for p in ((a + b) / 2 - SMEAR_M * run, (c + d) / 2 + SMEAR_M * run))
@@ -281,12 +323,14 @@ def flight(works, nosing, ground, f):
     riser = (high - low) / n
     at = lambda p, y: [p[0], y, p[1]]
     flat = lambda v: [v[0], 0.0, v[1]]
+    tops = []
     for k in range(n):
         p, q, r, s = (a + (d - a) * k / n, b + (c - b) * k / n, b + (c - b) * (k + 1) / n, a + (d - a) * (k + 1) / n)
         # Never under the draped paving, or the ramp the lidar saw would poke through the treads.
         edge = np.array([p, q, r, s, (p + q) / 2, (r + s) / 2])
         top = max(low + riser * (k + 1), float(ground.height(*edge.T).max())) + LIFT_M + 0.01
         base = low - SINK_M
+        tops.append(top)
         works.quads([[at(p, top), at(q, top), at(r, top), at(s, top)]], UP)
         works.quads([[at(p, base), at(q, base), at(q, top), at(p, top)]], flat(-run))
         works.quads([[at(p, base), at(s, base), at(s, top), at(p, top)]], flat(-side))
@@ -294,7 +338,62 @@ def flight(works, nosing, ground, f):
         works.quads([[at(s, base), at(r, base), at(r, top), at(s, top)]], flat(run))
         lip = [p + 0.01 * run, q + 0.01 * run, q + (0.01 + NOSING_M) * run, p + (0.01 + NOSING_M) * run]
         nosing.quads([[at(v, top + 0.006) for v in lip]], UP)
-    return riser
+    if f["kind"] == "steps":
+        tread, base = np.linalg.norm(d - a) / n, low - SINK_M
+        # The last tread is level; each earlier point of the ramp is a nosing.
+        ends = [(-1, tops[0] - riser), *enumerate(tops), (n, tops[-1])]
+        for (i, y0), (j, y1) in zip(ends, ends[1:], strict=False):
+            p, s, q, r = a + run * tread * i, a + run * tread * j, b + run * tread * i, b + run * tread * j
+            up = np.array([-(y1 - y0) * run[0], tread * (j - i), -(y1 - y0) * run[1]])
+            ramps.quads([[at(p, y0), at(q, y0), at(r, y1), at(s, y1)]], up / np.linalg.norm(up))
+            ramps.quads([[at(p, base), at(s, base), at(s, y1), at(p, y0)]], flat(-side))
+            ramps.quads([[at(q, base), at(r, base), at(r, y1), at(q, y0)]], flat(side))
+        ramps.quads([[at(d, base), at(c, base), at(c, tops[-1]), at(d, tops[-1])]], flat(run))
+    return riser, np.array([at((a + b) / 2 + run * np.linalg.norm(d - a) * (k + 0.5) / n, top) for k, top in enumerate(tops)])
+
+
+def structures(layout, area, ground, asphalt, crossings):
+    """Everything that stands up from the ground: the drawn concrete (works) and stair nosings, the solid mesh the player meets, {flight id: riser} and, per
+    stair, (a point on each tread, riser).
+    asphalt is the visible road region; curbs drop where a line of crossings meets them."""
+    features, works, nosing, solid = layout["features"], Mesh(), Mesh(), Mesh()
+    curbs = [f for f in features if "curb" in f]
+    if curbs:
+        # A curb stands beside the road, never on it, and not where an outline is only the end of the modelled area.
+        edge = shapely.union_all([shape(f).boundary for f in curbs]).buffer(CURB_W_M, join_style="mitre")
+        strip = shapely.difference(edge, asphalt).intersection(area.buffer(-0.3)).difference(crossings.buffer(CROSSING_M / 2, cap_style="flat"))
+        extrude(works, ground, buildings.polygons(strip), max(f["curb"] for f in curbs))
+    for f in features:
+        if f["kind"] == "wall":
+            extrude(works, ground, buildings.polygons(shapely.intersection(shape(f), area)), f["height"])
+    risers, treads = {}, []
+    drawn = {"steps": Mesh(), "seating": Mesh()}
+    for f in features:
+        if f["kind"] in RISER_M and shapely.covers(area, shape(f)):
+            risers[f["id"]], tops = flight(drawn[f["kind"]], nosing, solid, ground, f)
+            if f["kind"] == "steps":
+                treads.append((tops, risers[f["id"]]))
+    for m in (works, drawn["seating"]):
+        solid.extend(m)
+    for m in drawn.values():
+        works.extend(m)
+    return works, nosing, solid, risers, treads
+
+
+def solids(layout, slice_area, tpos, ttri, osm):
+    """The solid mesh of structures() as positions and triangles, and its stair treads, for collision.py."""
+    area = modelled(layout, slice_area)
+    asphalt = shapely.union_all([g for f, g in paint(layout["features"], area) if f["kind"] == "asphalt"])
+    _, _, solid, _, treads = structures(layout, area, Ground(tpos, ttri, area), asphalt, walkways(osm, area))
+    if not solid.count:
+        return np.zeros((0, 3)), np.zeros((0, 3), int), treads
+    return np.concatenate(solid.pos), np.concatenate(solid.tri), treads
+
+
+def blocking(layout, slice_area, step_height):
+    """The plan of the walls higher than the player can step, world (x, z)."""
+    walls = [shape(f) for f in layout["features"] if f["kind"] == "wall" and f["height"] > step_height]
+    return shapely.intersection(shapely.union_all(walls), modelled(layout, slice_area))
 
 
 def dashes(line, on, off):
@@ -302,33 +401,22 @@ def dashes(line, on, off):
     return [substring(line, s, min(line.length, s + on)) for s in starts]
 
 
-def shrub_points(regions, rows, rng):
-    """Jittered grid points in the beds and evenly spaced ones along the grass rows."""
-    pts = []
-    for g in regions:
-        x0, z0, x1, z1 = g.bounds
-        x, z = np.meshgrid(np.arange(x0, x1, SHRUB_PITCH_M), np.arange(z0, z1, SHRUB_PITCH_M))
-        p = np.c_[x.ravel(), z.ravel()] + rng.uniform(-0.35, 0.35, (x.size, 2))
-        pts.append(p[shapely.contains_xy(g.buffer(-0.3), *p.T)])
-    pts += [shapely.get_coordinates(shapely.line_interpolate_point(r, np.arange(0, r.length, ROW_PITCH_M))) for r in rows]
-    return np.concatenate(pts)
-
-
-def shrubs(mesh, ground, pts, height, rng):
-    """One low six-sided mound per point: a ring on the ground, a wider ring at 55 % and a top vertex."""
-    n, k = len(pts), np.arange(6)
-    y = ground.height(*pts.T)
-    turn = rng.uniform(0, np.pi / 3, n)[:, None] + k * np.pi / 3
-    radius = np.clip(height * rng.uniform(0.7, 1.0, n), 0.2, 0.42)[:, None]
-    ring = lambda r, h: np.stack([pts[:, [0]] + r * np.cos(turn), np.broadcast_to((y + h)[:, None], turn.shape), pts[:, [1]] + r * np.sin(turn)], -1)
-    pos = np.concatenate([ring(radius * 0.75, np.zeros(n)), ring(radius, height * 0.55), np.stack([pts[:, 0], y + height, pts[:, 1]], 1)[:, None]], 1)
-    nrm = pos - np.stack([pts[:, 0], y - 0.2 * height, pts[:, 1]], 1)[:, None]
-    nrm /= np.linalg.norm(nrm, axis=2)[..., None]
-    m = (k + 1) % 6
-    tri = np.concatenate([np.stack([k, k + 6, m], 1), np.stack([m, k + 6, m + 6], 1), np.stack([k + 6, np.full(6, 12), m + 6], 1)])
-    u = (np.r_[k % 2, k % 2, 0.5] * 0.6 + 0.2 + rng.integers(0, 8, n)[:, None]) / 8
-    v = np.broadcast_to(np.r_[np.full(6, 0.05), np.full(6, 0.55), 0.95], (n, 13))
-    mesh.add(pos.reshape(-1, 3), nrm.reshape(-1, 3), (tri[None] + np.arange(n)[:, None, None] * 13).reshape(-1, 3), np.stack([u, v], -1).reshape(-1, 2))
+def shrubs(beds, rows, clear, ndsm, rng):
+    """The bed plants as (x, z, height, radius): jittered grid points in the beds and evenly spaced grasses along the rows, each kept only if its whole
+    radius is inside clear, the planted ground off the walkways. ndsm(points) is the lidar height above ground."""
+    x0, z0, x1, z1 = beds.bounds if not beds.is_empty else (0, 0, 0, 0)
+    x, z = np.meshgrid(np.arange(x0, x1, SHRUB_PITCH_M), np.arange(z0, z1, SHRUB_PITCH_M))
+    grid = np.c_[x.ravel(), z.ravel()] + rng.uniform(-0.35, 0.35, (x.size, 2))
+    grid = grid[shapely.contains_xy(beds, *grid.T)]
+    row = [shapely.get_coordinates(shapely.line_interpolate_point(r, np.arange(0, r.length, ROW_PITCH_M))) for r in rows]
+    pts = np.concatenate([grid, *row])
+    if not len(pts):
+        return np.zeros((0, 4))
+    height = np.clip(ndsm(pts), *SHRUB_H_M) * rng.uniform(0.8, 1.1, len(pts))
+    radius = np.clip(height * rng.uniform(0.7, 1.0, len(pts)), *SHRUB_R_M)
+    radius[len(grid) :] = TUFT_R * height[len(grid) :]
+    keep = shapely.contains_xy(clear, *pts.T) & (shapely.distance(clear.boundary, shapely.points(pts)) >= radius)
+    return np.c_[pts, height, radius][keep]
 
 
 def canopy(dtm, dsm, T, pts):
@@ -339,40 +427,38 @@ def canopy(dtm, dsm, T, pts):
     return (dsm - dtm)[r, c]
 
 
-def build(layout, area, ground, ndsm):
-    """{material: Mesh}, the painted [(feature, region)] and {flight id: riser}. ndsm(points) is the lidar height above ground."""
+def build(layout, area, ground, ndsm, footprints=NOWHERE, crossings=NOWHERE, radius=0.0, outside=NOWHERE):
+    """{material: Mesh}, the painted [(feature, region)], {flight id: riser} and the shrubs (x, z, height, radius). Shrubs keep the player's radius off the
+    crossings, OSM's walkways; outside is the open ground around the area, which the lawn fades into."""
     features, meshes = layout["features"], {name: Mesh() for name in MATERIALS}
     painted = paint(features, area)
     region = {kind: shapely.union_all([g for f, g in painted if f["kind"] == kind]) for kind in SURFACES}
     for kind, g in region.items():
         if not g.is_empty:
             pos, nrm, tri = ground.drape(g, LIFT_M)
-            meshes[kind].add(pos, nrm, tri, plaza_uv(pos, MATERIALS[kind][2][0]))
-    curbs = [f for f in features if "curb" in f]
-    if curbs:
-        # A curb stands beside the road, never on it, and not where an outline is only the end of the modelled area.
-        edge = shapely.union_all([shape(f).boundary for f in curbs]).buffer(CURB_W_M, join_style="mitre")
-        strip = shapely.difference(edge, region["asphalt"]).intersection(area.buffer(-0.3))
-        extrude(meshes["works"], ground, buildings.polygons(strip), max(f["curb"] for f in curbs))
-    risers = {}
+            meshes[kind].add(pos, nrm, tri, plaza_uv(pos))
+    meshes["works"], meshes["nosing"], _, risers, _ = structures(layout, area, ground, region["asphalt"], crossings)
     for f in features:
-        if f["kind"] == "wall":
-            extrude(meshes["works"], ground, buildings.polygons(shapely.intersection(shape(f), area)), f["height"])
-        elif f["kind"] in RISER_M:
-            risers[f["id"]] = flight(meshes["works"], meshes["nosing"], ground, f)
-        elif f["kind"] == "paint":
+        if f["kind"] == "paint":
             line = shapely.LineString(f["line"])
             marks = dashes(line, *f["dash"]) if "dash" in f else [line]
             strip = shapely.union_all([m.buffer(f["width"] / 2, cap_style="flat") for m in marks])
-            meshes[f"paint_{f['colour']}"].add(*ground.drape(buildings.polygons(shapely.intersection(strip, area)), LIFT_M + PAINT_LIFT_M))
-    rng = np.random.default_rng(7)
-    solid = shapely.union_all([shape(f) for f in features if f["kind"] in ("wall", *RISER_M)])
-    beds = [shapely.difference(g, solid) for f, g in painted if f["kind"] == "mulch" and not g.is_empty]
+            if f["colour"] == "joint":
+                # A joint is cut in concrete: it ends where the paving does.
+                strip = shapely.intersection(strip, shapely.union_all([region[k] for k in CONCRETE]))
+            strip = buildings.polygons(shapely.intersection(strip, area))
+            if not strip.is_empty:
+                meshes[f"paint_{f['colour']}"].add(*ground.drape(strip, LIFT_M + PAINT_LIFT_M))
+    edge = buildings.polygons(shapely.intersection(shapely.difference(area.buffer(FADE_M), area), outside))
+    if not edge.is_empty:
+        pos, nrm, tri = ground.drape(edge, LIFT_M)
+        meshes["lawn_edge"].add(pos, nrm, tri[nrm[tri, 1].min(1) > FADE_UP], plaza_uv(pos))
+    solid = shapely.union_all([footprints, *(shape(f) for f in features if f["kind"] in ("wall", *RISER_M))])
+    beds = shapely.difference(region["mulch"], solid)
+    clear = shapely.difference(shapely.union_all([region[k] for k in SOFT]), shapely.union(solid, crossings.buffer(radius)))
     rows = [shapely.LineString(f["line"]) for f in features if f["kind"] == "row"]
-    if beds or rows:
-        pts = shrub_points(beds, rows, rng)
-        shrubs(meshes["shrubs"], ground, pts, np.clip(ndsm(pts), *SHRUB_H_M) * rng.uniform(0.8, 1.1, len(pts)), rng)
-    return {k: m for k, m in meshes.items() if m.count}, painted, risers
+    plants = shrubs(beds, rows, clear, ndsm, np.random.default_rng(7))
+    return {k: m for k, m in meshes.items() if m.count}, painted, risers, plants
 
 
 def iou(a, b):
@@ -411,57 +497,91 @@ def check(path, layout, area, ground, risers, osm_plan):
     }
 
 
+def check_shrubs(plants, painted, ground, crossings, radius):
+    """shrubs.bin read back: every plant whole on planted ground and at least the player's radius from OSM's walkways, its base on the ground surface."""
+    x, z, r = (plants[:, k].astype("float64") for k in (0, 2, 4))
+    p = shapely.points(x, z)
+    paved = shapely.union_all([g for f, g in painted if f["kind"] not in SOFT])
+    over = shapely.distance(paved, p) < r - glb.GRID_M[0] if not paved.is_empty else np.zeros(len(p), bool)
+    near = shapely.distance(crossings, p) < r + radius - glb.GRID_M[0] if not crossings.is_empty else np.zeros(len(p), bool)
+    off = float(np.abs(plants[:, 1] - LIFT_M - ground.height(x, z)).max()) if len(p) else 0.0
+    count = {"over_paving": int(over.sum()), "in_walkway": int(near.sum())}
+    return {
+        "placement": count | {"plants": len(p), "walkway_clearance_m": radius, "pass": not any(count.values())},
+        "on_terrain": {"max_off_m": round(off, 6), "tolerance_m": HEIGHT_TOL_M, "pass": off <= HEIGHT_TOL_M},
+    }
+
+
 def to_plan(g):
     """An EPSG:2952 geometry in world (x, z)."""
     return shapely.transform(g, lambda c: np.stack(frame.to_world(c[:, 0], c[:, 1], np.zeros(len(c))), 1)[:, [0, 2]])
 
 
-def main(osm_path, crossval_path, hrdem_dir, out_dir):
-    inputs = {**terrain.bake_inputs(osm_path, crossval_path, hrdem_dir), "ground": fetch.sha256([LAYOUT])}
+def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
+    inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
     _, tpos, ttri, textras = glb.read(f"{out_dir}/terrain.glb")[0]
     if not terrain.same_inputs(textras, inputs):
         raise ValueError(f"stale {out_dir}/terrain.glb: baked from other inputs than this run; re-run make bake")
-    layout, osm = json.load(open(LAYOUT)), osmgeom.load(osm_path)
+    layout, osm, player = json.load(open(LAYOUT)), osmgeom.load(osm_path), json.load(open(agent_path))["player"]
     slice_area = to_plan(shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"]))
     # Under the buildings too: the carved passages and CITE's walkway show the ground inside a footprint.
-    area = buildings.polygons(shapely.intersection(shapely.Polygon(layout["area"]), slice_area))
-    ground = Ground(tpos, ttri, area)
+    area = modelled(layout, slice_area)
+    ground, crossings, footprints = Ground(tpos, ttri, area), walkways(osm, area), to_plan(terrain.footprints_2952(osm_path))
+    outside = shapely.difference(slice_area, shapely.union(footprints, to_plan(buildings.construction(osm))))
     lidar = buildings.load_lidar(hrdem_dir)
-    meshes, painted, risers = build(layout, area, ground, lambda pts: canopy(*lidar, pts))
+    height = lambda pts: canopy(*lidar, pts)
+    meshes, painted, risers, plants = build(layout, area, ground, height, footprints, crossings, player["radius_m"], outside)
     pngs, nodes = {}, []
     for name, mesh in meshes.items():
         rgb, roughness, tex = MATERIALS[name]
+        source = "grass" if name == "lawn_edge" else name
         if tex:
-            pngs[name] = facades.png(texture(name, tex[1]))
+            pngs[source] = facades.png(texture(source, tex[1]))
         extras = {
             "inputs": inputs,
-            "shadow": name == "shrubs",
+            "shadow": False,
             "estimated": True,
-            "height_source": "outlines: ground.json, verified or estimated per feature; heights: lidar terrain; curbs, walls, steps and shrubs: estimated",
+            "height_source": "outlines: ground.json, verified or estimated per feature; heights: lidar terrain; curbs, walls and steps: estimated",
         }
-        look = {"metallic": 0.0, "roughness": roughness, **({"texture": name} if tex else {})}
+        look = {"metallic": 0.0, "roughness": roughness, "blend": name == "lawn_edge", **({"texture": source, "tile": tex[0]} if tex else {})}
+        pos = np.concatenate(mesh.pos)
         attrs = {"normal": np.concatenate(mesh.nrm), **({"uv": np.concatenate(mesh.uv)} if tex else {})}
-        nodes.append((f"ground/{name}", np.concatenate(mesh.pos), np.concatenate(mesh.tri), extras, (name, [*rgb, 1.0], look), attrs))
-    path = f"{out_dir}/ground.glb"
-    glb.write(path, nodes, GENERATOR, textures=pngs)
+        if name == "lawn_edge":
+            fade = 1 - np.clip(shapely.distance(area, shapely.points(pos[:, 0], pos[:, 2])) / FADE_M, 0, 1)
+            attrs["colour"] = np.c_[np.ones((len(pos), 3)), fade]
+        nodes.append((f"ground/{name}", pos, np.concatenate(mesh.tri), extras, (name, [*rgb, 1.0], look), attrs))
+    path, bin_path = f"{out_dir}/ground.glb", f"{out_dir}/shrubs.bin"
+    glb.write(path, nodes, GENERATOR, textures=pngs, quantize=True)
+    x, z, h, r = plants.T
+    instances.write(bin_path, x, ground.height(x, z) + LIFT_M, z, h, r)
     checks = check(path, layout, area, ground, risers, lambda ref: to_plan(buildings.from_lonlat(osmgeom.way_geom(osm, ref.split("/")[1])[0])))
+    shrub_checks = check_shrubs(instances.read(bin_path), painted, ground, crossings, player["radius_m"])
     plan_m2 = lambda s: round(sum(g.area for f, g in painted if status(f) == s), 1)
-    with open(path, "rb") as f:
-        sha = hashlib.file_digest(f, "sha256").hexdigest()
+    file = lambda p: {"file": os.path.basename(p), "bytes": os.path.getsize(p), "sha256": fetch.sha256([p])}
     report_path = f"{out_dir}/bake_report.json"
     report = json.load(open(report_path)) if os.path.exists(report_path) else {}
     report["ground"] = {
         "sources": [terrain.SOURCE, "osm", "toronto_orthophoto", "toronto_parking", "toronto_sidewalks"],
-        "contents": "render-only ground around CITE; the player walks on collision.glb",
+        "contents": "render-only ground along the K/CITE walk; its curbs, walls, seating and stair ramps are also in collision.glb",
         "plan_m2": {"verified": plan_m2("verified"), "estimated": plan_m2("estimated")},
         "features": {f["id"]: {"kind": f["kind"], "plan": status(f), "evidence": f["evidence"]} for f in layout["features"]},
         "risers_m": {k: round(v, 3) for k, v in risers.items()},
-        "glb": {"file": "ground.glb", "bytes": os.path.getsize(path), "sha256": sha},
+        "glb": file(path),
         "checks": checks,
     }
+    report["shrubs"] = {
+        "sources": [terrain.SOURCE, "osm", "toronto_orthophoto"],
+        "inputs": inputs,
+        "estimated": True,
+        "count": len(plants),
+        "count_is": "a planting pattern inside the traced beds, not surveyed plants",
+        "record": "little-endian float32 x, y, z, height, radius (world frame; y is the plant's base on ground.glb)",
+        "bin": file(bin_path),
+        "checks": shrub_checks,
+    }
     json.dump(report, open(report_path, "w"), indent=1)
-    print("ground", report["ground"]["plan_m2"], checks)
-    return 0 if all(c["pass"] for c in checks.values()) else 1
+    print("ground", report["ground"]["plan_m2"], checks, "shrubs", len(plants), shrub_checks)
+    return 0 if all(c["pass"] for c in (*checks.values(), *shrub_checks.values())) else 1
 
 
 if __name__ == "__main__":

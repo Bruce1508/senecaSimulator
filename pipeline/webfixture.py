@@ -18,9 +18,9 @@ import numpy as np
 import buildings
 import fetch
 import glb
+import instances
 import manifest
 import terrain
-import trees
 
 GENERATOR = "seneca-simulator pipeline/webfixture.py"
 EXTRAS = {"synthetic": True}
@@ -58,7 +58,7 @@ def height(x, z):
     return 14.0 + 0.03 * x - 0.0008 * z * z
 
 
-TREES = ((-30.0, 25.0, 8.0), (30.0, -28.0, 12.0), (-8.0, 30.0, 6.0))
+TREES = ((-30.0, 25.0, 8.0, 3.0), (30.0, -28.0, 12.0, 2.4), (-8.0, 30.0, 6.0, 2.5))
 
 
 def main(agent_path, out_dir):
@@ -70,11 +70,11 @@ def main(agent_path, out_dir):
     cpos, ctri = buildings.merge([(pos, tri)] + [b for _, b in blocks])
     glb.write(f"{out_dir}/collision.glb", [("collision", cpos, ctri, EXTRAS, None)], GENERATOR)
 
-    forest = np.array([(x, height(x, z), z, h) for x, z, h in TREES])
-    forest.astype(trees.RECORD).tofile(f"{out_dir}/trees.bin")
+    forest = np.array([(x, height(x, z), z, h, r) for x, z, h, r in TREES])
+    instances.write(f"{out_dir}/trees.bin", *forest.T)
 
     script = fetch.sha256([os.path.abspath(__file__)])
-    assets, positions = [], [forest[:, :3], forest[:, :3] + forest[:, 3:] * [0, 1, 0]]
+    assets, positions = [], [forest[:, :3], forest[:, :3] + forest[:, 3:4] * [0, 1, 0]]
     for name, role in (("terrain", "render"), ("buildings", "render"), ("collision", "collision")):
         path = f"{out_dir}/{name}.glb"
         entry = {"id": name, "role": role, "uri": f"{name}.glb", "bytes": os.path.getsize(path), "sha256": fetch.sha256([path])}
