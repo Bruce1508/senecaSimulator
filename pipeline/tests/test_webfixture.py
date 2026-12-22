@@ -4,7 +4,7 @@ import webfixture
 
 PIPE = os.path.join(os.path.dirname(__file__), "..")
 WORLD = os.path.join(PIPE, "..", "contracts", "fixtures", "synthetic")
-FILES = ("manifest.json", "terrain.glb", "buildings.glb", "collision.glb")
+FILES = ("manifest.json", "terrain.glb", "buildings.glb", "collision.glb", "trees.bin")
 
 
 def test_the_committed_web_fixture_world_is_what_webfixture_writes(tmp_path):

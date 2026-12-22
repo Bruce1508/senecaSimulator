@@ -53,8 +53,11 @@ def test_bake_writes_a_manifest_of_its_own_glbs(baked):
     jsonschema.validate(m, SCHEMA)
     assert m == manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite), "a re-run on the same bake must give the same manifest and world_version"
     assert {a["uri"]: (a["bytes"], a["sha256"]) for a in m["assets"]} == {
-        f"{n}.glb": (os.path.getsize(k_cite / f"{n}.glb"), fetch.sha256([k_cite / f"{n}.glb"])) for n in ("terrain", "buildings", "collision")
+        n: (os.path.getsize(k_cite / n), fetch.sha256([k_cite / n])) for n in ("terrain.glb", "buildings.glb", "hoarding.glb", "collision.glb", "trees.bin")
     }
+    roles = {a["id"]: (a["role"], a["estimated"]) for a in m["assets"]}
+    assert roles["trees"] == ("instances", True) and roles["hoarding"] == ("render", True), "trees and hoarding are flagged estimated"
+    assert roles["collision"] == ("collision", False) and roles["terrain"] == ("render", False)
     assert m["inputs"] == terrain.bake_inputs(osm, cv, hrdem, agent)
     assert m["agent"] == json.load(open(agent))["player"]
     pins = {s["id"]: s["sha256"] for s in json.load(open(sources))}
@@ -123,7 +126,23 @@ def test_manifest_refuses_a_stale_or_failed_bake(baked, tmp_path):
     with pytest.raises(ValueError, match=r"collision.glb failed its bake checks \['fence'\]"):
         manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
 
+    failed = copy.deepcopy(report)
+    failed["trees"]["checks"]["placement"]["pass"] = False
+    json.dump(failed, open(k_cite / "bake_report.json", "w"))
+    with pytest.raises(ValueError, match=r"trees.bin failed its bake checks \['placement'\]"):
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
+
+    stale = copy.deepcopy(report)
+    stale["trees"]["inputs"]["osm"] = "0" * 64
+    json.dump(stale, open(k_cite / "bake_report.json", "w"))
+    with pytest.raises(ValueError, match="stale.*trees.bin.*other inputs"):
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
+
     json.dump(report, open(k_cite / "bake_report.json", "w"))
+    (k_cite / "trees.bin").write_bytes((k_cite / "trees.bin").read_bytes() + b"\0\0\0\0")
+    with pytest.raises(ValueError, match="stale.*bake_report.json.*trees"):
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
+
     (k_cite / "buildings.glb").write_bytes((k_cite / "buildings.glb").read_bytes() + b"\0\0\0\0")
     with pytest.raises(ValueError, match="stale.*bake_report.json.*buildings"):
         manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)

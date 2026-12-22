@@ -72,10 +72,10 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 
 ## 9. Lighting, shadows, vegetation, environment
 - Hemisphere light plus one directional sun, with **one 2048² shadow map** fitted to a 120 m box around the player that moves in texel-snapped steps. No CSM until the budget shows a need.
-- Sky: an analytic gradient shader with distance fog. Day only.
+- Sky: three's `Sky` addon (Preetham, sun at azimuth 200°, elevation 40°) with linear distance fog (120–900 m), ACES tone mapping. Day only.
 - Buildings: flat-roof prisms. Untextured PBR colours per building class in milestone 1; owner-photo façades come later.
-- Trees: lidar peaks, instanced, 2 meshes (trunk + crown) scaled by measured height. Marked estimated in the manifest.
-- Construction: hoarding panels along the fence, with one decal for the "construction site" sign.
+- Trees: lidar peaks, instanced: one trunk mesh and two crown shapes (round for 3 in 4 trees, conical for the rest), flat-shaded Lambert, scaled by measured height, 3 draw calls plus their shadow pass. Marked estimated in the manifest; never in `collision.glb`.
+- Construction: `hoarding.glb`, the fence wall drawn as blue hoarding along the OSM site boundary. The "construction site" sign decal is not drawn yet.
 
 ## 10. Performance
 Budgets and the profiling method are in [PERFORMANCE_BUDGET.md](PERFORMANCE_BUDGET.md).

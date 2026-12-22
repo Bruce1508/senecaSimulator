@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "test": "vitest run --passWithNoTests",
     "e2e": "playwright test",
+    "perf": "playwright test -c playwright.perf.config.ts",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e"
   },
   "devDependencies": {

@@ -2,7 +2,8 @@
 
 python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <navcheck.json> <out_dir>
 
-Lists terrain.glb, buildings.glb and collision.glb from out_dir with their size, sha256 and source ids, the construction fence line, the player from
+Lists terrain.glb, buildings.glb, hoarding.glb and collision.glb, and the trees.bin instances (stage 9, estimated), from out_dir with their size,
+sha256 and source ids, the construction fence line, the player from
 agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). The gameplay
 block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route acceptance of agent.json, and since
 schema 1.2 the arrival radius of the objective. It refuses a
@@ -30,25 +31,40 @@ import glb
 import navscene
 import osmgeom
 import terrain
+import trees
 
 SCHEMA_VERSION = "1.2.0"
 # The objective "Walk to the CITE building" is reached when the player's feet come within this of the goal (docs/PRODUCT.md, plan M10).
 ARRIVAL_M = 2.0
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts", "manifest.schema.json")
-ASSETS = (("terrain", "render"), ("buildings", "render"), ("collision", "collision"))
+ASSETS = (
+    ("terrain", "render", "terrain.glb"),
+    ("buildings", "render", "buildings.glb"),
+    ("hoarding", "render", "hoarding.glb"),
+    ("collision", "collision", "collision.glb"),
+    ("trees", "instances", "trees.bin"),
+)
 
 
-def asset(out_dir, name, role, report, inputs):
-    path = f"{out_dir}/{name}.glb"
+def asset(out_dir, name, role, uri, report, inputs):
+    """The manifest entry of one baked file, and the world points it spans (for bounds): GLB vertices, or each tree's base and top."""
+    path = f"{out_dir}/{uri}"
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
-    entry = {"id": name, "role": role, "uri": f"{name}.glb", "bytes": os.path.getsize(path), "sha256": sha}
+    entry = {"id": name, "role": role, "uri": uri, "bytes": os.path.getsize(path), "sha256": sha}
     stage = report[name]
-    if stage["glb"] != {"file": entry["uri"], "bytes": entry["bytes"], "sha256": sha}:
+    glb_file = uri.endswith(".glb")
+    if stage["glb" if glb_file else "bin"] != {"file": uri, "bytes": entry["bytes"], "sha256": sha}:
         raise ValueError(f"stale {out_dir}/bake_report.json: its {name} entry does not describe {path}; re-run make bake")
-    failed = sorted(k for k, c in [*stage["checks"].items(), ("gltf_validator", stage["gltf_validator"])] if not c["pass"])
+    checks = [*stage["checks"].items(), *([("gltf_validator", stage["gltf_validator"])] if glb_file else [])]
+    failed = sorted(k for k, c in checks if not c["pass"])
     if failed:
         raise ValueError(f"{path} failed its bake checks {failed}")
+    if not glb_file:
+        if not terrain.same_inputs(stage, inputs):
+            raise ValueError(f"stale {path}: baked from other inputs than this run; re-run make bake")
+        t = trees.read(path)
+        return entry | {"sources": stage["sources"], "estimated": stage["estimated"]}, np.concatenate([t[:, :3], t[:, :3] + t[:, 3:] * [0, 1, 0]])
     nodes = glb.read(path)
     stale = [node for node, *_, extras in nodes if not terrain.same_inputs(extras, inputs)]
     if stale:
@@ -101,7 +117,7 @@ def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck
     inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
     report = json.load(open(f"{out_dir}/bake_report.json"))
     agent = json.load(open(agent_path))
-    assets, positions = zip(*(asset(out_dir, name, role, report, inputs) for name, role in ASSETS), strict=True)
+    assets, positions = zip(*(asset(out_dir, name, role, uri, report, inputs) for name, role, uri in ASSETS), strict=True)
     route = route_passed(navcheck_path, {**inputs, "collision": next(a["sha256"] for a in assets if a["id"] == "collision")})
     pins = {s["id"]: s for s in json.load(open(sources_path))}
     cited = sorted({s for a in assets for s in a["sources"]})

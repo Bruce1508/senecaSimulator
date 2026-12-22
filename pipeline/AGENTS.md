@@ -2,7 +2,7 @@
 
 Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules specific to `pipeline/`.
 
-**State (M5 done):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), buildings (4), conflicts (5), passages and fence (6), collision (7), navcheck on `collision.glb` (8) and `manifest.json` (schema in `../contracts/`). `glb.py` writes and reads every GLB. The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
+**State (M11):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), buildings (4), conflicts (5), passages, fence and hoarding (6), collision (7), navcheck on `collision.glb` (8), trees (9) and `manifest.json` with gameplay (10; schema in `../contracts/`). Pack (11) is deferred (D-17). `glb.py` writes and reads every GLB. The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
 
 ## Commands (from `pipeline/`)
 
@@ -17,7 +17,7 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 | `make navfixture` | After `process`: regenerate `tests/fixtures/navslice/` (the slice inputs of bake and navcheck, < 1 MB, licences and pins in `fixture.json`). With `webfixture`, the only targets that write into the source tree. |
 | `make webfixture` | Regenerate `../contracts/fixtures/synthetic/`: the synthetic world (terrain grid, two prisms, their collision GLB, manifest; CC0, 122 KB) that the web build and E2E load. `test_webfixture.py` fails when the committed files differ from a fresh run |
 | `make fixture-inputs DATA=<dir>` | Unpack the fixture into `<dir>` as raw inputs, so `make bake navcheck DATA=<dir>` runs without downloads; refuses to run without `DATA=` on the command line, so it never overwrites `../data` |
-| `make bake` | After `process`: `terrain.glb`, `buildings.glb`, `collision.glb` and `bake_report.json` (G1–G4, G8, passages, fence, seam, glTF validator) into `../data/processed/k_cite/`, after deleting the old `manifest.json`; fails on a failed check |
+| `make bake` | After `process`: `terrain.glb`, `buildings.glb`, `hoarding.glb`, `collision.glb`, `trees.bin` and `bake_report.json` (G1–G4, G8, passages, fence, hoarding, seam, tree placement and ground, glTF validator) into `../data/processed/k_cite/`, after deleting the old `manifest.json`; fails on a failed check |
 | `uv add <pkg>` | Add a dependency and update `uv.lock`; never edit the lock by hand |
 
 ## Rules

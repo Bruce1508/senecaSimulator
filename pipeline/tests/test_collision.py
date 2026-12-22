@@ -78,6 +78,19 @@ def test_bake_carves_the_passage_and_every_collision_check_passes(scene):
     data = (out / "collision.glb").read_bytes()
     doc = json.loads(data[20 : 20 + struct.unpack("<I", data[12:16])[0]])
     assert len(doc["meshes"]) == 1 and "materials" not in doc, "collision.glb is one mesh, positions and indices only"
+    h = report["hoarding"]
+    assert h["checks"]["matches_collision_fence"]["pass"] and h["mesh"]["triangles"] > 0
+    ((name, _, _, extras),) = glb.read(out / "hoarding.glb")
+    assert name == "hoarding" and extras["estimated"] is True, "the hoarding follows the OSM site boundary, not a surveyed line"
+
+
+def test_hoarding_check_fails_when_the_hoarding_is_not_the_collision_fence(scene):
+    _, pos, tri = collision.fence(SITE, AREA, scene["ground"], AGENT["fence_height_m"])
+    wall = pos[tri]
+    assert collision.check_hoarding(pos, tri, wall)["pass"]
+    assert not collision.check_hoarding(pos + np.array([0, 0.5, 0], "<f4"), tri, wall)["pass"], "a hoarding lifted off the fence"
+    assert not collision.check_hoarding(pos, tri[1:], wall)["pass"], "a hoarding missing a panel"
+    assert not collision.check_hoarding(pos, tri[:0], wall[:0])["pass"], "no hoarding is a failure, not a pass"
 
 
 def test_passage_check_fails_when_narrower_or_lower_than_the_player_needs(scene):
