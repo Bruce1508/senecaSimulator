@@ -7,7 +7,7 @@ THREE := $(EXP)/node_modules/three
 export GDAL_DISABLE_READDIR_ON_OPEN := EMPTY_DIR
 export PROJ_NETWORK := OFF
 
-.PHONY: all fetch process navcheck bake preview test lint clean-processed
+.PHONY: all fetch process navcheck navfixture bake preview test lint clean-processed
 
 all: fetch process navcheck test
 
@@ -30,6 +30,9 @@ navcheck: $(EXP)/node_modules
 	cd $(EXP) && node navmesh_check.mjs $(abspath $(OUT))/navscenes $(abspath $(OUT))/navpaths.json
 	$(PY) navscene.py check $(OUT)/navscenes $(OUT)/navpaths.json agent.json $(OUT)/navcheck.json
 
+navfixture:
+	$(PY) navscene.py fixture $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(OUT)/conflicts.json $(RAW)/hrdem tests/fixtures/navslice
+
 bake: $(EXP)/node_modules
 	$(PY) terrain.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/terrain.glb $(OUT)/k_cite/bake_report.json terrain
@@ -41,7 +44,7 @@ bake: $(EXP)/node_modules
 preview: $(EXP)/node_modules
 	$(PY) build_preview.py preview_template.html $(OUT)/preview.json $(OUT)/audit.json $(OUT)/preview_extra.json $(THREE)/build/three.module.js $(THREE)/examples/jsm/controls/OrbitControls.js $(OUT)/CAMPUS_PREVIEW.html
 
-test:
+test: $(EXP)/node_modules
 	uv run --locked pytest -q
 
 lint:

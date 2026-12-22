@@ -2,7 +2,7 @@
 
 Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules specific to `pipeline/`.
 
-**State (M3 done):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), buildings (4), conflicts (5), passages and fence (6), collision (7) and the research navcheck (8). `glb.py` writes and reads every GLB. The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
+**State (M3, N-01–N-04 done):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), buildings (4), conflicts (5), passages and fence (6), collision (7) and the research navcheck (8). `glb.py` writes and reads every GLB. The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
 
 ## Commands (from `pipeline/`)
 
@@ -12,7 +12,8 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 | `make lint test` | Ruff check + format check, then pytest, which is what CI runs |
 | `uv run --locked ruff format .` | Apply formatting |
 | `make fetch` | Download missing inputs into `../data/raw/`, verify every sha256 pin, write `provenance.json` there |
-| `make process navcheck` | Validation outputs and the Recast check into `../data/processed/`. Set `DATA=<dir>` for another location. |
+| `make process navcheck` | Validation outputs and the Recast check into `../data/processed/`. Set `DATA=<dir>` for another location. `navcheck.json` records the sha256 of its inputs (OSM, HRDEM window, `agent.json`, each scene Recast ran on) |
+| `make navfixture` | After `process`: regenerate `tests/fixtures/navslice/` (the clipped slice inputs, < 1 MB, licences and pins in `fixture.json`). The only target that writes into the source tree. |
 | `make bake` | After `process`: `terrain.glb`, `buildings.glb`, `collision.glb` and `bake_report.json` (G1–G4, G8, passages, fence, seam, glTF validator) into `../data/processed/k_cite/`; fails on a failed check |
 | `uv add <pkg>` | Add a dependency and update `uv.lock`; never edit the lock by hand |
 
@@ -24,8 +25,9 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 - **OSM.** Parse it with `defusedxml` and keep OSM ids in outputs for provenance. Never delete a conflicting feature: classify it in `conflicts.json`.
 - **Access policy.** `osmgeom.is_public_pedestrian` is the only definition of public foot access. Routing and passage carving both call it.
 - **Navigation acceptance** comes from `agent.json`. Never weaken it. A path passes only if it:
-  - starts at spawn;
-  - ends at the goal;
-  - is non-degenerate;
-  - keeps the player radius clear of every solid (the open fixes N-01–N-03).
+  - starts within `start_error_m` of spawn (N-01);
+  - ends within `endpoint_error_m` of the goal, which `build` places at least one player radius off any wall;
+  - has at least 2 distinct points;
+  - keeps the player capsule (`path.buffer(radius)`, 1 cm tolerance at most) out of solids and construction (N-02, N-03).
+- **The slice regression runs, it never reads.** `test_slice_regressions` rebuilds the scenes, runs Recast (Node) and checks them in the same pytest run, on the committed fixture, and compares the recorded input hashes (N-04). A missing or edited artifact fails it. `make test` installs `experiments/node_modules` from the lockfile.
 - **Unit tests** use synthetic Shapely geometry. No network, and no reads from `data/raw/`.

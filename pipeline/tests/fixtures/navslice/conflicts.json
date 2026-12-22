@@ -1,0 +1,84 @@
+{
+ "conflicts": [
+  {
+   "path_id": "1227543906",
+   "class": "tagged_passage"
+  },
+  {
+   "path_id": "1228588848",
+   "class": "tagged_passage"
+  },
+  {
+   "path_id": "1424670807",
+   "class": "untagged_pass_through_under_roof"
+  },
+  {
+   "path_id": "1424670898",
+   "class": "untagged_pass_through_under_roof"
+  },
+  {
+   "path_id": "1424670899",
+   "class": "untagged_pass_through_under_roof"
+  },
+  {
+   "path_id": "161619466",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "219361608",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "219361610",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "231384764",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "231384766",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "231384768",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "273273914",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "273273917",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "273273921",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "662498544",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "662643241",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "1068690755",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "1068690756",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "1424670794",
+   "class": "path_in_construction_area"
+  },
+  {
+   "path_id": "1426766461",
+   "class": "path_in_construction_area"
+  }
+ ]
+}
