@@ -102,6 +102,12 @@
   - CI fixes in the PR: the route test's replay steps 60 steps per rendered frame instead of the real clock, and a walker standing still draws nothing (as the orbit view), so CI's software renderer no longer decides pass or fail. CI route test 24.2 s (was 100 s on `main`).
   - Real bake, `make -C pipeline fetch process bake navcheck` exit 0 (manifest `c63de3bee49d86ed`); `make verify` exits 0 (pytest 102, Vitest 90, Playwright 17). The owner got screenshots of the sky, sun shadows and trees.
   - Known gap: the walk E2E test reads its "walk" screenshot right after `data-mode` turns `walk`, before the first walk frame is guaranteed drawn (a race found in review, older than M11).
+- **M12 is merged; its acceptance is open.** PR #29 was squash-merged into `main` as `8b15d1d` on 2026-12-22, after CI passed (`python`, `web`) and an independent review (two doc findings on the playtest rule, fixed). Measured on 2026-12-22 on one Mac (Apple M4 Pro):
+  - `web/budget.ts` fails every `vite build` over 1,000,000 B of gzipped JS or 15,000,000 B of world. Real bake: 192,981 B and 6,799,287 B (uncompressed).
+  - WebKit (Playwright, not Safari): 19 tests × 5 repeats passed; the route tests also pass on the real bake.
+  - Fixed: keys aimed at a closed dialog's button were ignored (WebKit can leave focus there), so walking and Escape died after Credits; `data-mode=walk` was set before the first walk frame was drawn (the gap noted under M11). The HUD gained a controls line.
+  - `make -C pipeline fetch process bake navcheck` exit 0 (manifest `c63de3bee49d86ed`, path 193.87 m, endpoint 0.35 m); `make verify` exit 0 (pytest 102, Vitest 93, Playwright 19).
+  - **Open, needs people and hardware:** 3 testers reach K unaided in < 5 min, and `npm run perf` on an M1 MacBook Air. Steps: [TEST_STRATEGY](../docs/TEST_STRATEGY.md), "Release checks only a person can do". No `v0.1.0` tag until both pass or the owner says so. Nothing is deployed.
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6) and walks it on the fixed-step loop (M7) with the capsule controller against `collision.glb` (M8), from the baked spawn to the K/CITE entrance on a recorded route (M9), with a distance readout, an arrival card timed in simulation steps, and an attribution screen (M10), in a lit scene with sky, shadows, trees and hoarding (M11).
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-20 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
@@ -191,14 +197,14 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged; acceptance needs `npm run perf` on the reference M1).** Next engineering action: the M1 perf report, then M12; see the plan.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged) → M12 (merged).** Next action, the owner's: the M1 perf report and the 3-tester playtest, then the `v0.1.0` tag.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
 
 ## Not verified
 
-- `terrain.glb` loads in three.js (M6) but has no normals, so `GLTFLoader` shades it flat; it is not simplified or meshopt-compressed (stage 11). WebKit has not been tried.
+- `terrain.glb` loads in three.js (M6) but has no normals, so `GLTFLoader` shades it flat; it is not simplified or meshopt-compressed (stage 11). Safari itself has not been tried (Playwright WebKit has).
 - The lidar flight date (only the TIFF tag says 2023-05-11).
 - The HWC footprint (only published totals exist).
 - What the 7,273 m² Massing-only structure is.
