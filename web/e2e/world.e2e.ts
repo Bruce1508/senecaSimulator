@@ -87,6 +87,15 @@ const refusals: [string, string, (body: Buffer) => string | Buffer, string][] = 
     "collision.glb is not the file manifest.json lists",
   ],
   [
+    "an edited trees.bin",
+    "trees.bin",
+    (b) => {
+      b.set([(b.at(-1) ?? 0) ^ 0xff], b.length - 1);
+      return b;
+    },
+    "trees.bin is not the file manifest.json lists",
+  ],
+  [
     "a manifest without a collision asset",
     "manifest.json",
     (b) => {
