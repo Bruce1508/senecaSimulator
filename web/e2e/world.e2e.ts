@@ -216,6 +216,19 @@ test("an orbit drag stays in orbit mode", async ({ page }) => {
   expect(seen.errors).toEqual([]);
 });
 
+test("the contrast helper measures known pairs, over an opaque and over a fixed translucent panel", async ({
+  page,
+}) => {
+  await page.setContent(`<div style="background:#fff">
+    <p id="same" style="color:#fff">x</p><p id="black" style="color:#000">x</p></div>
+    <p id="panel" style="position:fixed;color:#000;background:#ffffff40">x</p>`);
+  expect(await contrast(page.locator("#same"))).toBeCloseTo(1, 5);
+  expect(await contrast(page.locator("#black"))).toBeCloseTo(21, 5);
+  const overBlack = await contrast(page.locator("#panel"));
+  expect(overBlack).toBeGreaterThan(1);
+  expect(overBlack).toBeLessThan(AA);
+});
+
 test("Credits are reachable by keyboard and list every manifest source; no objective without gameplay", async ({
   page,
 }) => {

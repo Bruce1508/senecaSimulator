@@ -108,8 +108,9 @@ test("the recorded spawn→goal input reaches the K/CITE entrance through the pa
   await expect(card).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(card.getByRole("button", { name: "Keep exploring" })).toBeFocused();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
+  await expect(body).toHaveAttribute("data-mode", "walk");
 
   const { score } = result;
   const apart = result.checkpoints.map((p, i) => {

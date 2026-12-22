@@ -64,6 +64,14 @@ describe("play", () => {
     expect(none.every((s) => s.arrived_step === undefined && s.distance_m === Infinity)).toBe(true);
   });
 
+  test("arrives at exactly arrival_m: the radius is inclusive", () => {
+    const at = { ...gameplay, goal: { ...gameplay.goal, position: [0, 0, -2] as const } };
+    const [start, after] = run(stand, 1, at);
+    expect(start?.distance_m).toBe(2);
+    expect(after?.distance_m).toBe(2);
+    expect(after?.arrived_step).toBe(1);
+  });
+
   test("replays to the same states and the same arrival", () => {
     expect(run(walk, 300, gameplay)).toEqual(run(walk, 300, gameplay));
   });
