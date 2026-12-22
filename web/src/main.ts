@@ -2,6 +2,7 @@ import {
   Box3,
   DoubleSide,
   Euler,
+  Matrix4,
   PerspectiveCamera,
   Raycaster,
   Scene,
@@ -74,6 +75,7 @@ function view(
   /** The play when walk mode was left: walking again keeps its steps and arrival. */
   let left: Play | undefined;
   const ahead = new Vector3();
+  const drawnFrom = new Matrix4();
   /** Renders a frame with the shadow box on what the view shows: ahead of the walker, or around the orbit target. */
   const draw = () => {
     if (walk === undefined) sky.follow(controls.target);
@@ -82,6 +84,7 @@ function view(
       sky.follow(ahead.multiplyScalar(SHADOW_BOX_M / 3).add(camera.position));
     }
     renderer.render(scene, camera);
+    drawnFrom.copy(camera.matrixWorld);
   };
   controls.addEventListener("change", draw);
   window.addEventListener("resize", () => {
@@ -214,7 +217,9 @@ function view(
       for (let n = 0; n < REPLAY_STEPS_PER_FRAME; n++) alpha = walk.advance(DT, stepOnce);
     else alpha = walk.advance(elapsed, stepOnce);
     pose(interpolate(walk.previous.player, walk.current.player, alpha));
-    draw();
+    // The scene is static, so like orbit mode a walker standing still draws nothing; `?perf` draws every frame it times.
+    camera.updateMatrixWorld();
+    if (perf !== undefined || !camera.matrixWorld.equals(drawnFrom)) draw();
     update(walk.current);
     if (perf !== undefined && elapsed > 0) {
       const { samples, shadowCalls } = perf;
