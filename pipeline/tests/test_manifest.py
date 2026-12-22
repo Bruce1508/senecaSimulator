@@ -2,6 +2,7 @@ import copy
 import json
 import os
 import shutil
+import subprocess
 
 import jsonschema
 import pytest
@@ -19,7 +20,7 @@ EXAMPLE = json.load(open(os.path.join(PIPE, "..", "contracts", "fixtures", "mani
 
 def inputs_of(baked):
     raw, out = baked / "raw", baked / "processed"
-    return SOURCES, AGENT, raw / "osm" / "campus_bbox.osm", out / "crossval.json", raw / "hrdem"
+    return SOURCES, AGENT, raw / "osm" / "campus_bbox.osm", out / "crossval.json", raw / "hrdem", out / "navcheck.json"
 
 
 def test_schema_accepts_the_example_and_refuses_major_2():
@@ -45,11 +46,11 @@ def test_schema_refuses_an_asset_uri_outside_the_manifest_directory(uri):
 
 
 def test_bake_writes_a_manifest_of_its_own_glbs(baked):
-    sources, agent, osm, cv, hrdem = inputs_of(baked)
+    sources, agent, osm, cv, hrdem, nav = inputs_of(baked)
     k_cite = baked / "processed" / "k_cite"
     m = json.load(open(k_cite / "manifest.json"))
     jsonschema.validate(m, SCHEMA)
-    assert m == manifest.build(sources, agent, osm, cv, hrdem, k_cite), "a re-run on the same bake must give the same manifest and world_version"
+    assert m == manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite), "a re-run on the same bake must give the same manifest and world_version"
     assert {a["uri"]: (a["bytes"], a["sha256"]) for a in m["assets"]} == {
         f"{n}.glb": (os.path.getsize(k_cite / f"{n}.glb"), fetch.sha256([k_cite / f"{n}.glb"])) for n in ("terrain", "buildings", "collision")
     }
@@ -61,23 +62,48 @@ def test_bake_writes_a_manifest_of_its_own_glbs(baked):
 
 
 def test_manifest_refuses_a_stale_or_failed_bake(baked, tmp_path):
-    sources, agent, osm, cv, hrdem = inputs_of(baked)
+    sources, agent, osm, cv, hrdem, nav = inputs_of(baked)
     k_cite = tmp_path / "k_cite"
     shutil.copytree(baked / "processed" / "k_cite", k_cite)
 
     edited = tmp_path / "campus.osm"
     edited.write_bytes(osm.read_bytes() + b"\n")
     with pytest.raises(ValueError, match="stale.*terrain.glb.*other inputs"):
-        manifest.build(sources, agent, edited, cv, hrdem, k_cite)
+        manifest.build(sources, agent, edited, cv, hrdem, nav, k_cite)
 
     report = json.load(open(k_cite / "bake_report.json"))
     failed = copy.deepcopy(report)
     failed["collision"]["checks"]["fence"]["pass"] = False
     json.dump(failed, open(k_cite / "bake_report.json", "w"))
     with pytest.raises(ValueError, match=r"collision.glb failed its bake checks \['fence'\]"):
-        manifest.build(sources, agent, osm, cv, hrdem, k_cite)
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
 
     json.dump(report, open(k_cite / "bake_report.json", "w"))
     (k_cite / "buildings.glb").write_bytes((k_cite / "buildings.glb").read_bytes() + b"\0\0\0\0")
     with pytest.raises(ValueError, match="stale.*bake_report.json.*buildings"):
-        manifest.build(sources, agent, osm, cv, hrdem, k_cite)
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
+
+
+def test_manifest_refuses_a_failed_or_stale_navcheck(baked, tmp_path):
+    sources, agent, osm, cv, hrdem, nav = inputs_of(baked)
+    k_cite = baked / "processed" / "k_cite"
+    r = json.load(open(nav))
+    failed = tmp_path / "failed.json"
+    json.dump({**r, "k_cite": {**r["k_cite"], "pass": False}}, open(failed, "w"))
+    with pytest.raises(ValueError, match="route fails"):
+        manifest.build(sources, agent, osm, cv, hrdem, failed, k_cite)
+    other = tmp_path / "other.json"
+    json.dump({**r, "inputs": {**r["inputs"], "collision": "0" * 64}}, open(other, "w"))
+    with pytest.raises(ValueError, match="stale.*other.json"):
+        manifest.build(sources, agent, osm, cv, hrdem, other, k_cite)
+
+
+@pytest.mark.parametrize("target", ["bake", "navcheck"])
+def test_a_failed_bake_or_navcheck_leaves_no_manifest(tmp_path, target):
+    """make bake and make navcheck delete the old manifest before any step can fail, so it never outlives a changed or failing world."""
+    old = tmp_path / "processed" / "k_cite" / "manifest.json"
+    old.parent.mkdir(parents=True)
+    old.write_text("{}")
+    run = subprocess.run(["make", target, f"DATA={tmp_path}"], cwd=PIPE, capture_output=True, text=True)
+    assert run.returncode != 0, f"make {target} without raw inputs must fail"
+    assert not old.exists(), f"make {target} must delete the previous manifest.json before its first step"
