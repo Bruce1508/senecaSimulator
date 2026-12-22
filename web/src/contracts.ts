@@ -42,6 +42,7 @@ export interface Manifest {
 export const SCHEMA_MAJOR = 1;
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const WORLD_VERSION = /^[0-9a-f]{16}$/;
 const ID = /^[a-z][a-z0-9_]*$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const URI = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
@@ -102,7 +103,7 @@ export function isManifest(value: unknown): value is Manifest {
   const major = SEMVER.exec(value.schema)?.[1];
   return (
     major === String(SCHEMA_MAJOR) &&
-    typeof value.world_version === "string" &&
+    matches(value.world_version, WORLD_VERSION) &&
     isFrame(value.frame) &&
     isAgent(value.agent) &&
     isRecord(value.bounds) &&

@@ -25,12 +25,18 @@ def inputs_of(baked):
 def test_schema_accepts_the_example_and_refuses_major_2():
     jsonschema.Draft202012Validator.check_schema(SCHEMA)
     jsonschema.validate(EXAMPLE, SCHEMA)
-    for change in ({"schema": "2.0.0"}, {"schema": "1.0"}, {"frame": {**EXAMPLE["frame"], "crs": "EPSG:3857"}}):
+    for change in (
+        {"schema": "2.0.0"},
+        {"schema": "1.0"},
+        {"schema": "1.0.0\n"},
+        {"world_version": EXAMPLE["world_version"] + "\n"},
+        {"frame": {**EXAMPLE["frame"], "crs": "EPSG:3857"}},
+    ):
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate({**EXAMPLE, **change}, SCHEMA)
 
 
-@pytest.mark.parametrize("uri", ["../terrain.glb", "https://example.org/terrain.glb", "/terrain.glb", ".hidden.glb"])
+@pytest.mark.parametrize("uri", ["../terrain.glb", "https://example.org/terrain.glb", "/terrain.glb", ".hidden.glb", "terrain.glb\n"])
 def test_schema_refuses_an_asset_uri_outside_the_manifest_directory(uri):
     bad = copy.deepcopy(EXAMPLE)
     bad["assets"][0]["uri"] = uri

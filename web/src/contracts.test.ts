@@ -16,6 +16,7 @@ test.each([
   ["schema major 2", { ...example, schema: "2.0.0" }],
   ["schema major 0", { ...example, schema: "0.9.0" }],
   ["a schema that is not semver", { ...example, schema: "1.0" }],
+  ["an empty world_version", { ...example, world_version: "" }],
   ["another frame", { ...example, frame: { ...example.frame, crs: "EPSG:3857" } }],
   ["another origin", { ...example, frame: { ...example.frame, origin: [317000, 4850700, 0] } }],
   ["no agent", { ...example, agent: undefined }],

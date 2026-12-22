@@ -44,6 +44,7 @@ fixture-inputs:
 	cp $(FIX)/crossval.json $(OUT)/crossval.json
 
 bake: $(EXP)/node_modules
+	rm -f $(OUT)/k_cite/manifest.json
 	$(PY) terrain.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/terrain.glb $(OUT)/k_cite/bake_report.json terrain
 	$(PY) buildings.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
