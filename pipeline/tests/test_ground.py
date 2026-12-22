@@ -42,7 +42,7 @@ LAYOUT = {
         {"id": "bed", "kind": "mulch", "evidence": ["ortho", "osm"], "ring": box(22, 1, 28, 6), "osm": "way/1"},
         {"id": "stall", "kind": "paint", "colour": "white", "evidence": ["ortho"], "line": [[1, 2], [13, 2]], "width": 0.1, "dash": [2, 1]},
         {"id": "seat", "kind": "wall", "evidence": ["tour"], "line": [[22, 7], [28, 7]], "width": 0.4, "height": 0.45},
-        {"id": "stairs", "kind": "steps", "evidence": ["ortho", "tour"], "ring": [[20, 12], [20, 14], [18, 14], [18, 12]], "count": 6},
+        {"id": "stairs", "kind": "steps", "evidence": ["ortho", "tour"], "ring": [[20, 12], [20, 14], [17.6, 14], [17.6, 12]], "count": 6, "tread": 0.4},
     ]
 }
 
@@ -50,19 +50,19 @@ LAYOUT = {
 @pytest.fixture
 def built(tmp_path):
     g = ground.Ground(*terrain_mesh(), AREA)
-    meshes, painted, risers, _ = ground.build(LAYOUT, AREA, g, lambda pts: np.full(len(pts), 0.5), outside=AREA.buffer(2))
+    meshes, painted, flights, _ = ground.build(LAYOUT, AREA, g, lambda pts: np.full(len(pts), 0.5), outside=AREA.buffer(2))
 
-    def check(shift=0.0, only=None, risers=risers, osm=BED):
-        """The checks on ground.glb as written, or written wrong: shifted up, with some materials only, with other risers or another OSM outline."""
+    def check(shift=0.0, only=None, flights=flights, osm=BED):
+        """The checks on ground.glb as written, or written wrong: shifted up, with some materials only, with other flights or another OSM outline."""
         nodes = [
             (f"ground/{k}", np.concatenate(m.pos) + [0, shift, 0], np.concatenate(m.tri), {}, (k, [1, 1, 1, 1]), {"normal": np.concatenate(m.nrm)})
             for k, m in meshes.items()
             if only is None or k in only
         ]
         glb.write(tmp_path / "ground.glb", nodes, "test", quantize=True)
-        return ground.check(tmp_path / "ground.glb", LAYOUT, AREA, g, risers, lambda ref: osm)
+        return ground.check(tmp_path / "ground.glb", LAYOUT, AREA, g, flights, lambda ref: osm)
 
-    return g, meshes, painted, risers, check
+    return g, meshes, painted, flights, check
 
 
 def test_a_later_feature_covers_an_earlier_one_and_the_lawn_is_what_is_left(built):
@@ -79,14 +79,15 @@ def test_the_checks_pass_on_the_bake_and_fail_on_a_wrong_one(built):
     assert all(c["pass"] for c in good.values()), good
     assert not check(shift=0.02)["on_terrain"]["pass"], "a surface 2 cm off the lidar terrain must fail"
     assert not check(only={"asphalt", "grass", "mulch"})["tiling"]["pass"], "a missing path must fail"
-    assert check(risers={"stairs": 0.33})["risers"] == good["risers"] | {"out_of_range_m": {"stairs": 0.33}, "pass": False, "flights": 1}
+    steep = {"stairs": built[3]["stairs"]._replace(tops=built[3]["stairs"].tops * [1, 2, 1])}
+    assert check(flights=steep)["risers"]["out_of_range_m"], "risers twice as high must fail"
     assert not check(osm=shapely.box(23, 1, 29, 6))["osm_outlines"]["pass"], "OSM moved the bed 1 m: ground.json is stale"
 
 
 def test_a_flight_climbs_the_terrace_in_equal_risers_toward_the_high_side(built):
-    g, meshes, _, risers, _ = built
-    # The heights 1 m beyond the flight, past the lidar's ramp: the terrace plus 4 m of 2 % slope.
-    assert risers["stairs"] == pytest.approx((TERRACE_M + 0.02 * 4) / 6)
+    g, meshes, _, flights, _ = built
+    # From the ground at the foot to the ground at the top: the terrace plus 2.4 m of 2 % slope.
+    assert np.diff(flights["stairs"].tops[:, 1]) == pytest.approx((TERRACE_M + 0.02 * 2.4) / 6)
     nosing = np.concatenate(meshes["nosing"].pos)
     x, y = nosing[:, 0].reshape(6, 4).mean(1), nosing[:, 1].reshape(6, 4).mean(1)
     assert (np.diff(x) > 0).all() and (np.diff(y) > 0).all(), "drawn from the high end, it still climbs east"
@@ -131,11 +132,11 @@ def test_a_shrub_keeps_its_whole_radius_off_the_paving_and_the_walkway(tmp_path)
 
 def test_stairs_are_walked_on_a_ramp_over_every_nosing_and_curbs_drop_at_a_crossing():
     g = ground.Ground(*terrain_mesh(), AREA)
-    _, _, solid, risers, (flight,) = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), ground.NOWHERE)
-    assert len(flight[0]) == 6 and flight[1] == risers["stairs"]
-    assert collision.check_stairs(*walked(terrain_mesh(), solid), [flight], 40)["pass"], "a foot must never sink into a tread"
+    _, _, solid, flights = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), ground.NOWHERE)
+    assert len(flights["stairs"].tops) == 6
+    assert collision.check_stairs(*walked(terrain_mesh(), solid), flights, 40)["pass"], "a foot must never sink into a tread"
     drawn = np.concatenate([np.concatenate(terrain_mesh()[0][terrain_mesh()[1]])]).reshape(-1, 3)
-    assert not collision.check_stairs(drawn, np.arange(len(drawn)).reshape(-1, 3), [flight], 40)["pass"], "the lidar ramp alone runs under the treads"
+    assert not collision.check_stairs(drawn, np.arange(len(drawn)).reshape(-1, 3), flights, 40)["pass"], "the lidar ramp alone runs under the treads"
     near = lambda s, p: (np.hypot(*(np.concatenate(s.pos)[:, [0, 2]] - p).T) < 1.0).any()
     crossed = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), shapely.LineString([(10, 15), (18, 15)]))[2]
     assert near(solid, [14.4, 15]) and not near(crossed, [14.4, 15]), "a mapped walkway crosses at a dropped curb"
@@ -160,6 +161,29 @@ def test_the_wall_check_fails_when_a_ground_wall_can_be_walked_through():
     assert ok["pass"] and ok["samples"] > 10, ok
     assert check(tpos, ttri)["open"] == ok["samples"], "with the terrain alone the whole wall is open"
     assert ground.blocking(layout, AREA, 0.35).area == pytest.approx(16 * 0.4, rel=0.1) and ground.blocking(layout, AREA, 0.5).is_empty
+
+
+def test_the_curb_and_seating_checks_fail_when_the_solids_lack_them():
+    """No check looked at curbs or seating tiers, so collision.glb could lose them and still pass (S4)."""
+    lot = LAYOUT["features"][0]
+    seats = {"id": "tiers", "kind": "seating", "evidence": ["tour"], "ring": [[17.7, 3], [17.7, 8], [20.4, 8], [20.4, 3]], "count": 3, "tread": 0.8}
+    tpos, ttri = terrain_mesh()
+    g, road = ground.Ground(tpos, ttri, AREA), ground.shape(lot)
+    height = lambda e, n: g.height(*(np.asarray(v) for v in frame.to_world(e, n, 0.0 * e)[::2])) + frame.from_world(0.0, 0.0, 0.0)[2]
+
+    def checks(*features):
+        """The checks of a layout with the lot and the tiers, on the solids that only `features` give."""
+        solid = ground.structures({"features": list(features)}, AREA, g, road, ground.NOWHERE)[2]
+        pos, tri = (np.concatenate(solid.pos), np.concatenate(solid.tri)) if solid.count else (np.zeros((0, 3)), np.zeros((0, 3), int))
+        flights = ground.structures({"features": [seats]}, AREA, g, road, ground.NOWHERE)[3]
+        strip = ground.curb_strip({"features": [lot]}, AREA, road, ground.NOWHERE)
+        return collision.check_curbs(pos, tri, strip, lot["curb"], height), collision.check_seating(pos, tri, flights)
+
+    curbs, tiers = checks(lot, seats)
+    assert curbs["pass"] and curbs["samples"] > 50 and tiers["pass"] and tiers["samples"] == 15, (curbs, tiers)
+    assert not checks(seats)[0]["pass"], "the road's curb is missing from the solids"
+    assert not checks(lot)[1]["pass"], "the seating tiers are missing from the solids"
+    assert not collision.check_seating(tpos, ttri, {})["pass"], "a check with nothing to sample must not pass"
 
 
 def test_the_lawn_fades_out_over_open_ground_only(built):
@@ -193,6 +217,21 @@ def test_stairs_on_ground_that_slopes_across_them_start_and_end_without_a_ledge(
     pos, tri = terrain_mesh()
     pos = pos + np.stack([0 * pos[:, 0], 0.15 * pos[:, 2], 0 * pos[:, 0]], 1)
     g = ground.Ground(pos, tri, AREA)
-    _, _, solid, _, flights = ground.structures(LAYOUT, AREA, g, ground.NOWHERE, ground.NOWHERE)
+    _, _, solid, flights = ground.structures(LAYOUT, AREA, g, ground.NOWHERE, ground.NOWHERE)
     result = collision.check_stairs(*walked((pos, tri), solid), flights, 40)
     assert result["pass"], result
+
+
+def test_every_drawn_riser_is_the_same_and_ground_through_a_tread_fails():
+    """The treads were each raised to clear the smeared lidar ramp, so the drawn risers differed (S1); now they are equal and buried ones are reported."""
+    pos, tri = terrain_mesh()
+    g = ground.Ground(pos, tri, AREA)
+    stairs = LAYOUT["features"][-1]
+    _, _, _, flights = ground.structures({"features": [stairs]}, AREA, g, ground.NOWHERE, ground.NOWHERE)
+    rises = np.diff(flights["stairs"].tops[:, 1])
+    assert np.ptp(rises) < 1e-9, f"drawn risers differ: {rises.round(3).tolist()}"
+    assert ground.check_flights(g, flights)["pass"]
+    late = stairs | {"ring": [[21.4, 12], [21.4, 14], [19, 14], [19, 12]]}
+    _, _, _, flights = ground.structures({"features": [late]}, AREA, g, ground.NOWHERE, ground.NOWHERE)
+    result = ground.check_flights(g, flights)
+    assert not result["pass"] and list(result["buried_m"]) == ["stairs"], "the lidar ramp starts 1 m before this flight and covers its treads"

@@ -111,7 +111,7 @@ test("forest places one trunk per tree and a crown as wide as measured, conical 
   }
 });
 
-test("shrubbery draws narrow plants as grasses and the rest as shrubs, inside about their recorded size", () => {
+test("shrubbery draws narrow plants as grasses and the rest as shrubs, inside their recorded radius", () => {
   const records = new Float32Array(
     [
       [0, 1, 0, 0.5, 0.225],
@@ -122,9 +122,13 @@ test("shrubbery draws narrow plants as grasses and the rest as shrubs, inside ab
   const [grass, shrub] = meshes(shrubbery(records)) as [InstancedMesh, InstancedMesh];
   expect([grass.count, shrub.count]).toEqual([1, 2]);
   expect([grass, shrub].some((m) => m.castShadow)).toBe(false);
-  expect(box(grass).max.x).toBeLessThanOrEqual(1.001);
-  const { min, max } = box(shrub);
-  expect(Math.max(max.x, max.z, -min.x, -min.z)).toBeLessThan(1.5);
+  // The bake keeps the recorded radius off the paving and the walk (ground.check_shrubs); leaves drawn past it reached 1.2 radii.
+  for (const { geometry } of [grass, shrub]) {
+    const at = geometry.getAttribute("position");
+    const reach = Array.from({ length: at.count }, (_, i) => Math.hypot(at.getX(i), at.getZ(i)));
+    expect(Math.max(...reach)).toBeLessThanOrEqual(1.000001);
+    expect(Math.max(...reach)).toBeGreaterThan(0.9);
+  }
 });
 
 test("percentile is the nearest rank", () => {

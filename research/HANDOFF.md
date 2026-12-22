@@ -195,7 +195,7 @@ From Phase 2.5 (measured unless marked):
    - the 7,273 m² Massing-only structure north of the Residence.
 5. **Construction state:** show today's fenced site, or the finished HWC from published facts?
 
-**CITE ground review fixes (2026-12-22, branch `cite-ground-fixes`, not merged).** D-22's validation claims corrected; the walk follows OSM's walkways on modelled ground (D-23); false trees removed; curbs, walls and stairs solid; `ground.glb` quantized and shrubs instanced. World `44fcc006eafd9858` (after fixing stair ramps that left 5 of 14 flights unclimbable). Open: the M1 perf report, and the retaining wall south of the spawn that the 1 m lidar draws as a slope.
+**CITE ground review fixes (2026-12-22, branch `cite-ground-fixes`, not merged).** D-22's validation claims corrected; the walk follows the paving that carries OSM's route, 224.18 m with 0 m on lawn or planting (D-23); false trees removed; curbs, walls and stairs solid; `ground.glb` quantized and shrubs instanced. World `4e4effd6e4c7176f`. Stairs have equal risers and can all be climbed. Open: a constant offset of about 0.9 m north–south between the lidar's stairs and the orthophoto's, cause not proven; the M1 perf report, and the retaining wall south of the spawn that the 1 m lidar draws as a slope.
 
 ## Next steps, in order
 

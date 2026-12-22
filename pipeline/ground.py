@@ -17,6 +17,7 @@ the shrubs clear of paving and of the mapped walkways, and the budget. The resul
 import json
 import os
 import sys
+from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -56,6 +57,7 @@ FADE_M = 4.0
 FADE_UP = 0.8
 # A tier to climb and a tier to sit on, both flights of equal steps.
 RISER_M = {"steps": (0.05, 0.2), "seating": (0.25, 0.5)}
+RISER_TOL_M = 0.001
 # The 1 m lidar grid smears a flight into a ramp that runs this far past both ends.
 SMEAR_M = 1.0
 # The steepest ramp from the ground up to a flight, under the player's slope limit.
@@ -188,11 +190,12 @@ def modelled(layout, slice_area):
     return buildings.polygons(shapely.intersection(shapely.Polygon(layout["area"]), slice_area))
 
 
-def walkways(osm, area):
-    """The centrelines of OSM's public walkways inside area, world (x, z)."""
+def walkways(osm, layout, area):
+    """The centrelines of OSM's public walkways and the layout's walk inside area, world (x, z)."""
     lines = [osmgeom.way_geom(osm, i)[0] for i, (_, t) in osm.ways.items() if t.get("highway") in WALKWAYS and osmgeom.is_public_pedestrian(t)]
     plan = [to_plan(buildings.from_lonlat(g)) for g in lines if g is not None]
-    return shapely.intersection(shapely.union_all([g if g.geom_type == "LineString" else g.exterior for g in plan]), area)
+    walk = [shapely.LineString(layout["walk"]["line"])]
+    return shapely.intersection(shapely.union_all([*walk, *(g if g.geom_type == "LineString" else g.exterior for g in plan)]), area)
 
 
 class Ground:
@@ -322,25 +325,37 @@ def apron(ground, p, q, out, top):
     raise ValueError(f"the ground stays too far under a flight ending at {p.round(2).tolist()} to walk up to it")
 
 
+class Flight(NamedTuple):
+    """A built flight: kind, a world point on each tread, the plan corners from the low end, and where each tread starts and the last one ends along it."""
+
+    kind: str
+    tops: np.ndarray
+    corners: np.ndarray
+    ends: np.ndarray
+
+
 def flight(works, nosing, ramps, ground, f):
-    """A flight of `count` equal steps over a four-corner ring whose first and third edges are its two ends; returns the riser. The end heights are the
-    terrain's SMEAR_M beyond the flight. Steps are walked on a ramp from the ground before the flight through every nosing and back to the ground past it,
-    so no foot sinks into a tread and neither end is a ledge; seating tiers are solid as drawn, and the player's step height decides which can be climbed."""
+    """A flight of `count` equal risers over a four-corner ring whose first and third edges are its two ends; returns its Flight. It climbs from the ground at
+    the foot to the highest ground along the top; nosings stand `tread` apart and the last tread runs on to the top edge. ground.json puts the foot where the
+    lidar's ramp starts, or the ground would cover the treads (check_flights). Steps are walked on a ramp from the ground before the flight through every
+    nosing and back to the ground past it, so no foot sinks into a tread and neither end is a ledge; seating tiers are solid as drawn, and the player's step
+    height decides which can be climbed."""
     a, b, c, d = np.asarray(f["ring"], "float64")
     run = (d - a) / np.linalg.norm(d - a)
-    low, high = (float(ground.height(*p)[0]) for p in ((a + b) / 2 - SMEAR_M * run, (c + d) / 2 + SMEAR_M * run))
-    if low > high:
-        a, b, c, d, run, low, high = d, c, b, a, -run, high, low
-    n, side = f["count"], (b - a) / np.linalg.norm(b - a)
+    edge = lambda p, q: ground.height(*(p + (q - p) * np.linspace(0, 1, 65)[:, None]).T)
+    if np.median(edge(a, b)) > np.median(edge(c, d)):
+        a, b, c, d, run = d, c, b, a, -run
+    low, high = float(np.median(edge(a, b))), float(edge(c, d).max())
+    n, side, length = f["count"], (b - a) / np.linalg.norm(b - a), np.linalg.norm(d - a)
+    ends = [*(f["tread"] * np.arange(n)), length]
     riser = (high - low) / n
     at = lambda p, y: [p[0], y, p[1]]
     flat = lambda v: [v[0], 0.0, v[1]]
     tops = []
     for k in range(n):
-        p, q, r, s = (a + (d - a) * k / n, b + (c - b) * k / n, b + (c - b) * (k + 1) / n, a + (d - a) * (k + 1) / n)
-        # Never under the draped paving, or the ramp the lidar saw would poke through the treads.
-        edge = np.array([p, q, r, s, (p + q) / 2, (r + s) / 2])
-        top = max(low + riser * (k + 1), float(ground.height(*edge.T).max())) + LIFT_M + 0.01
+        u, v = ends[k] / length, ends[k + 1] / length
+        p, q, r, s = a + (d - a) * u, b + (c - b) * u, b + (c - b) * v, a + (d - a) * v
+        top = low + riser * (k + 1) + LIFT_M + 0.01
         base = low - SINK_M
         tops.append(top)
         works.quads([[at(p, top), at(q, top), at(r, top), at(s, top)]], UP)
@@ -351,55 +366,63 @@ def flight(works, nosing, ramps, ground, f):
         lip = [p + 0.01 * run, q + 0.01 * run, q + (0.01 + NOSING_M) * run, p + (0.01 + NOSING_M) * run]
         nosing.quads([[at(v, top + 0.006) for v in lip]], UP)
     if f["kind"] == "steps":
-        length, base = np.linalg.norm(d - a), low - SINK_M
+        base = low - SINK_M
         (before, foot), (after, head) = apron(ground, a, b, -run, tops[0]), apron(ground, d, c, run, tops[-1])
         # (distance along the flight, height): up from the ground, over every nosing, along the level last tread, down to the ground.
-        ramp = [(-before, foot), *((length * k / n, top) for k, top in enumerate(tops)), (length, tops[-1]), (length + after, head)]
+        ramp = [(-before, foot), *zip(ends, tops, strict=False), (length, tops[-1]), (length + after, head)]
         for (i, y0), (j, y1) in zip(ramp, ramp[1:], strict=False):
             p, s, q, r = a + run * i, a + run * j, b + run * i, b + run * j
             up = np.array([-(y1 - y0) * run[0], j - i, -(y1 - y0) * run[1]])
             ramps.quads([[at(p, y0), at(q, y0), at(r, y1), at(s, y1)]], up / np.linalg.norm(up))
             ramps.quads([[at(p, base), at(s, base), at(s, y1), at(p, y0)]], flat(-side))
             ramps.quads([[at(q, base), at(r, base), at(r, y1), at(q, y0)]], flat(side))
-    return riser, np.array([at((a + b) / 2 + run * np.linalg.norm(d - a) * (k + 0.5) / n, top) for k, top in enumerate(tops)]), np.array([a, b, c, d])
+    mid = [at((a + b) / 2 + run * (s + f["tread"] / 2), top) for s, top in zip(ends, tops, strict=False)]
+    return Flight(f["kind"], np.array(mid), np.array([a, b, c, d]), np.array(ends))
+
+
+def curb_strip(layout, area, asphalt, crossings):
+    """The plan of the curbs. asphalt is the visible road region; curbs drop where a line of crossings meets them."""
+    curbs = [shape(f).boundary for f in layout["features"] if "curb" in f]
+    # A curb stands beside the road, never on it, and not where an outline is only the end of the modelled area.
+    edge = shapely.union_all(curbs).buffer(CURB_W_M, join_style="mitre")
+    strip = shapely.difference(edge, asphalt).intersection(area.buffer(-0.3)).difference(crossings.buffer(CROSSING_M / 2, cap_style="flat"))
+    return buildings.polygons(strip)
+
+
+def curb_height(layout):
+    return max((f["curb"] for f in layout["features"] if "curb" in f), default=0.0)
 
 
 def structures(layout, area, ground, asphalt, crossings):
-    """Everything that stands up from the ground: the drawn concrete (works) and stair nosings, the solid mesh the player meets, {flight id: riser} and, per
-    stair, (a point on each tread, riser, its corners from the low end).
-    asphalt is the visible road region; curbs drop where a line of crossings meets them."""
+    """Everything that stands up from the ground: the drawn concrete (works) and stair nosings, the solid mesh the player meets, and {flight id: Flight}.
+    asphalt and crossings: see curb_strip."""
     features, works, nosing, solid = layout["features"], Mesh(), Mesh(), Mesh()
-    curbs = [f for f in features if "curb" in f]
-    if curbs:
-        # A curb stands beside the road, never on it, and not where an outline is only the end of the modelled area.
-        edge = shapely.union_all([shape(f).boundary for f in curbs]).buffer(CURB_W_M, join_style="mitre")
-        strip = shapely.difference(edge, asphalt).intersection(area.buffer(-0.3)).difference(crossings.buffer(CROSSING_M / 2, cap_style="flat"))
-        extrude(works, ground, buildings.polygons(strip), max(f["curb"] for f in curbs))
+    extrude(works, ground, curb_strip(layout, area, asphalt, crossings), curb_height(layout))
     for f in features:
         if f["kind"] == "wall":
             extrude(works, ground, buildings.polygons(shapely.intersection(shape(f), area)), f["height"])
-    risers, treads = {}, []
+    flights = {}
     drawn = {"steps": Mesh(), "seating": Mesh()}
     for f in features:
         if f["kind"] in RISER_M and shapely.covers(area, shape(f)):
-            risers[f["id"]], tops, ends = flight(drawn[f["kind"]], nosing, solid, ground, f)
-            if f["kind"] == "steps":
-                treads.append((tops, risers[f["id"]], ends))
+            flights[f["id"]] = flight(drawn[f["kind"]], nosing, solid, ground, f)
     for m in (works, drawn["seating"]):
         solid.extend(m)
     for m in drawn.values():
         works.extend(m)
-    return works, nosing, solid, risers, treads
+    return works, nosing, solid, flights
 
 
 def solids(layout, slice_area, tpos, ttri, osm):
-    """The solid mesh of structures() as positions and triangles, and its stair treads, for collision.py."""
+    """The solid mesh of structures() as positions and triangles, its flights and the plan of its curbs, for collision.py."""
     area = modelled(layout, slice_area)
     asphalt = shapely.union_all([g for f, g in paint(layout["features"], area) if f["kind"] == "asphalt"])
-    _, _, solid, _, treads = structures(layout, area, Ground(tpos, ttri, area), asphalt, walkways(osm, area))
+    crossings = walkways(osm, layout, area)
+    _, _, solid, flights = structures(layout, area, Ground(tpos, ttri, area), asphalt, crossings)
+    curbs = curb_strip(layout, area, asphalt, crossings)
     if not solid.count:
-        return np.zeros((0, 3)), np.zeros((0, 3), int), treads
-    return np.concatenate(solid.pos), np.concatenate(solid.tri), treads
+        return np.zeros((0, 3)), np.zeros((0, 3), int), flights, curbs
+    return np.concatenate(solid.pos), np.concatenate(solid.tri), flights, curbs
 
 
 def blocking(layout, slice_area, step_height):
@@ -440,8 +463,8 @@ def canopy(dtm, dsm, T, pts):
 
 
 def build(layout, area, ground, ndsm, footprints=NOWHERE, crossings=NOWHERE, radius=0.0, outside=NOWHERE):
-    """{material: Mesh}, the painted [(feature, region)], {flight id: riser} and the shrubs (x, z, height, radius). Shrubs keep the player's radius off the
-    crossings, OSM's walkways; outside is the open ground around the area, which the lawn fades into."""
+    """{material: Mesh}, the painted [(feature, region)], {flight id: Flight} and the shrubs (x, z, height, radius). Shrubs keep the player's radius off the
+    crossings, the walkways; outside is the open ground around the area, which the lawn fades into."""
     features, meshes = layout["features"], {name: Mesh() for name in MATERIALS}
     painted = paint(features, area)
     region = {kind: shapely.union_all([g for f, g in painted if f["kind"] == kind]) for kind in SURFACES}
@@ -449,7 +472,7 @@ def build(layout, area, ground, ndsm, footprints=NOWHERE, crossings=NOWHERE, rad
         if not g.is_empty:
             pos, nrm, tri = ground.drape(g, LIFT_M)
             meshes[kind].add(pos, nrm, tri, plaza_uv(pos))
-    meshes["works"], meshes["nosing"], _, risers, _ = structures(layout, area, ground, region["asphalt"], crossings)
+    meshes["works"], meshes["nosing"], _, flights = structures(layout, area, ground, region["asphalt"], crossings)
     for f in features:
         if f["kind"] == "paint":
             line = shapely.LineString(f["line"])
@@ -470,14 +493,41 @@ def build(layout, area, ground, ndsm, footprints=NOWHERE, crossings=NOWHERE, rad
     clear = shapely.difference(shapely.union_all([region[k] for k in SOFT]), shapely.union(solid, crossings.buffer(radius)))
     rows = [shapely.LineString(f["line"]) for f in features if f["kind"] == "row"]
     plants = shrubs(beds, rows, clear, ndsm, np.random.default_rng(7))
-    return {k: m for k, m in meshes.items() if m.count}, painted, risers, plants
+    return {k: m for k, m in meshes.items() if m.count}, painted, flights, plants
 
 
 def iou(a, b):
     return a.intersection(b).area / a.union(b).area
 
 
-def check(path, layout, area, ground, risers, osm_plan):
+def check_flights(ground, flights):
+    """The treads as built: every rise from one to the next is the same and in RISER_M, and the draped ground stays under each tread across its width."""
+    uneven, bad, buried = {}, {}, {}
+    for i, f in flights.items():
+        rise = np.diff(f.tops[:, 1])
+        if np.ptp(rise) > RISER_TOL_M:
+            uneven[i] = np.round(rise, 3).tolist()
+        if rise.min() < RISER_M[f.kind][0] or rise.max() > RISER_M[f.kind][1]:
+            bad[i] = round(float(rise.max()), 3)
+        a, b, c, d = f.corners
+        t, u = np.linspace(0, 1, 33), np.linspace(0, 1, 7)
+        for y, s0, s1 in zip(f.tops[:, 1], f.ends, f.ends[1:], strict=False):
+            s = ((s0 + (s1 - s0) * u) / f.ends[-1])[:, None, None]
+            p = ((a + (d - a) * s) * (1 - t[:, None]) + (b + (c - b) * s) * t[:, None]).reshape(-1, 2)
+            over = float(ground.height(*p.T).max()) + LIFT_M - y
+            if over > 0:
+                buried[i] = max(round(over, 4), buried.get(i, 0.0))
+    return {
+        "flights": len(flights),
+        "uneven_m": uneven,
+        "out_of_range_m": bad,
+        "buried_m": buried,
+        "range_m": RISER_M,
+        "pass": not (uneven or bad or buried),
+    }
+
+
+def check(path, layout, area, ground, flights, osm_plan):
     """ground.glb read back against the terrain, the layout and the budget. osm_plan(ref) is an OSM way's polygon in world (x, z)."""
     data = {name.split("/")[1]: (pos.astype("float64"), tri) for name, pos, tri, _ in glb.read(path)}
     flat = {k: v for k, v in data.items() if k in SURFACES}
@@ -487,8 +537,6 @@ def check(path, layout, area, ground, risers, osm_plan):
     outlines = [iou(shape(f), osm_plan(f["osm"])) for f in layout["features"] if "osm" in f]
     worst = float(min(outlines, default=1.0))
     triangles, size = sum(len(t) for _, t in data.values()), os.path.getsize(path)
-    limit = {f["id"]: RISER_M[f["kind"]] for f in layout["features"] if f["kind"] in RISER_M}
-    bad = {k: round(r, 3) for k, r in risers.items() if not limit[k][0] <= r <= limit[k][1]}
     return {
         "on_terrain": {"max_off_m": round(off, 6), "tolerance_m": HEIGHT_TOL_M, "pass": off <= HEIGHT_TOL_M},
         "tiling": {
@@ -498,7 +546,7 @@ def check(path, layout, area, ground, risers, osm_plan):
             "pass": bool(faces.min() > -1e-6) and abs(float(faces.sum()) / area.area - 1) <= TILING_TOL,
         },
         "osm_outlines": {"features": len(outlines), "min_iou": round(worst, 3), "threshold": OSM_IOU, "pass": worst >= OSM_IOU},
-        "risers": {"flights": len(risers), "out_of_range_m": bad, "range_m": RISER_M, "pass": not bad},
+        "risers": check_flights(ground, flights),
         "budget": {
             "nodes": len(data),
             "triangles": triangles,
@@ -510,7 +558,7 @@ def check(path, layout, area, ground, risers, osm_plan):
 
 
 def check_shrubs(plants, painted, ground, crossings, radius):
-    """shrubs.bin read back: every plant whole on planted ground and at least the player's radius from OSM's walkways, its base on the ground surface."""
+    """shrubs.bin read back: every plant whole on planted ground and at least the player's radius from the walkways, its base on the ground surface."""
     x, z, r = (plants[:, k].astype("float64") for k in (0, 2, 4))
     p = shapely.points(x, z)
     paved = shapely.union_all([g for f, g in painted if f["kind"] not in SOFT])
@@ -538,11 +586,11 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     slice_area = to_plan(shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"]))
     # Under the buildings too: the carved passages and CITE's walkway show the ground inside a footprint.
     area = modelled(layout, slice_area)
-    ground, crossings, footprints = Ground(tpos, ttri, area), walkways(osm, area), to_plan(terrain.footprints_2952(osm_path))
+    ground, crossings, footprints = Ground(tpos, ttri, area), walkways(osm, layout, area), to_plan(terrain.footprints_2952(osm_path))
     outside = shapely.difference(slice_area, shapely.union(footprints, to_plan(buildings.construction(osm))))
     lidar = buildings.load_lidar(hrdem_dir)
     height = lambda pts: canopy(*lidar, pts)
-    meshes, painted, risers, plants = build(layout, area, ground, height, footprints, crossings, player["radius_m"], outside)
+    meshes, painted, flights, plants = build(layout, area, ground, height, footprints, crossings, player["radius_m"], outside)
     pngs, nodes = {}, []
     for name, mesh in meshes.items():
         rgb, roughness, tex = MATERIALS[name]
@@ -566,7 +614,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     glb.write(path, nodes, GENERATOR, textures=pngs, quantize=True)
     x, z, h, r = plants.T
     instances.write(bin_path, x, ground.height(x, z) + LIFT_M, z, h, r)
-    checks = check(path, layout, area, ground, risers, lambda ref: to_plan(buildings.from_lonlat(osmgeom.way_geom(osm, ref.split("/")[1])[0])))
+    checks = check(path, layout, area, ground, flights, lambda ref: to_plan(buildings.from_lonlat(osmgeom.way_geom(osm, ref.split("/")[1])[0])))
     shrub_checks = check_shrubs(instances.read(bin_path), painted, ground, crossings, player["radius_m"])
     plan_m2 = lambda s: round(sum(g.area for f, g in painted if status(f) == s), 1)
     file = lambda p: {"file": os.path.basename(p), "bytes": os.path.getsize(p), "sha256": fetch.sha256([p])}
@@ -577,7 +625,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
         "contents": "render-only ground along the K/CITE walk; its curbs, walls, seating and stair ramps are also in collision.glb",
         "plan_m2": {"verified": plan_m2("verified"), "estimated": plan_m2("estimated")},
         "features": {f["id"]: {"kind": f["kind"], "plan": status(f), "evidence": f["evidence"]} for f in layout["features"]},
-        "risers_m": {k: round(v, 3) for k, v in risers.items()},
+        "risers_m": {k: round(float(np.diff(f.tops[:, 1]).mean()), 3) for k, f in flights.items()},
         "glb": file(path),
         "checks": checks,
     }

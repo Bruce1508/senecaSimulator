@@ -289,6 +289,14 @@ export function forest(records: Float32Array): Group {
   return group;
 }
 
+/** The geometry narrowed so that no vertex is more than 1 from its axis: a plant stays inside its recorded radius. */
+function withinRadius(geometry: BufferGeometry): BufferGeometry {
+  const at = geometry.getAttribute("position");
+  let reach = 1;
+  for (let i = 0; i < at.count; i++) reach = Math.max(reach, Math.hypot(at.getX(i), at.getZ(i)));
+  return geometry.scale(1 / reach, 1, 1 / reach);
+}
+
 /** A plant no wider than this share of its height is a grass; the bake makes the rows' plants 0.45 of it. */
 const GRASS = 0.46;
 
@@ -298,9 +306,9 @@ export function shrubbery(records: Float32Array): Group {
   const group = new Group();
   group.name = "shrubs";
   return group.add(
-    planted(tuft(16, 21), records, [0xb8c078, 0xd0c88c, 0xa4b468], grass),
+    planted(withinRadius(tuft(16, 21)), records, [0xb8c078, 0xd0c88c, 0xa4b468], grass),
     planted(
-      foliage(DOME, 0, 22, 0.36, 22, [0, 0.6, 1]),
+      withinRadius(foliage(DOME, 0, 22, 0.36, 22, [0, 0.6, 1])),
       records,
       [0x86b25c, 0x9cc464, 0x74a256, 0xb4c868, 0x80a868, 0x9cb85c, 0x8cae60, 0xa8806a],
       (h, r) => !grass(h, r),

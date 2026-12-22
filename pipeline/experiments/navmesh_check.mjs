@@ -32,6 +32,7 @@ function readCollision(buf) {
   return out;
 }
 
+const LEG_END_M = 0.1;
 const sceneBuf = fs.readFileSync(scenePath), glbBuf = fs.readFileSync(glbPath);
 const s = JSON.parse(sceneBuf);
 const [pos, idx] = readCollision(glbBuf);
@@ -43,14 +44,19 @@ if (res.success) {
   const q = new NavMeshQuery(res.navMesh);
   const v = ([x, y, z]) => ({ x, y, z });
   const he = { x: 2, y: 4, z: 2 };
-  // One path through the points in order; it stops at the first leg that fails.
+  // One path through the points in order; it stops at the first leg that fails. Recast calls a partial leg a success, so a leg must end where it was sent.
   const through = points => {
     const at = points.map(p => q.findClosestPoint(v(p), { halfExtents: he }));
     const out = { success: true, path: [] };
     for (let i = 1; i < at.length; i++) {
       const leg = q.computePath(at[i - 1].point, at[i].point, { halfExtents: he, maxPathPolys: 2048, maxStraightPathPoints: 2048 });
       out.path.push(...leg.path.slice(i === 1 ? 0 : 1).map(p => [p.x, p.y, p.z]));
-      if (!leg.success) return { ...out, success: false, error: `leg ${i}: ${leg.error?.name}` };
+      const fail = error => ({ ...out, success: false, error: `leg ${i}: ${error}` });
+      if (!leg.success) return fail(leg.error?.name);
+      const [end, to, asked] = [leg.path.at(-1), at[i].point, points[i]];
+      const moved = Math.hypot(to.x - asked[0], to.z - asked[2]), short = Math.hypot(end.x - to.x, end.y - to.y, end.z - to.z);
+      if (moved > s.snap_m) return fail(`point ${i} is ${moved.toFixed(2)} m off the navmesh`);
+      if (short > LEG_END_M) return fail(`ends ${short.toFixed(2)} m short of point ${i}`);
     }
     return out;
   };

@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 
+import numpy as np
 import pytest
 import shapely
 
@@ -10,6 +11,7 @@ import collision
 import glb
 import ground
 import navcheck
+import navscene
 
 PIPE = os.path.join(os.path.dirname(__file__), "..")
 FIX = os.path.join(PIPE, "tests", "fixtures", "navslice")
@@ -30,13 +32,42 @@ def test_slice_route_passes_on_baked_collision(baked):
         assert k["construction_m"] == 0 and k["building_m"] == 0 and k["endpoint_error_m"] <= 1.0
 
 
-def test_the_route_follows_the_mapped_walkways_not_the_shortest_line(baked):
-    """The shortest path cut across lawns and beds, 147 m of it outside the modelled ground; a visitor walks the paths OSM maps."""
+def test_the_route_stays_on_the_paving_that_osms_line_leaves(baked):
+    """The recorded route crossed 32.6 m of planting beds: OSM's centreline lies up to 4 m beside the concrete the orthophoto shows (S3)."""
     out = baked / "processed"
     k = json.load(open(out / "navcheck.json"))["k_cite"]
     route = shapely.LineString(json.load(open(out / "crossval.json"))["slice"]["geometry_2952"]["route"])
     off = shapely.distance(route, shapely.points(shapely.segmentize(shapely.LineString(k["path_2952"]), 1.0).coords)).max()
-    assert off < 1.0 and k["length_m"] > 0.97 * route.length, f"the path leaves OSM's walkways by {off:.2f} m"
+    assert off < 5.0 and k["length_m"] > 0.97 * route.length, f"the path takes other walkways than OSM's route: {off:.2f} m away"
+    layout, area = json.load(open(ground.LAYOUT)), json.load(open(out / "crossval.json"))["slice"]["geometry_2952"]["envelope"]
+    assert k["off_paving_m"] == 0, f"{k['off_paving_m']} m of the route is on lawn or planting"
+    assert navcheck.off_paving(route, layout, ground.to_plan(shapely.Polygon(area))) > 20, "the check must see OSM's own line cross the beds"
+
+
+def test_a_leg_that_stops_short_of_its_via_point_fails(tmp_path):
+    """Recast calls a partial leg a success; the next leg then started at the unreached point and the gap became a straight line (S2)."""
+    quad = lambda *q: np.array(q, "float64")
+    top, (x0, x1, z0, z1) = 1.0, (17, 23, -0.01, 14)
+    faces = [
+        quad([0, 0, 0], [0, 0, 20], [40, 0, 20], [40, 0, 0]),
+        quad([x0, top, z0], [x0, top, z1], [x1, top, z1], [x1, top, z0]),
+        quad([x0, 0, z0], [x0, 0, z1], [x0, top, z1], [x0, top, z0]),
+        quad([x1, 0, z1], [x1, 0, z0], [x1, top, z0], [x1, top, z1]),
+        quad([x0, 0, z1], [x1, 0, z1], [x1, top, z1], [x0, top, z1]),
+    ]
+    tri = np.concatenate([np.array([[0, 1, 2], [0, 2, 3]]) + 4 * k for k in range(len(faces))])
+    glb.write(tmp_path / "c.glb", [("collision", np.concatenate(faces), tri, {}, None)], "test")
+    scene = {"recast": navscene.recast_config(json.load(open(AGENT))), "snap_m": 1.0, "start": [2, 0, 5], "target": [38, 0, 5]}
+
+    def walk(*via):
+        json.dump(scene | {"via": via}, open(tmp_path / "s.json", "w"))
+        recast(tmp_path / "s.json", tmp_path / "c.glb", tmp_path / "p.json")
+        return json.load(open(tmp_path / "p.json"))["walkways"]
+
+    assert walk([20, 0, 17])["success"], "a point on the open side is reached"
+    on_block, beyond = walk([20, top, 5]), walk([20, 0, 21.5])
+    assert not on_block["success"] and "short of point 1" in on_block["error"], on_block
+    assert not beyond["success"] and "off the navmesh" in beyond["error"], beyond
 
 
 def test_the_route_stays_on_the_modelled_ground(baked):
