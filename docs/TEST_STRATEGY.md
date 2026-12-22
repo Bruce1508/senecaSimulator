@@ -8,7 +8,7 @@ The rule: a measured claim or a fixed bug leaves an automated check. Each failur
 | Navigation | pytest + Node Recast (`make navcheck`) | Complete path; endpoint ≤ 1 m; 0 m in construction; 0 m in solid buildings; agent ≥ player dimensions | CI, on every bake |
 | Contracts | pytest (JSON Schema) + Vitest (type guard) | The same `manifest.example.json` fixture passes both; an unknown major version is refused | CI |
 | Runtime units | Vitest | Fixed-step accumulator (at most 5 steps, excess dropped), interpolation between the last two states, per-step input sampling, replay determinism (M7); controller on synthetic meshes (below), world-frame formula | CI |
-| End-to-end | Playwright (Chromium headless, WebKit locally) | Loads the synthetic world `contracts/fixtures/synthetic/` with 0 console errors, playable ≤ 5 s at 50 Mbit/s, screenshot uploaded by CI; refuses schema major 2, a foreign frame and an edited GLB with a visible error (M6); a click enters walk mode without moving the view, W moves it, Escape returns to orbit, and an orbit drag stays in orbit (M7); recorded input reaches the goal; never inside the fence or solids; attribution lists every manifest source; screenshot | CI (Chromium); WebKit before release |
+| End-to-end | Playwright (Chromium headless, WebKit locally) | Loads the synthetic world `contracts/fixtures/synthetic/` with 0 console errors, playable ≤ 5 s at 50 Mbit/s, screenshot uploaded by CI; refuses schema major 2, a foreign frame and an edited GLB with a visible error (M6); a click on the ground enters walk mode at the player's eye, W moves it, Escape returns to orbit, and an orbit drag or a click on the sky stays in orbit (M7, M8); refuses an edited `collision.glb` and a manifest without a collision asset (M8); recorded input reaches the goal; never inside the fence or solids; attribution lists every manifest source; screenshot | CI (Chromium); WebKit before release |
 | Performance | Playwright local script | [PERFORMANCE_BUDGET.md](PERFORMANCE_BUDGET.md) | Local M-series, at milestones |
 
 ## Controller cases (Vitest, synthetic geometry)
@@ -25,6 +25,10 @@ The rule: a measured claim or a fixed bug leaves an automated check. Each failur
 | Slab at 1.70 m | Blocked |
 | Fence 2.5 m | Never crossed by a 10 s push at run speed |
 | Drop 0.3 m while walking | Stays grounded (snap) |
+| Wall at 45° to the heading | Slides along it |
+| Fall at 55 m/s onto a zero-thickness roof | Stops on it, from 24 start heights |
+
+The cases live in `web/src/sim.test.ts`, on meshes built by `web/src/testworld.ts`. Each guard has been removed in turn (step limit, slope limit, wall push, sub-moves, wedge refusal, ground snap, step lookahead) and each removal failed at least one case.
 
 ## Navigation regressions (in `pipeline/tests/test_navscene.py` and `test_navcheck.py`)
 - A path made only of the goal point, or starting near the goal, is rejected; a path needs 2 distinct points and must start within `start_error_m` of spawn (N-01).

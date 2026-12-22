@@ -28,7 +28,7 @@ See [DATA_PIPELINE.md](DATA_PIPELINE.md). It promotes the validated research cod
 See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per world version, with semver `schema`. The loader refuses an unknown major version.
 
 ## 4. Scene management and loading
-- One `World` module (`web/src/world.ts`, M6): it fetches the manifest, refuses one `isManifest` rejects, checks each render GLB's size and sha256 against it, and loads them with `GLTFLoader`. `MeshoptDecoder` (it ships with three) joins when stage 11 compresses the GLBs (D-17). M8 adds one `MeshBVH` over the collision mesh.
+- One `World` module (`web/src/world.ts`, M6): it fetches the manifest, refuses one `isManifest` rejects, checks each GLB's size and sha256 against it, and loads them with `GLTFLoader`. It refuses a manifest with no render or no collision asset. `MeshoptDecoder` (it ships with three) joins when stage 11 compresses the GLBs (D-17). It builds one `MeshBVH` over the collision GLB (`StaticGeometryGenerator`, positions only; timed as the `bvh` measure, M8).
 - Scenes are plain functions (`loadSlice()`), not a scene graph framework. There are two states, `loading` and `playing`; the completion card is an overlay.
 - No streaming in milestone 1: the slice is one load, under 15 MB compressed.
 
@@ -37,20 +37,20 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 - Rendering interpolates the camera between the last two simulated poses, `alpha = acc/dt`.
 - Input is sampled into one input frame per step (`web/src/input.ts`): held keys are the same for every step of a frame, and the mouse movement goes to the frame's first step only, so a frame that runs several steps turns the view once. A recording is the JSON array of these per-step frames.
 - Pure functions `step(state, input, dt, world)` make the loop deterministic under a recorded input stream, which Vitest and Playwright both replay. Because inputs are per step, the final state does not depend on frame timing (Vitest, M7).
-- `web/src/loop.ts` owns the accumulator and the page's only `requestAnimationFrame`; `web/src/sim.ts` holds `step` and `interpolate`. Until the capsule controller (M8), `step` moves the eye along the view direction without collision: a click (not a drag) on the orbit view walks from that exact pose, and Escape returns to orbit. The orbit view renders on demand; the loop renders only while walking.
+- `web/src/loop.ts` owns the accumulator and the page's only `requestAnimationFrame`; `web/src/sim.ts` holds `step` and `interpolate`. `step` runs the capsule controller (§6–7, M8). A click (not a drag) on walkable ground (a collision hit with normal y ≥ cos 40°) puts the player's feet there, facing the orbit camera's heading; a click on the sky or a wall stays in orbit, and Escape returns to orbit. The orbit view renders on demand; the loop renders only while walking.
 
 ## 6. First-person controller
 - A custom capsule: radius 0.30 m, height 1.75 m, eye 1.62 m (from `agent.json`).
 - Walk 1.4 m/s, run 3.0 m/s, gravity 9.81 m/s².
-- Ground acceleration and friction tuned in one constants file.
+- Speeds apply at once, with no acceleration or friction; the constants live in `web/src/sim.ts`. Fall speed is capped at 55 m/s.
 - Mouse look via Pointer Lock. Escape pauses.
 - No physics engine. The reference studied in research shipped without one, and three-mesh-bvh `shapecast` already gives capsule–triangle contacts. Revisit only if rigid-body props become a requirement ([DECISIONS.md](DECISIONS.md) D-04).
 
 ## 7. Collision, slopes, stairs, passages, fences
 - **Collision mesh.** A separate, merged, simplified GLB: terrain, building prisms, fence walls and passage roofs. Nothing decorative collides.
-- **Resolution.** Per step: sweep, push out of every intersecting triangle along its normal (three-mesh-bvh character-controller pattern), up to 4 iterations.
-- **Slopes.** A surface is ground if its normal y ≥ cos 40°. Steeper contacts slide.
-- **Steps.** Climb ≤ 0.35 m by casting the capsule up, forward, then down. OSM `steps` are baked as ramps in collision, while their visuals stay stepped. The slice route is step-free (measured).
+- **Resolution.** Each step's move is split into sub-moves of at most half the radius, so a 55 m/s fall cannot pass a zero-thickness roof. After each sub-move, `shapecast` collects the triangles within the radius, and the capsule is pushed out of the deepest first, re-measured after each push, in up to 4 passes (the three-mesh-bvh character-controller pattern). Deepest first stops the shared edge of two coplanar triangles from pushing sideways. A sub-move that still overlaps by more than 1 mm is refused, so the capsule cannot squeeze between opposite walls.
+- **Slopes.** A surface is ground if its normal y ≥ cos 40°; a ground contact pushes straight up, so the player does not creep down a walkable slope. A steeper contact pushes only horizontally, so it acts as a wall and the player slides down it.
+- **Steps.** When a grounded move is blocked or leaves the ground, climb ≤ 0.35 m by moving the capsule up by the step height, forward by the move plus one radius, then down; the rise must land on ground. OSM `steps` are baked as ramps in collision, while their visuals stay stepped. The slice route is step-free (measured).
 - **Ground snap.** Down to 0.4 m while walking, so slopes and kerbs don't cause floating.
 - **Passages.** Geometry decides, not code:
   - a tagged passage (`tunnel=building_passage`, `covered=yes`, `indoor=yes`) is carved from the footprint as a corridor (width from `width`, else 3.0 m);

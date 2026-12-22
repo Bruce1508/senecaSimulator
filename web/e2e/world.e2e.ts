@@ -75,6 +75,26 @@ const refusals: [string, string, (body: Uint8Array) => string | Uint8Array, stri
     },
     "terrain.glb is not the file manifest.json lists",
   ],
+  [
+    "an edited collision.glb",
+    "collision.glb",
+    (b) => {
+      b.set([(b.at(-1) ?? 0) ^ 0xff], b.length - 1);
+      return b;
+    },
+    "collision.glb is not the file manifest.json lists",
+  ],
+  [
+    "a manifest without a collision asset",
+    "manifest.json",
+    (b) => {
+      const manifest = JSON.parse(new TextDecoder().decode(b));
+      return withJson(b, {
+        assets: manifest.assets.filter((a: { role: string }) => a.role !== "collision"),
+      });
+    },
+    "manifest.json lists no collision asset",
+  ],
 ];
 
 function withJson(body: Uint8Array, change: object): string {
@@ -132,7 +152,9 @@ for (const [name, script, message, expectedErrors] of environments) {
   });
 }
 
-test("a click enters walk mode, W walks the view, Escape returns to orbit", async ({ page }) => {
+test("a click on the ground walks from there, W walks the view, Escape returns to orbit", async ({
+  page,
+}) => {
   const seen = record(page);
   const body = page.locator("body");
   const canvas = page.locator("canvas");
@@ -156,7 +178,7 @@ test("a click enters walk mode, W walks the view, Escape returns to orbit", asyn
   await canvas.click();
   await expect(body).toHaveAttribute("data-mode", "walk");
   const before = await settled();
-  expect(before.equals(orbit), "entering walk mode must not move the view").toBe(true);
+  expect(before.equals(orbit), "the view must move down to the player's eye").toBe(false);
 
   await page.keyboard.down("KeyW");
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
@@ -165,6 +187,16 @@ test("a click enters walk mode, W walks the view, Escape returns to orbit", asyn
   expect(walked.equals(before)).toBe(false);
 
   await page.keyboard.press("Escape");
+  await expect(body).toHaveAttribute("data-mode", "orbit");
+  expect(seen.errors).toEqual([]);
+});
+
+test("a click on the sky stays in orbit mode", async ({ page }) => {
+  const seen = record(page);
+  const body = page.locator("body");
+  await page.goto("/");
+  await expect(body).toHaveAttribute("data-state", "playing");
+  await page.locator("canvas").click({ position: { x: 400, y: 5 } });
   await expect(body).toHaveAttribute("data-mode", "orbit");
   expect(seen.errors).toEqual([]);
 });
