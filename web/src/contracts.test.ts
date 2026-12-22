@@ -3,6 +3,9 @@ import example from "../../contracts/fixtures/manifest.example.json";
 import { isManifest } from "./contracts";
 
 const asset = example.assets[0];
+const fence = example.fences[0];
+const gameplay = example.gameplay;
+const passage = gameplay.passages[0];
 
 test("accepts the committed example manifest", () => {
   expect(isManifest(example)).toBe(true);
@@ -10,6 +13,10 @@ test("accepts the committed example manifest", () => {
 
 test("accepts a later minor or patch of schema major 1", () => {
   expect(isManifest({ ...example, schema: "1.4.2" })).toBe(true);
+});
+
+test("accepts a manifest without a gameplay block (schema 1.0, the synthetic fixture)", () => {
+  expect(isManifest({ ...example, gameplay: undefined })).toBe(true);
 });
 
 test.each([
@@ -34,6 +41,35 @@ test.each([
   ["an asset without sources", { ...example, assets: [{ ...asset, sources: [] }] }],
   ["an unknown asset role", { ...example, assets: [{ ...asset, role: "audio" }] }],
   ["bounds of two values", { ...example, bounds: { ...example.bounds, min: [0, 0] } }],
+  ["no fences", { ...example, fences: undefined }],
+  ["a fence of one point", { ...example, fences: [{ ...fence, polyline: [[0, 0]] }] }],
+  [
+    "a spawn without an OSM node",
+    { ...example, gameplay: { ...gameplay, spawn: { ...gameplay.spawn, osm_node: "" } } },
+  ],
+  [
+    "a goal of two values",
+    { ...example, gameplay: { ...gameplay, goal: { ...gameplay.goal, position: [0, 0] } } },
+  ],
+  [
+    "a passage of one point",
+    {
+      ...example,
+      gameplay: { ...gameplay, passages: [{ ...passage, centreline: [[0, 0]] }] },
+    },
+  ],
+  [
+    "a passage of no width",
+    { ...example, gameplay: { ...gameplay, passages: [{ ...passage, width_m: 0 }] } },
+  ],
+  ["gameplay without acceptance", { ...example, gameplay: { ...gameplay, acceptance: undefined } }],
+  [
+    "a negative tolerance",
+    {
+      ...example,
+      gameplay: { ...gameplay, acceptance: { ...gameplay.acceptance, clearance_tol_m: -1 } },
+    },
+  ],
 ])("refuses %s", (_, manifest) => {
   expect(isManifest(manifest)).toBe(false);
 });

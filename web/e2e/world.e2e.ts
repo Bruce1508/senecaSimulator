@@ -53,7 +53,7 @@ const FOREIGN_FRAME = {
   axes: "x=E,y=up,z=-N",
 };
 
-const refusals: [string, string, (body: Uint8Array) => string | Uint8Array, string][] = [
+const refusals: [string, string, (body: Buffer) => string | Buffer, string][] = [
   [
     "schema major 2",
     "manifest.json",

@@ -1,16 +1,38 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const url = "http://127.0.0.1:4317";
+const slice = "http://127.0.0.1:4318";
 
+// The synthetic fixture world (npm run build) for the world tests; the navslice fixture bake of `make slice`, or the
+// bake in SLICE_WORLD, built here with --mode slice, for the route test (M9).
 export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.ts",
   forbidOnly: true,
-  use: { baseURL: url },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: "npm run preview -- --host 127.0.0.1 --port 4317 --strictPort",
-    url,
-    reuseExistingServer: false,
-  },
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: "route.e2e.ts",
+      use: { ...devices["Desktop Chrome"], baseURL: url },
+    },
+    {
+      name: "slice",
+      testMatch: "route.e2e.ts",
+      use: { ...devices["Desktop Chrome"], baseURL: slice },
+    },
+  ],
+  webServer: [
+    {
+      command: "npm run preview -- --host 127.0.0.1 --port 4317 --strictPort",
+      url,
+      reuseExistingServer: false,
+    },
+    {
+      command:
+        "npm run build -- --mode slice --outDir dist-slice --emptyOutDir --logLevel warn && npm run preview -- --mode slice --outDir dist-slice --host 127.0.0.1 --port 4318 --strictPort",
+      url: slice,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
 });

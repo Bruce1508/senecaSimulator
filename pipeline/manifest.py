@@ -3,7 +3,8 @@
 python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <navcheck.json> <out_dir>
 
 Lists terrain.glb, buildings.glb and collision.glb from out_dir with their size, sha256 and source ids, the construction fence line, the player from
-agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). It refuses a
+agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). The gameplay
+block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route acceptance of agent.json. It refuses a
 GLB node that records other bake inputs than this run, a bake_report.json entry whose size or sha256 is not the GLB's, a failed bake check, a
 navcheck.json that failed or was computed on other inputs or another collision.glb, a source id missing from sources.json, and a manifest the
 schema rejects. world_version is the sha256 of the rest of the manifest, so a re-bake of the same
@@ -25,10 +26,11 @@ import buildings
 import collision
 import frame
 import glb
+import navscene
 import osmgeom
 import terrain
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts", "manifest.schema.json")
 ASSETS = (("terrain", "render"), ("buildings", "render"), ("collision", "collision"))
 
@@ -64,11 +66,29 @@ def fences(osm, crossval_path, height):
 
 
 def route_passed(navcheck_path, inputs):
+    """navcheck.json's spawn and goal, once it is shown to be computed on these inputs and passing."""
     r = json.load(open(navcheck_path))
     if r["inputs"] != inputs:
         raise ValueError(f"stale {navcheck_path}: not computed on this run's inputs and collision.glb; re-run make navcheck")
     if not r["k_cite"]["pass"]:
         raise ValueError(f"{navcheck_path}: the K/CITE route fails, so the world gets no manifest")
+    return r["gameplay"]
+
+
+def gameplay(route, osm, crossval_path, agent):
+    """Spawn and goal (world frame, mm), each carved passage's centreline inside its footprint (world x, z) and width, and the route acceptance."""
+    area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
+    passages = []
+    for wid, building, line in collision.walls(osm, area, agent["passage"])[1]:
+        width = navscene.passage_width(osm.ways[wid][1], agent["passage"]["default_width_m"])
+        for part in shapely.get_parts(line):
+            e, n = np.asarray(part.coords).T
+            x, _, z = frame.to_world(e, n, 0.0)
+            centreline = [[round(float(a), 3), round(float(b), 3)] for a, b in zip(x, z, strict=True)]
+            passages.append({"osm_way": wid, "building": building, "centreline": centreline, "width_m": width})
+    point = lambda p: {"osm_node": p["osm_node"], "position": [round(float(v), 3) for v in p["position"]]}
+    acceptance = {**agent["acceptance"], "clearance_tol_m": navscene.CLEARANCE_TOL_M}
+    return {"spawn": point(route["spawn"]), "goal": point(route["goal"]), "passages": passages, "acceptance": acceptance}
 
 
 def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck_path, out_dir):
@@ -76,18 +96,28 @@ def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck
     report = json.load(open(f"{out_dir}/bake_report.json"))
     agent = json.load(open(agent_path))
     assets, positions = zip(*(asset(out_dir, name, role, report, inputs) for name, role in ASSETS), strict=True)
-    route_passed(navcheck_path, {**inputs, "collision": next(a["sha256"] for a in assets if a["id"] == "collision")})
+    route = route_passed(navcheck_path, {**inputs, "collision": next(a["sha256"] for a in assets if a["id"] == "collision")})
     pins = {s["id"]: s for s in json.load(open(sources_path))}
     cited = sorted({s for a in assets for s in a["sources"]})
     missing = [s for s in cited if s not in pins]
     if missing:
         raise ValueError(f"source ids {missing} are not in {sources_path}")
     sources = [{k: pins[s][k] for k in ("id", "licence", "url", "sha256") if k in pins[s]} for s in cited]
-    return seal(agent["player"], assets, positions, fences(osmgeom.load(osm_path), crossval_path, agent["fence_height_m"]), inputs, sources)
+    osm = osmgeom.load(osm_path)
+    return seal(
+        agent["player"],
+        assets,
+        positions,
+        fences(osm, crossval_path, agent["fence_height_m"]),
+        inputs,
+        sources,
+        gameplay(route, osm, crossval_path, agent),
+    )
 
 
-def seal(player, assets, positions, fence_lines, inputs, sources):
-    """The manifest of these assets (positions: their vertices, for bounds), with world_version, the sha256 of the rest; refuses one the schema rejects."""
+def seal(player, assets, positions, fence_lines, inputs, sources, play=None):
+    """The manifest of these assets (positions: their vertices, for bounds), with world_version, the sha256 of the rest; refuses one the schema rejects.
+    play is the optional gameplay block; a world without one (the synthetic fixture) has no spawn or goal."""
     pos = np.concatenate(positions).astype("float64")
     manifest = {
         "schema": SCHEMA_VERSION,
@@ -99,6 +129,8 @@ def seal(player, assets, positions, fence_lines, inputs, sources):
         "inputs": inputs,
         "sources": sources,
     }
+    if play is not None:
+        manifest["gameplay"] = play
     manifest["world_version"] = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:16]
     jsonschema.validate(manifest, json.load(open(SCHEMA)))
     return manifest
@@ -107,7 +139,15 @@ def seal(player, assets, positions, fence_lines, inputs, sources):
 def main(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck_path, out_dir):
     manifest = build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck_path, out_dir)
     json.dump(manifest, open(f"{out_dir}/manifest.json", "w"), indent=1)
-    print("manifest", manifest["world_version"], {a["id"]: a["sha256"][:12] for a in manifest["assets"]}, "fences", len(manifest["fences"]))
+    print(
+        "manifest",
+        manifest["world_version"],
+        {a["id"]: a["sha256"][:12] for a in manifest["assets"]},
+        "fences",
+        len(manifest["fences"]),
+        "passages",
+        len(manifest["gameplay"]["passages"]),
+    )
     return 0
 
 

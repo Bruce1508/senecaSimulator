@@ -39,6 +39,14 @@ def carves(wid, tags, mode, inferred):
     return is_passage(tags) or (mode == "tagged+inferred" and wid in inferred)
 
 
+def passage_width(tags, width_default):
+    """A passage way's corridor width: its OSM width tag in metres, else agent.json's passage default."""
+    try:
+        return float(str(tags.get("width", "")).split()[0])
+    except (ValueError, IndexError):
+        return width_default
+
+
 def corridors(building, ways, width_default):
     """Walkable corridor polygons through a footprint, one per passage way, extended 1 m past the walls."""
     out = []
@@ -46,11 +54,7 @@ def corridors(building, ways, width_default):
         inside = line.intersection(building.buffer(1.0))
         if inside.length <= 0:
             continue
-        try:
-            w = float(str(tags.get("width", "")).split()[0])
-        except (ValueError, IndexError):
-            w = width_default
-        out.append(inside.buffer(w / 2, cap_style="flat"))
+        out.append(inside.buffer(passage_width(tags, width_default) / 2, cap_style="flat"))
     return unary_union(out) if out else None
 
 

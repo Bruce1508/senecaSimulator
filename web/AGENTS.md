@@ -8,9 +8,10 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 |---|---|
 | `npm ci` | Install exactly what `package-lock.json` pins |
 | `npm run dev` | Vite dev server on the real bake, `../data/processed/k_cite/` (`--mode bake`); `npx vite` serves the synthetic fixture world instead |
-| `npm run verify` | typecheck → `biome check` → Vitest → `vite build` → Playwright, which is what CI runs |
+| `npm run verify` | typecheck → `biome check` → Vitest → `vite build` → Playwright, which is what CI runs. The route tests need the slice world: run `make slice` from the root first (`make verify-web` does) |
 | `npm run format` | Apply Biome formatting and safe fixes |
-| `npm run e2e` | Playwright against the **production build** through `vite preview` on port 4317; run `npm run build` first. The build ships the world in Vite's `publicDir`: the committed fixture `../contracts/fixtures/synthetic/`, or the bake with `npm run build -- --mode bake` |
+| `npm run e2e` | Playwright against the **production build** through `vite preview` on port 4317; run `npm run build` first. The build ships the world in Vite's `publicDir`: the committed fixture `../contracts/fixtures/synthetic/`, or the bake with `npm run build -- --mode bake`. The `slice` project builds `dist-slice/` with `--mode slice` (the `make slice` bake, or `SLICE_WORLD=<dir>`) and serves it on port 4318 |
+| `SLICE_WORLD=../data/processed/k_cite npx vitest run src/route.test.ts` and `… npx playwright test --project slice` | The route tests on the real bake instead of the fixture bake |
 
 Add dependencies with `npm install --save-exact <pkg>@<version>` and commit `package-lock.json`.
 
