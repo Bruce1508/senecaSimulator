@@ -33,8 +33,10 @@ navcheck: $(EXP)/node_modules
 bake: $(EXP)/node_modules
 	$(PY) terrain.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/terrain.glb $(OUT)/k_cite/bake_report.json terrain
-	$(PY) buildings.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite
+	$(PY) buildings.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/buildings.glb $(OUT)/k_cite/bake_report.json buildings
+	$(PY) collision.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(OUT)/k_cite
+	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/collision.glb $(OUT)/k_cite/bake_report.json collision
 
 preview: $(EXP)/node_modules
 	$(PY) build_preview.py preview_template.html $(OUT)/preview.json $(OUT)/audit.json $(OUT)/preview_extra.json $(THREE)/build/three.module.js $(THREE)/examples/jsm/controls/OrbitControls.js $(OUT)/CAMPUS_PREVIEW.html

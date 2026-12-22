@@ -1,0 +1,204 @@
+"""Stages 6 and 7: the construction fence, and collision.glb, the merged collision mesh, checked by casting segments into it.
+
+python -I collision.py <campus.osm> <crossval.json> <agent.json> <out_dir>
+
+Reads terrain.glb and buildings.glb (passages already carved) from out_dir. The fence is a FENCE_T_M wall along the construction-site boundary inside
+the slice, fence_height_m (agent.json) above the terrain and SKIRT_M below it. collision.glb is one node, positions and indices only. Its checks
+read it back and cast segments into it:
+- passages: across each carved passage, 2 x navmesh erosion + 0.2 m is clear at the player's heights, and nothing within player height + 0.5 m of the floor;
+- fence: segments across the site boundary, from SEAM_M up to fence height - 0.1 m, are all blocked;
+- seam: a segment SEAM_M above the ground across every building wall is blocked, so the capsule cannot pass under a wall.
+Fence and seam segments are cast at the buildings and fence only: on a slope the terrain itself would block them and hide a gap.
+The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
+"""
+
+import hashlib
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np
+import shapely
+
+import buildings
+import frame
+import glb
+import navscene
+import osmgeom
+import terrain
+
+FENCE_T_M = 0.2
+SAMPLE_M = 1.0
+PASSAGE_SAMPLE_M = 0.5
+SEAM_M = 0.05
+SEAM_HALF_M = 0.3
+
+
+def ground_of(pos, tri):
+    """CGVD2013 height of the terrain mesh at EPSG:2952 points; a point off the mesh raises."""
+
+    def h(e, n):
+        x, _, z = frame.to_world(np.atleast_1d(np.asarray(e, "float64")), np.atleast_1d(np.asarray(n, "float64")), 0.0)
+        idx, y = terrain.surface(pos, tri, x, z)
+        if len(idx) != len(x):
+            raise ValueError("a point lies outside the terrain mesh")
+        out = np.empty(len(x))
+        out[idx] = y
+        return frame.from_world(0.0, out, 0.0)[2]
+
+    return h
+
+
+def fence(sites, area, ground, height):
+    """The site boundary inside area, densified to SAMPLE_M, and its wall mesh following the terrain."""
+    lines = shapely.segmentize(sites.boundary.intersection(area), SAMPLE_M)
+    wall = buildings.polygons(lines.buffer(FENCE_T_M / 2, cap_style="flat", join_style="mitre").intersection(area))
+    if wall.is_empty:
+        return lines, np.zeros((0, 3), "<f4"), np.zeros((0, 3), "<u4")
+    return lines, *buildings.prism(wall, lambda e, n: ground(e, n) - buildings.SKIRT_M, lambda e, n: ground(e, n) + height)
+
+
+def hits(pos, tri, p0, p1):
+    """Whether each world segment p0[i] -> p1[i] crosses a triangle (Moller-Trumbore on candidates from a plan-view tree)."""
+    v = pos[tri].astype("float64")
+    lo, hi = v.min(1), v.max(1)
+    tree = shapely.STRtree(shapely.box(lo[:, 0], lo[:, 2], hi[:, 0], hi[:, 2]))
+    slo, shi = np.minimum(p0, p1), np.maximum(p0, p1)
+    si, ti = tree.query(shapely.box(slo[:, 0], slo[:, 2], shi[:, 0], shi[:, 2]))
+    d, a = p1[si] - p0[si], v[ti, 0]
+    e1, e2 = v[ti, 1] - a, v[ti, 2] - a
+    pv = np.cross(d, e2)
+    det = (e1 * pv).sum(1)
+    s = p0[si] - a
+    q = np.cross(s, e1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        u, w, t = (s * pv).sum(1) / det, (d * q).sum(1) / det, (e2 * q).sum(1) / det
+        hit = (np.abs(det) > 1e-12) & (u >= 0) & (w >= 0) & (u + w <= 1) & (t >= 0) & (t <= 1)
+    out = np.zeros(len(p0), bool)
+    out[si[hit]] = True
+    return out
+
+
+def across(lines, step):
+    """Points every step along each line (none within step / 2 of an end) and unit normals, in EPSG:2952."""
+    pts, nrm = [], []
+    for line in shapely.get_parts(shapely.line_merge(lines) if lines.geom_type == "MultiLineString" else lines):
+        if line.geom_type != "LineString" or line.length < step:
+            continue
+        d = np.arange(step / 2, line.length - step / 2 + 1e-9, step)
+        p = shapely.get_coordinates(line.interpolate(d))
+        t = shapely.get_coordinates(line.interpolate(np.minimum(d + 0.05, line.length))) - shapely.get_coordinates(line.interpolate(np.maximum(d - 0.05, 0)))
+        t /= np.linalg.norm(t, axis=1)[:, None]
+        pts.append(p)
+        nrm.append(np.c_[-t[:, 1], t[:, 0]])
+    return (np.concatenate(pts), np.concatenate(nrm)) if pts else (np.zeros((0, 2)), np.zeros((0, 2)))
+
+
+def segment(a, b, ha, hb):
+    """World endpoints of EPSG:2952 points a -> b at CGVD2013 heights ha -> hb."""
+    return np.stack(frame.to_world(a[:, 0], a[:, 1], ha), 1), np.stack(frame.to_world(b[:, 0], b[:, 1], hb), 1)
+
+
+def crossing(pos, tri, pts, nrm, half, h):
+    return hits(pos, tri, *segment(pts - half * nrm, pts + half * nrm, h, h))
+
+
+def check_fence(pos, tri, lines, ground, height):
+    pts, nrm = across(lines, SAMPLE_M)
+    heights = [SEAM_M, height / 2, height - 0.1]
+    blocked = np.zeros(0, bool)
+    if len(pts):
+        g = ground(pts[:, 0], pts[:, 1])
+        blocked = np.all([crossing(pos, tri, pts, nrm, 0.5, g + h) for h in heights], 0)
+    return {
+        "length_m": round(lines.length, 1),
+        "samples": len(pts),
+        "open": int((~blocked).sum()),
+        "heights_above_ground_m": heights,
+        "pass": bool(len(pts) and blocked.all()),
+    }
+
+
+def check_passages(pos, tri, carved, ground, agent):
+    """carved: [(way id, building node, centreline inside the footprint)]."""
+    p = agent["player"]
+    width = 2 * navscene.recast_config(agent)["walkableRadius"] * agent["navmesh"]["cs"] + 0.2
+    clearance = p["height_m"] + 0.5
+    rows = []
+    for wid, node, line in carved:
+        pts, nrm = across(line, PASSAGE_SAMPLE_M)
+        side = over = np.zeros(0, bool)
+        if len(pts):
+            g = ground(pts[:, 0], pts[:, 1])
+            side = np.any([crossing(pos, tri, pts, nrm, width / 2, g + h) for h in (p["step_height_m"] + 0.05, 1.0, p["height_m"])], 0)
+            over = hits(pos, tri, *segment(pts, pts, g + SEAM_M, g + clearance))
+        rows.append(
+            {
+                "way_id": wid,
+                "building": node,
+                "length_m": round(line.length, 2),
+                "samples": len(pts),
+                "side_blocked": int(side.sum()),
+                "overhead_blocked": int(over.sum()),
+            }
+        )
+    ok = [r["samples"] > 0 and r["side_blocked"] == 0 and r["overhead_blocked"] == 0 for r in rows]
+    return {"clear_width_m": round(width, 2), "clearance_m": round(clearance, 2), "carved": len(rows), "pass": bool(rows) and all(ok), "rows": rows}
+
+
+def check_seam(pos, tri, walls, ground):
+    pts, nrm = across(walls, SAMPLE_M)
+    blocked = np.zeros(0, bool)
+    if len(pts):
+        blocked = crossing(pos, tri, pts, nrm, SEAM_HALF_M, ground(pts[:, 0], pts[:, 1]) + SEAM_M)
+    return {"samples": len(pts), "open": int((~blocked).sum()), "above_ground_m": SEAM_M, "pass": bool(len(pts) and blocked.all())}
+
+
+def main(osm_path, crossval_path, agent_path, out_dir):
+    area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
+    agent = json.load(open(agent_path))
+    osm = osmgeom.load(osm_path)
+    _, tpos, ttri, _ = glb.read(f"{out_dir}/terrain.glb")[0]
+    nodes = glb.read(f"{out_dir}/buildings.glb")
+    ground = ground_of(tpos, ttri)
+    lines, fpos, ftri = fence(buildings.construction(osm), area, ground, agent["fence_height_m"])
+    pos, tri = buildings.merge([(tpos, ttri)] + [(p, t) for _, p, t, _ in nodes] + [(fpos, ftri)])
+    path = f"{out_dir}/collision.glb"
+    origin = [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H]
+    glb.write(
+        path, [("collision", pos, tri, {"crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": origin}, None)], "seneca-simulator pipeline/collision.py"
+    )
+    _, pos, tri, _ = glb.read(path)[0]
+    solid = tri[len(ttri) :]
+    ways = buildings.passage_ways(osm, area)
+    carved, walls = [], []
+    for i, poly, _, _ in buildings.footprints(osm, area):
+        cut = buildings.corridor(poly, ways, agent["passage"])
+        walls.append(poly if cut is None else poly.difference(cut))
+        carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in ways if cut is not None and line.intersects(poly)]
+    checks = {
+        "passages": check_passages(pos, tri, carved, ground, agent),
+        "fence": check_fence(pos, solid, lines, ground, agent["fence_height_m"]),
+        "seam": check_seam(pos, solid, shapely.union_all(walls).boundary, ground),
+    }
+    with open(path, "rb") as f:
+        sha = hashlib.file_digest(f, "sha256").hexdigest()
+    report_path = f"{out_dir}/bake_report.json"
+    report = json.load(open(report_path)) if os.path.exists(report_path) else {}
+    report["collision"] = {
+        "sources": ["osm", terrain.SOURCE],
+        "contents": "terrain, buildings with carved passages and their roof slabs, construction fence",
+        "fence": {"height_m": agent["fence_height_m"], "thickness_m": FENCE_T_M, "length_m": round(lines.length, 1)},
+        "mesh": {"vertex_count": len(pos), "triangles": len(tri)},
+        "glb": {"file": "collision.glb", "bytes": os.path.getsize(path), "sha256": sha},
+        "checks": checks,
+    }
+    json.dump(report, open(report_path, "w"), indent=1)
+    print("collision", report["collision"]["mesh"], {k: {a: v for a, v in c.items() if a != "rows"} for k, c in checks.items()})
+    return 0 if all(c["pass"] for c in checks.values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(*sys.argv[1:]))

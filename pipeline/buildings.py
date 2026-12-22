@@ -1,10 +1,12 @@
 """Stage 4, buildings: OSM footprints in the slice, split into roof tiers from the lidar DSM, extruded as buildings.glb and checked by G1, G2, G3 and G8.
 
-python -I buildings.py <campus.osm> <crossval.json> <hrdem_dir> <out_dir>
+python -I buildings.py <campus.osm> <crossval.json> <agent.json> <hrdem_dir> <out_dir>
 
 Footprints are OSM (EPSG:2952), clipped to the slice envelope. DSM pixels inside a footprint join one roof tier when neighbours differ by at most
 TIER_STEP_M; a tier under MIN_TIER_PX pixels joins the nearest larger one. A tier's roof is its DSM median, a building's base is the DTM p10 under
 its footprint (VALIDATION_REPORT §7), and its walls reach SKIRT_M below the lowest ground around it, so no gap opens under a wall on a slope.
+Stage 6, passages: a tagged public footway through a footprint (navscene.carves) cuts a corridor (navscene.corridors, agent.json passage) out of
+every tier, and a roof slab covers it from clearance_m above the highest ground under it.
 The checks read buildings.glb back. The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
 """
 
@@ -26,6 +28,7 @@ from scipy.sparse.csgraph import connected_components
 import conflicts
 import frame
 import glb
+import navscene
 import osmgeom
 import terrain
 
@@ -53,6 +56,15 @@ def load_lidar(hrdem_dir):
     if nodata is not None and ((dtm == nodata).any() or (dsm == nodata).any()):
         raise ValueError("the lidar window touches nodata")
     return dtm, dsm, T
+
+
+def from_lonlat(g):
+    return shapely.transform(g, lambda c: np.column_stack(frame.lonlat_to_bake(c[:, 0], c[:, 1])))
+
+
+def polygons(g):
+    """The polygon parts of g, unioned: drops the lines and points an overlay can leave."""
+    return shapely.union_all([p for p in shapely.get_parts(g) if p.geom_type == "Polygon"])
 
 
 def to_dtm(g):
@@ -110,16 +122,17 @@ def tiers(poly, dsm, T):
         parts.setdefault(int(v), []).append(shapely.geometry.shape(geom))
     out = []
     for v, gs in parts.items():
-        piece = to_bake(shapely.union_all(gs)).intersection(poly)
-        piece = shapely.union_all([p for p in shapely.get_parts(piece) if p.geom_type == "Polygon"])
+        piece = polygons(to_bake(shapely.union_all(gs)).intersection(poly))
         if not piece.is_empty:
             out.append((piece, float(np.median(z[inner & (label == v)]))))
     return out
 
 
-def prism(poly, bottom, top):
-    """Outward walls and an upward roof for an EPSG:2952 polygon between CGVD2013 heights bottom and top: world positions and triangles."""
+def prism(poly, bottom, top, floor=False):
+    """Outward walls, an upward roof and, with floor, a downward floor for an EPSG:2952 polygon between CGVD2013 heights bottom and top
+    (numbers, or functions of east and north arrays): world positions and triangles."""
     e, n, h, tri = [], [], [], []
+    at = lambda v, es, ns: v(es, ns) if callable(v) else np.full(len(es), float(v))
 
     def add(es, ns, hs, t):
         tri.append(np.asarray(t) + sum(len(x) for x in e))
@@ -136,39 +149,72 @@ def prism(poly, bottom, top):
             add(
                 np.c_[c[:, 0], d[:, 0], d[:, 0], c[:, 0]].ravel(),
                 np.c_[c[:, 1], d[:, 1], d[:, 1], c[:, 1]].ravel(),
-                np.tile([bottom, bottom, top, top], len(c)),
+                np.c_[at(bottom, c[:, 0], c[:, 1]), at(bottom, d[:, 0], d[:, 1]), at(top, d[:, 0], d[:, 1]), at(top, c[:, 0], c[:, 1])].ravel(),
                 np.r_[k + [0, 1, 2], k + [0, 2, 3]],
             )
         t = shapely.get_coordinates(shapely.get_parts(shapely.constrained_delaunay_triangles(p))).reshape(-1, 4, 2)[:, :3]
         cw = (t[:, 1, 0] - t[:, 0, 0]) * (t[:, 2, 1] - t[:, 0, 1]) - (t[:, 1, 1] - t[:, 0, 1]) * (t[:, 2, 0] - t[:, 0, 0]) < 0
         t[cw] = t[cw][:, ::-1]
-        add(t[:, :, 0].ravel(), t[:, :, 1].ravel(), np.full(t.size // 2, top), np.arange(t.size // 2).reshape(-1, 3))
+        te, tn = t[:, :, 0].ravel(), t[:, :, 1].ravel()
+        add(te, tn, at(top, te, tn), np.arange(t.size // 2).reshape(-1, 3))
+        if floor:
+            add(te, tn, at(bottom, te, tn), np.arange(t.size // 2).reshape(-1, 3)[:, ::-1])
     x, y, z = frame.to_world(np.concatenate(e), np.concatenate(n), np.concatenate(h))
     return np.stack([x, y, z], 1).astype("<f4"), np.concatenate([t.reshape(-1, 3) for t in tri]).astype("<u4")
 
 
-def building(poly, dtm, dsm, T):
-    """Roof tiers, base, wall bottom and mesh of one footprint."""
+def passage_ways(osm, area):
+    """[(way id, EPSG:2952 line, tags)] for footways that reach area and may be carved: tagged passages open to the public (navscene.carves)."""
+    out = []
+    for wid, (_, tags) in osm.ways.items():
+        if tags.get("highway") in navscene.WALK and navscene.carves(wid, tags, "tagged", set()):
+            line, _ = osmgeom.way_geom(osm, wid)
+            if line is not None and line.geom_type == "LineString" and from_lonlat(line).intersects(area):
+                out.append((wid, from_lonlat(line), tags))
+    return out
+
+
+def corridor(poly, ways, passage):
+    """The passage corridors through a footprint, or None; passage is agent.json's passage block."""
+    mine = [(line, tags) for _, line, tags in ways if line.intersects(poly)]
+    return polygons(navscene.corridors(poly, mine, passage["default_width_m"])) if mine else None
+
+
+def merge(parts):
+    """One positions array and one index array from [(positions, triangles)]."""
+    offsets = np.cumsum([0] + [len(p) for p, _ in parts])
+    pos = np.concatenate([p for p, _ in parts]).astype("<f4")
+    return pos, np.concatenate([t.astype("int64") + o for (_, t), o in zip(parts, offsets, strict=False)]).astype("<u4")
+
+
+def building(poly, dtm, dsm, T, ways=(), passage=None):
+    """Roof tiers, base, wall bottom, carved passage and mesh of one footprint."""
     base = float(np.percentile(dtm[core(poly, T, dtm.shape)], 10))
     bottom = float(dtm[ndimage.binary_dilation(raster(poly, T, dtm.shape, all_touched=True))].min()) - SKIRT_M
     ts = tiers(poly, dsm, T)
-    meshes = [prism(p, bottom, top) for p, top in ts]
-    offsets = np.cumsum([0] + [len(m[0]) for m in meshes])
-    pos = np.concatenate([m[0] for m in meshes])
-    tri = np.concatenate([m[1] + o for m, o in zip(meshes, offsets, strict=False)])
-    return {"base": base, "bottom": bottom, "tiers": ts, "pos": pos, "tri": tri}
+    cut = corridor(poly, ways, passage) if ways else None
+    pieces, carved = [(p, bottom, top, False) for p, top in ts], None
+    if cut is not None:
+        under = float(dtm[raster(cut.intersection(poly), T, dtm.shape, all_touched=True)].max())
+        ceiling = under + passage["clearance_m"]
+        pieces = [(polygons(p.difference(cut)), bottom, top, False) for p, top in ts]
+        pieces += [(polygons(p.intersection(cut)), ceiling, max(top, ceiling + 0.5), True) for p, top in ts]
+        ids = [wid for wid, line, _ in ways if line.intersects(poly)]
+        carved = {"way_ids": ids, "floor_max_m": round(under, 3), "ceiling_m": round(ceiling, 3), "area_m2": round(cut.intersection(poly).area, 1)}
+    pos, tri = merge([prism(g, lo, hi, floor) for g, lo, hi, floor in pieces if not g.is_empty])
+    return {"base": base, "bottom": bottom, "tiers": ts, "passage": carved, "pos": pos, "tri": tri}
 
 
 def footprints(osm, area):
     """[(id, EPSG:2952 footprint clipped to area, tags, fraction inside area)] for OSM buildings that reach area."""
     out = []
     for i, g, t in osmgeom.areas(osm, lambda t: "building" in t):
-        g = shapely.transform(g, lambda c: np.column_stack(frame.lonlat_to_bake(c[:, 0], c[:, 1])))
+        g = from_lonlat(g)
         if not g.intersects(area):
             continue
         if t["building"] in conflicts.ROOF_BUILDINGS:
             raise ValueError(f"building {i} is a {t['building']}: walk-under roofs are not baked as solid prisms")
-        clip = shapely.union_all([p for p in shapely.get_parts(g.intersection(area)) if p.geom_type == "Polygon"])
+        clip = polygons(g.intersection(area))
         if clip.area < 1.0:  # under one lidar pixel: a sliver from the lon/lat round trip, nothing to bake
             continue
         out.append((i, clip, t, clip.area / g.area))
@@ -297,15 +343,20 @@ def g8(inputs, outlines):
     }
 
 
-def main(osm_path, crossval_path, hrdem_dir, out_dir):
+def construction(osm):
+    """The construction sites, EPSG:2952."""
+    return shapely.union_all([from_lonlat(g) for _, g, _ in osmgeom.areas(osm, lambda t: t.get("landuse") == "construction")])
+
+
+def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
+    passage = json.load(open(agent_path))["passage"]
     osm = osmgeom.load(osm_path)
     dtm, dsm, T = load_lidar(hrdem_dir)
-    to_bake_ll = lambda g: shapely.transform(g, lambda c: np.column_stack(frame.lonlat_to_bake(c[:, 0], c[:, 1])))
-    sites = shapely.union_all([to_bake_ll(g) for _, g, t in osmgeom.areas(osm, lambda t: t.get("landuse") == "construction")])
+    ways = passage_ways(osm, area)
     meshes, inputs = [], {}
     for i, poly, tags, inside in footprints(osm, area):
-        b = building(poly, dtm, dsm, T)
+        b = building(poly, dtm, dsm, T, ways, passage)
         name = f"bld:{i}"
         extras = {
             "osm_id": i,
@@ -316,6 +367,7 @@ def main(osm_path, crossval_path, hrdem_dir, out_dir):
             "estimated": False,
             "tiers": [{"top_m": round(t, 3), "area_m2": round(p.area, 1)} for p, t in b["tiers"]],
             "inside_slice_frac": round(inside, 3),
+            "passage": b["passage"],
         }
         meshes.append((name, b["pos"], b["tri"], extras, MATERIAL))
         inputs[name] = poly
@@ -326,7 +378,7 @@ def main(osm_path, crossval_path, hrdem_dir, out_dir):
     baked = {name: roofs(pos, tri) for name, pos, tri, _ in nodes}
     outlines = {name: shapely.union_all(list(t.values())) for name, t in baked.items()}
     checks = {
-        "G1": g1(shapely.union_all(list(outlines.values())), dtm, dsm, T, area, sites.intersection(area)),
+        "G1": g1(shapely.union_all(list(outlines.values())), dtm, dsm, T, area, construction(osm).intersection(area)),
         "G2": g2(baked, dsm, T),
         "G3": g3(nodes, outlines, dtm, T),
         "G8": g8(inputs, outlines),
