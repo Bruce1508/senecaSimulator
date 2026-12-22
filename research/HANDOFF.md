@@ -36,7 +36,13 @@
   - **`collision.glb`:** 100,359 vertices, 169,471 triangles, 3,238,784 bytes, sha256 `2f12c0e5…0fc3651f`. Khronos glTF validator 0 errors, 0 warnings on all three GLBs; `terrain.glb` is byte-identical to M2.
   - `make verify` exits 0: pytest 68 passed, Ruff clean, Playwright smoke 1 passed. Each new check failed under a targeted mutation (no carving, no access filter, no slab floor, unbounded segments, fence without skirt).
   - Not done: approved untagged pass-throughs (`passages.json`) are not carved; the fence is not yet in a manifest (M5).
-- The review's other navigation defects (N-01–N-04) remain open and block M4. They are in [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md).
+- **N-01–N-04 are done** (2026-12-21, branch `nav-acceptance-n01-n04`; merge commit recorded in a follow-up). Each regression test failed first: 5 new `check_path` tests failed against the old scoring, and `main`'s slice test skipped with `navcheck.json` absent and passed with it edited. Measured on 2026-12-21 on one Mac (M-series):
+  - **N-01:** `check_path(path, start_xy, target_xy, …, agent)` needs a first point within `acceptance.start_error_m` (new, 1.0 m) of spawn, the endpoint within 1.0 m, and 2 distinct points.
+  - **N-02, N-03:** the centreline closer than radius − 1 cm (0.29 m) to a solid or to construction counts as `building_m` or `construction_m`; both must stay 0. The K entrance node lies on the wall (0.000 m), so `build` now moves spawn and goal to the nearest point 0.31 m outside any solid (`clear_point`); the endpoint is not exempt.
+  - **N-04:** scenes record sha256 of the OSM, the HRDEM window and `agent.json`; `navmesh_check.mjs` records the sha256 of each scene it read; `check` refuses stale paths or scenes and writes all of them into `navcheck.json`. `test_slice_regressions` reruns build, Recast and check in the same pytest run on `pipeline/tests/fixtures/navslice/` (821 KB: OSM clip, cropped DTM, slice subsets of `crossval.json` and `conflicts.json`; ODbL and OGL-Canada, pinned in `fixture.json`). Built from the fixture, all five scenes equal the full-data scenes. `make navfixture` regenerates it byte for byte.
+  - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`, G1–G4 and G8 unchanged): D_slice and E pass, 193.82 m, start error 0.00 m, endpoint 0.28 m, capsule clearance 0.413 m to solids and 12.38 m to construction, 0 m in either. A crosses 82.37 m of construction (fail); C ends 125.46 m short (rejected).
+  - `make verify` exits 0: pytest 73 passed, Ruff clean, Playwright smoke 1 passed.
+  - `navcheck` still runs on the research navscene; its "collision" hash is each scene file. M4 switches it to `collision.glb`.
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-15 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
@@ -126,7 +132,7 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 → M4.** Next engineering action: N-01–N-03 in `pipeline/navscene.py::check_path`: add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first; then N-04, fresh navigation artifacts with input hashes; then M4. M7–M8 can run in parallel with M2–M5.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4.** Next engineering action: M4, Recast on the baked `collision.glb` with the same `check_path` and same-run hashes. M7–M8 can run in parallel with M2–M5.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.

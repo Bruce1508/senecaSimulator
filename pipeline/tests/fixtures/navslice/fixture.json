@@ -1,0 +1,28 @@
+{
+ "made_by": "make -C pipeline navfixture (navscene.py fixture), clipped to the K/CITE slice region",
+ "sources": {
+  "osm": {
+   "sha256": "d5a3d1a62daa3015ad713a8bfd0048755e5414b49b264527fd6347559be8c981",
+   "licence": "ODbL 1.0, (c) OpenStreetMap contributors; this extract is also ODbL 1.0"
+  },
+  "hrdem_window": {
+   "sha256": "fcb05f6be1584441b74e2b0a030dacbe1d071bec9f29772a3f8c6e0c3d87c7de",
+   "licence": "Contains information licensed under the Open Government Licence - Canada (NRCan HRDEM, CGVD2013)"
+  },
+  "crossval": {
+   "sha256": "d9cc3181c4159685c11168b30973bef13f5d074dc141f718123c39a75f6da423",
+   "licence": "derived from the OSM and HRDEM sources above"
+  },
+  "conflicts": {
+   "sha256": "69f4bdf6a7099396fbeb0f143b6a82cf9ab4c5eac5e73f8a92f6885f0bfd7218",
+   "licence": "derived from the OSM and HRDEM sources above"
+  }
+ },
+ "files": {
+  "campus_slice.osm": "c6cc11c207529d9b07bdb8f5d5716914bcdf658e90660be60892c19b09e4f82f",
+  "hrdem/TRCA-GTA_2023_dtm.npy": "e38fbcab66bb211b0b11ce8a963e7ca693dd40802e7908e24b33e062cc6c8518",
+  "hrdem/TRCA-GTA_2023_meta.json": "734e6ffb970018fd99e266f7a68aaf9c4d3553dc32c966a7a95add7cc5fa7da3",
+  "crossval.json": "9bc1a910f7343bd48941598d4340c6fef00907341717cac79c52e03832091a64",
+  "conflicts.json": "b63e19a4c67541b621bfbe298f755ab8d99924ca0732f8fca625bec7018f1071"
+ }
+}

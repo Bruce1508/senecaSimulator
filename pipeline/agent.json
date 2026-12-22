@@ -4,5 +4,5 @@
  "reviewer_navmesh": {"cs": 0.3, "ch": 0.2, "walkableSlopeAngle": 45, "walkableHeight": 9, "walkableClimb": 2, "walkableRadius": 2, "maxEdgeLen": 40, "maxSimplificationError": 1.3, "minRegionArea": 8, "mergeRegionArea": 20, "maxVertsPerPoly": 6, "detailSampleDist": 6, "detailSampleMaxError": 1},
  "passage": {"default_width_m": 3.0, "clearance_m": 3.0},
  "fence_height_m": 2.5,
- "acceptance": {"endpoint_error_m": 1.0, "construction_m": 0.0, "building_m": 0.0}
+ "acceptance": {"start_error_m": 1.0, "endpoint_error_m": 1.0, "construction_m": 0.0, "building_m": 0.0}
 }

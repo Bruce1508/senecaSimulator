@@ -1,5 +1,6 @@
 // Build a solo Recast navmesh per scene from navscene.py, path start -> target, and time BVH ground queries on the D_slice scene.
-// node navmesh_check.mjs <scene_dir> <out.json>
+// node navmesh_check.mjs <scene_dir> <out.json>; each path records the sha256 of the scene it was computed on (N-04).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
@@ -11,11 +12,12 @@ const [dir, outPath] = process.argv.slice(2);
 await init();
 const out = {};
 for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
-  const s = JSON.parse(fs.readFileSync(path.join(dir, f)));
+  const buf = fs.readFileSync(path.join(dir, f));
+  const s = JSON.parse(buf);
   const pos = new Float32Array(s.positions), idx = new Uint32Array(s.indices);
   let t = performance.now();
   const res = generateSoloNavMesh(pos, idx, s.recast);
-  const r = { navmesh_ms: performance.now() - t, triangles: idx.length / 3, success: false, path: [] };
+  const r = { scene_sha256: crypto.createHash('sha256').update(buf).digest('hex'), navmesh_ms: performance.now() - t, triangles: idx.length / 3, success: false, path: [] };
   if (res.success) {
     const q = new NavMeshQuery(res.navMesh);
     const v = ([x, y, z]) => ({ x, y, z });

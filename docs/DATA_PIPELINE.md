@@ -42,4 +42,4 @@ make lint test
 - Measured values and estimates carry a flag (`estimated: true`) all the way into the manifest.
 
 ## Current state
-Stages 0 to 8 exist in `pipeline/` and are tested (68 tests). Untagged pass-throughs approved in `passages.json` are not carved yet: stage 6 carves tagged passages only. Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 still scores the research navscene, not baked collision, and carries the open fixes N-01–N-04. The rest are milestones M3 and later in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Stages 0 to 8 exist in `pipeline/` and are tested (68 tests). Untagged pass-throughs approved in `passages.json` are not carved yet: stage 6 carves tagged passages only. Stage 2 is not simplified yet: the slice mesh has 161,330 triangles (2.9 MB before meshopt). Stage 8 still scores the research navscene, not baked collision (M4); N-01–N-04 are fixed in its scoring and regression test. The rest are milestones M3 and later in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
