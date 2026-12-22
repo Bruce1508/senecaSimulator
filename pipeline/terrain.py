@@ -18,6 +18,7 @@ import shapely
 from pyproj import Transformer
 from rasterio.transform import Affine
 
+import fetch
 import frame
 import glb
 import osmgeom
@@ -25,10 +26,17 @@ import osmgeom
 DTM_CRS = "EPSG:3979"
 SOURCE = "hrdem_trca_gta_2023"
 G4 = {"rmse_m": 0.3, "max_m": 1.0}
+HRDEM = ("TRCA-GTA_2023_dtm.npy", "TRCA-GTA_2023_dsm.npy", "TRCA-GTA_2023_meta.json")
 GROUND = ("ground", [0.36, 0.42, 0.30, 1.0])
 
 bake_to_dtm = Transformer.from_crs(frame.BAKE_CRS, DTM_CRS, always_xy=True).transform
 dtm_to_bake = Transformer.from_crs(DTM_CRS, frame.BAKE_CRS, always_xy=True).transform
+
+
+def bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path=None):
+    """sha256 of the inputs a bake stage reads; terrain, buildings and collision record them in their node extras, and later stages refuse a mismatch."""
+    out = {"osm": fetch.sha256([osm_path]), "crossval": fetch.sha256([crossval_path]), "hrdem_window": fetch.sha256([f"{hrdem_dir}/{f}" for f in HRDEM])}
+    return out if agent_path is None else {**out, "agent": fetch.sha256([agent_path])}
 
 
 def load_dtm(hrdem_dir):
@@ -125,6 +133,7 @@ def main(osm_path, crossval_path, hrdem_dir, out_dir):
     path = f"{out_dir}/terrain.glb"
     origin = [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H]
     extras = {"height_source": SOURCE, "estimated": False, "crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": origin}
+    extras["inputs"] = bake_inputs(osm_path, crossval_path, hrdem_dir)
     glb.write(path, [("terrain", pos, tri, extras, GROUND)], "seneca-simulator pipeline/terrain.py")
     _, pos, tri, _ = glb.read(path)[0]
     check = g4(pos, tri, dtm, T, nodata, envelope, footprints_2952(osm_path))

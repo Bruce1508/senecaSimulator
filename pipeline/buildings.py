@@ -362,11 +362,13 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     dtm, dsm, T = load_lidar(hrdem_dir)
     ways = passage_ways(osm, area)
     meshes, inputs = [], {}
+    inputs_sha = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
     for i, poly, tags, inside in footprints(osm, area):
         b = building(poly, dtm, dsm, T, ways, passage)
         name = f"bld:{i}"
         extras = {
             "osm_id": i,
+            "inputs": inputs_sha,
             "label": tags.get("ref") or tags.get("name"),
             "height_m": round(max(t for _, t in b["tiers"]) - b["base"], 2),
             "base_m": round(b["base"], 3),

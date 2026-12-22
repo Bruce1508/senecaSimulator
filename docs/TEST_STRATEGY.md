@@ -26,12 +26,12 @@ The rule: a measured claim or a fixed bug leaves an automated check. Each failur
 | Fence 2.5 m | Never crossed by a 10 s push at run speed |
 | Drop 0.3 m while walking | Stays grounded (snap) |
 
-## Navigation regressions (in `pipeline/tests/test_navscene.py`)
+## Navigation regressions (in `pipeline/tests/test_navscene.py` and `test_navcheck.py`)
 - A path made only of the goal point, or starting near the goal, is rejected; a path needs 2 distinct points and must start within `start_error_m` of spawn (N-01).
 - A centreline 0.1 m from a wall, or 0.1 m outside the fence, is rejected: the player capsule is scored, not the centreline; one 0.35 m from a wall passes (N-02, N-03). The goal is placed one radius off the wall and is not exempt.
-- The slice regression builds the scenes, runs Recast and checks them in the same run, on the committed clipped fixture `pipeline/tests/fixtures/navslice/`, and compares the input hashes `navcheck.json` records. A missing or edited fixture, scene or path file fails; nothing skips (N-04).
-- A partial path that Recast reports as `success=true` is rejected: variant C ends 125 m from the goal.
-- A path through construction is rejected: variant A crosses 80.6 m.
+- The slice regression runs `make fixture-inputs bake navcheck` in the same pytest run: it bakes `collision.glb` from the committed clipped fixture `pipeline/tests/fixtures/navslice/` (858 KB) and runs Recast on it, then compares the input hashes `navcheck.json` records (OSM, `crossval.json`, HRDEM window, `agent.json`, `collision.glb`). An OSM, `crossval.json`, HRDEM window or `agent.json` changed after the build, a `collision.glb` baked from other inputs, or a missing or edited fixture, scene, path or GLB fails; nothing skips (N-04).
+- A partial path that Recast reports as `success=true` is rejected (synthetic case; the research variant C ended 125 m from the goal).
+- A path through construction is rejected: baked without carved passages and without the fence, the slice path crosses 82.2 m of the site and navcheck exits 1.
 - A path through a solid building is rejected (synthetic case).
 - The navmesh agent is never narrower, lower or a better climber than the player.
 - The slice path passes and uses the carved tagged passage (variant D).

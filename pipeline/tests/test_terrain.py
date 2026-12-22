@@ -102,6 +102,7 @@ def test_main_writes_the_g4_check_into_bake_report(tmp_path):
     hr = tmp_path / "hrdem"
     hr.mkdir()
     np.save(hr / "TRCA-GTA_2023_dtm.npy", z.astype("float32"))
+    np.save(hr / "TRCA-GTA_2023_dsm.npy", z.astype("float32"))
     (hr / "TRCA-GTA_2023_meta.json").write_text(json.dumps({"dtm": {"crs": "EPSG:3979", "window_transform": list(T)[:6], "nodata": -32767.0}}))
     (tmp_path / "crossval.json").write_text(json.dumps({"slice": {"geometry_2952": {"envelope": list(SLICE.exterior.coords)}}}))
     ll = [frame.bake_to_lonlat(E0 + dx, N0 + dy) for dx, dy in ((-5, -5), (5, -5), (5, 5), (-5, 5))]

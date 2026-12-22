@@ -1,9 +1,11 @@
 """Stages 6 and 7: the construction fence, and collision.glb, the merged collision mesh, checked by casting segments into it.
 
-python -I collision.py <campus.osm> <crossval.json> <agent.json> <out_dir>
+python -I collision.py <campus.osm> <crossval.json> <agent.json> <hrdem_dir> <out_dir>
 
-Reads terrain.glb and buildings.glb (passages already carved) from out_dir. The fence is a FENCE_T_M wall along the construction-site boundary inside
-the slice, fence_height_m (agent.json) above the terrain and SKIRT_M below it. collision.glb is one node, positions and indices only. Its checks
+Reads terrain.glb and buildings.glb (passages already carved) from out_dir; both must record the same bake inputs (terrain.bake_inputs) as this run,
+or collision stops: a stale terrain or building mesh is never stamped as current. The node extras record them for navcheck. The fence is a FENCE_T_M
+wall along the construction-site boundary inside the slice, fence_height_m (agent.json) above the terrain and SKIRT_M below it. collision.glb is one
+node, positions and indices only. Its checks
 read it back and cast segments into it:
 - passages: across each carved passage, 2 x navmesh erosion + 0.2 m is clear at the player's heights, and nothing within player height + 0.5 m of the floor;
 - fence: segments across the site boundary, from SEAM_M up to fence height - 0.1 m, are all blocked;
@@ -31,6 +33,8 @@ import terrain
 
 FENCE_T_M = 0.2
 SAMPLE_M = 1.0
+# The fence top follows the terrain only at wall vertices; buffer drops collinear ones (more on x86 than arm64), so densify the wall itself.
+FENCE_STEP_M = 0.5
 PASSAGE_SAMPLE_M = 0.5
 SEAM_M = 0.05
 SEAM_HALF_M = 0.3
@@ -54,7 +58,7 @@ def ground_of(pos, tri):
 def fence(sites, area, ground, height):
     """The site boundary inside area, densified to SAMPLE_M, and its wall mesh following the terrain."""
     lines = shapely.segmentize(sites.boundary.intersection(area), SAMPLE_M)
-    wall = buildings.polygons(lines.buffer(FENCE_T_M / 2, cap_style="flat", join_style="mitre").intersection(area))
+    wall = shapely.segmentize(buildings.polygons(lines.buffer(FENCE_T_M / 2, cap_style="flat", join_style="mitre").intersection(area)), FENCE_STEP_M)
     if wall.is_empty:
         return lines, np.zeros((0, 3), "<f4"), np.zeros((0, 3), "<u4")
     return lines, *buildings.prism(wall, lambda e, n: ground(e, n) - buildings.SKIRT_M, lambda e, n: ground(e, n) + height)
@@ -156,32 +160,53 @@ def check_seam(pos, tri, walls, ground):
     return {"samples": len(pts), "open": int((~blocked).sum()), "above_ground_m": SEAM_M, "pass": bool(len(pts) and blocked.all())}
 
 
-def main(osm_path, crossval_path, agent_path, out_dir):
+def walls(osm, area, passage):
+    """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors; and, per carved passage,
+    (way id, building node, centreline inside the footprint). navcheck scores paths against the same solids."""
+    ways = buildings.passage_ways(osm, area)
+    out, carved = [], []
+    for i, poly, _, _ in buildings.footprints(osm, area):
+        cut = buildings.corridor(poly, ways, passage)
+        out.append(poly if cut is None else poly.difference(cut))
+        carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in buildings.through(poly, ways)] if cut is not None else []
+    return shapely.union_all(out), carved
+
+
+def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
     agent = json.load(open(agent_path))
     osm = osmgeom.load(osm_path)
-    _, tpos, ttri, _ = glb.read(f"{out_dir}/terrain.glb")[0]
+    inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
+    _, tpos, ttri, textras = glb.read(f"{out_dir}/terrain.glb")[0]
     nodes = glb.read(f"{out_dir}/buildings.glb")
+    for name, recorded in [("terrain.glb", textras.get("inputs"))] + [("buildings.glb", e.get("inputs")) for *_, e in nodes]:
+        if recorded is None or recorded != {k: inputs[k] for k in recorded}:
+            raise ValueError(f"stale {out_dir}/{name}: baked from other inputs than this run; re-run make bake")
     ground = ground_of(tpos, ttri)
     lines, fpos, ftri = fence(buildings.construction(osm), area, ground, agent["fence_height_m"])
     pos, tri = buildings.merge([(tpos, ttri)] + [(p, t) for _, p, t, _ in nodes] + [(fpos, ftri)])
     path = f"{out_dir}/collision.glb"
     origin = [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H]
     glb.write(
-        path, [("collision", pos, tri, {"crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": origin}, None)], "seneca-simulator pipeline/collision.py"
+        path,
+        [
+            (
+                "collision",
+                pos,
+                tri,
+                {"crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": origin, "inputs": inputs},
+                None,
+            )
+        ],
+        "seneca-simulator pipeline/collision.py",
     )
     _, pos, tri, _ = glb.read(path)[0]
     solid = tri[len(ttri) :]
-    ways = buildings.passage_ways(osm, area)
-    carved, walls = [], []
-    for i, poly, _, _ in buildings.footprints(osm, area):
-        cut = buildings.corridor(poly, ways, agent["passage"])
-        walls.append(poly if cut is None else poly.difference(cut))
-        carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in buildings.through(poly, ways)] if cut is not None else []
+    solids, carved = walls(osm, area, agent["passage"])
     checks = {
         "passages": check_passages(pos, tri, carved, ground, agent),
         "fence": check_fence(pos, tri[len(tri) - len(ftri) :], lines, ground, agent["fence_height_m"]),
-        "seam": check_seam(pos, solid, shapely.union_all(walls).boundary, ground),
+        "seam": check_seam(pos, solid, solids.boundary, ground),
     }
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
