@@ -81,7 +81,7 @@ Budgets and the profiling method are in [PERFORMANCE_BUDGET.md](PERFORMANCE_BUDG
 See [TEST_STRATEGY.md](TEST_STRATEGY.md). The rule: every measured claim and every bug fix leaves a check.
 
 ## 12. Provenance and licensing
-- Every manifest asset lists its `sources` ids from `pipeline/sources.json` (URL, licence, sha256, retrieval date).
+- Every manifest asset lists its `sources` ids; the manifest copies each id's licence, URL and pinned sha256 from `pipeline/sources.json` (retrieval dates stay in `data/raw/provenance.json`).
 - The attribution screen is generated from the manifest, not hand-written.
 - Shipped data is limited to OGL-Canada, ODbL and OGL-Toronto sources whose licence was verified.
 - Validation-only layers (Toronto trees, sidewalks, parking), the Seneca map PDF and 3D Massing are never shipped.

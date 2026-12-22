@@ -55,9 +55,14 @@ def ground_of(pos, tri):
     return h
 
 
+def fence_line(sites, area):
+    """The construction-site boundary inside area: where the fence stands, in EPSG:2952."""
+    return sites.boundary.intersection(area)
+
+
 def fence(sites, area, ground, height):
     """The site boundary inside area, densified to SAMPLE_M, and its wall mesh following the terrain."""
-    lines = shapely.segmentize(sites.boundary.intersection(area), SAMPLE_M)
+    lines = shapely.segmentize(fence_line(sites, area), SAMPLE_M)
     wall = shapely.segmentize(buildings.polygons(lines.buffer(FENCE_T_M / 2, cap_style="flat", join_style="mitre").intersection(area)), FENCE_STEP_M)
     if wall.is_empty:
         return lines, np.zeros((0, 3), "<f4"), np.zeros((0, 3), "<u4")
@@ -179,8 +184,8 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
     _, tpos, ttri, textras = glb.read(f"{out_dir}/terrain.glb")[0]
     nodes = glb.read(f"{out_dir}/buildings.glb")
-    for name, recorded in [("terrain.glb", textras.get("inputs"))] + [("buildings.glb", e.get("inputs")) for *_, e in nodes]:
-        if recorded is None or recorded != {k: inputs[k] for k in recorded}:
+    for name, extras in [("terrain.glb", textras)] + [("buildings.glb", e) for *_, e in nodes]:
+        if not terrain.same_inputs(extras, inputs):
             raise ValueError(f"stale {out_dir}/{name}: baked from other inputs than this run; re-run make bake")
     ground = ground_of(tpos, ttri)
     lines, fpos, ftri = fence(buildings.construction(osm), area, ground, agent["fence_height_m"])

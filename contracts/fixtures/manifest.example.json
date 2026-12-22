@@ -1,0 +1,167 @@
+{
+ "schema": "1.0.0",
+ "frame": {
+  "crs": "EPSG:2952",
+  "vertical": "CGVD2013",
+  "origin": [
+   317000.0,
+   4850700.0,
+   160.0
+  ],
+  "axes": "x=E,y=up,z=-N"
+ },
+ "agent": {
+  "radius_m": 0.3,
+  "height_m": 1.75,
+  "eye_height_m": 1.62,
+  "step_height_m": 0.35,
+  "max_slope_deg": 40
+ },
+ "bounds": {
+  "min": [
+   -130.92,
+   9.419,
+   -91.234
+  ],
+  "max": [
+   120.949,
+   53.878,
+   217.301
+  ]
+ },
+ "assets": [
+  {
+   "id": "terrain",
+   "role": "render",
+   "uri": "terrain.glb",
+   "bytes": 2914148,
+   "sha256": "d5d3f9cf4af686dc68018d7bfabbd856fca81e2c16c272e8aebe630b2133e633",
+   "sources": [
+    "hrdem_trca_gta_2023",
+    "osm"
+   ],
+   "estimated": false
+  },
+  {
+   "id": "buildings",
+   "role": "render",
+   "uri": "buildings.glb",
+   "bytes": 249816,
+   "sha256": "7bf8af6d235fac67e40ac3639487c46d567cb4f126c5da91cf57eca753db0b33",
+   "sources": [
+    "osm",
+    "hrdem_trca_gta_2023"
+   ],
+   "estimated": false
+  },
+  {
+   "id": "collision",
+   "role": "collision",
+   "uri": "collision.glb",
+   "bytes": 3389460,
+   "sha256": "140991bb3824b42b8b6f4643ccf3aba823c7f9243e22f311035c44c3581a22fd",
+   "sources": [
+    "osm",
+    "hrdem_trca_gta_2023"
+   ],
+   "estimated": false
+  }
+ ],
+ "fences": [
+  {
+   "id": "construction_0",
+   "polyline": [
+    [
+     -19.641,
+     -88.68
+    ],
+    [
+     -34.506,
+     -54.616
+    ],
+    [
+     -13.739,
+     -38.623
+    ],
+    [
+     9.209,
+     -31.41
+    ],
+    [
+     18.718,
+     -41.471
+    ],
+    [
+     34.49,
+     -54.943
+    ],
+    [
+     46.874,
+     -11.637
+    ],
+    [
+     8.344,
+     5.865
+    ],
+    [
+     11.985,
+     25.778
+    ],
+    [
+     8.219,
+     34.684
+    ],
+    [
+     68.686,
+     64.991
+    ],
+    [
+     88.772,
+     21.059
+    ],
+    [
+     83.895,
+     12.592
+    ],
+    [
+     92.846,
+     0.71
+    ],
+    [
+     91.605,
+     -17.563
+    ],
+    [
+     114.838,
+     -48.08
+    ],
+    [
+     101.153,
+     -88.68
+    ]
+   ],
+   "height_m": 2.5,
+   "label": "Construction site"
+  }
+ ],
+ "inputs": {
+  "osm": "d5a3d1a62daa3015ad713a8bfd0048755e5414b49b264527fd6347559be8c981",
+  "crossval": "d9cc3181c4159685c11168b30973bef13f5d074dc141f718123c39a75f6da423",
+  "hrdem_window": "14793da3fd1d414fdcc79d0507da15326088eea73d349b9d7c39817db62925af",
+  "agent": "fc6ca4ead0c99145e4b1945df5ad9dede197b1a3f692b06a6ddf144f1f33dcab"
+ },
+ "sources": [
+  {
+   "id": "hrdem_trca_gta_2023",
+   "licence": "OGL-Canada (NRCan HRDEM, CGVD2013)",
+   "sha256": "70f81c48636de0acd2493694459baf99c6bd090b85f10ca9f0d381e246624002"
+  },
+  {
+   "id": "osm",
+   "licence": "ODbL 1.0, (c) OpenStreetMap contributors",
+   "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-79.3600,43.7905,-79.3395,43.8030",
+   "sha256": "d5a3d1a62daa3015ad713a8bfd0048755e5414b49b264527fd6347559be8c981"
+  }
+ ],
+ "world_version": "2f85847e0c8c7f7e"
+}

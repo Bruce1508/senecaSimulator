@@ -1,0 +1,45 @@
+import { expect, test } from "vitest";
+import example from "../../contracts/fixtures/manifest.example.json";
+import { isManifest } from "./contracts";
+
+const asset = example.assets[0];
+
+test("accepts the committed example manifest", () => {
+  expect(isManifest(example)).toBe(true);
+});
+
+test("accepts a later minor or patch of schema major 1", () => {
+  expect(isManifest({ ...example, schema: "1.4.2" })).toBe(true);
+});
+
+test.each([
+  ["schema major 2", { ...example, schema: "2.0.0" }],
+  ["schema major 0", { ...example, schema: "0.9.0" }],
+  ["a schema that is not semver", { ...example, schema: "1.0" }],
+  ["an empty world_version", { ...example, world_version: "" }],
+  ["another frame", { ...example, frame: { ...example.frame, crs: "EPSG:3857" } }],
+  ["another origin", { ...example, frame: { ...example.frame, origin: [317000, 4850700, 0] } }],
+  ["no agent", { ...example, agent: undefined }],
+  ["a zero player radius", { ...example, agent: { ...example.agent, radius_m: 0 } }],
+  ["no assets", { ...example, assets: [] }],
+  [
+    "an asset outside the manifest directory",
+    { ...example, assets: [{ ...asset, uri: "../x.glb" }] },
+  ],
+  [
+    "an absolute asset URL",
+    { ...example, assets: [{ ...asset, uri: "https://example.org/x.glb" }] },
+  ],
+  ["an asset without sha256", { ...example, assets: [{ ...asset, sha256: "" }] }],
+  ["an asset without sources", { ...example, assets: [{ ...asset, sources: [] }] }],
+  ["an unknown asset role", { ...example, assets: [{ ...asset, role: "audio" }] }],
+  ["bounds of two values", { ...example, bounds: { ...example.bounds, min: [0, 0] } }],
+])("refuses %s", (_, manifest) => {
+  expect(isManifest(manifest)).toBe(false);
+});
+
+test("refuses values that are not objects", () => {
+  for (const value of [null, undefined, "manifest", 1, [example]]) {
+    expect(isManifest(value)).toBe(false);
+  }
+});

@@ -1,0 +1,99 @@
+"""manifest.json (schema 1): the one file the browser loads, written next to the baked GLBs and validated against contracts/manifest.schema.json.
+
+python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <out_dir>
+
+Lists terrain.glb, buildings.glb and collision.glb from out_dir with their size, sha256 and source ids, the construction fence line, the player from
+agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). It refuses a
+GLB node that records other bake inputs than this run, a bake_report.json entry whose size or sha256 is not the GLB's, a failed bake check, a source
+id missing from sources.json, and a manifest the schema rejects. world_version is the sha256 of the rest of the manifest, so a re-bake of the same
+inputs gives the same version.
+"""
+
+import hashlib
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import jsonschema
+import numpy as np
+import shapely
+
+import buildings
+import collision
+import frame
+import glb
+import osmgeom
+import terrain
+
+SCHEMA_VERSION = "1.0.0"
+SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts", "manifest.schema.json")
+ASSETS = (("terrain", "render"), ("buildings", "render"), ("collision", "collision"))
+
+
+def asset(out_dir, name, role, report, inputs):
+    path = f"{out_dir}/{name}.glb"
+    with open(path, "rb") as f:
+        sha = hashlib.file_digest(f, "sha256").hexdigest()
+    entry = {"id": name, "role": role, "uri": f"{name}.glb", "bytes": os.path.getsize(path), "sha256": sha}
+    stage = report[name]
+    if stage["glb"] != {"file": entry["uri"], "bytes": entry["bytes"], "sha256": sha}:
+        raise ValueError(f"stale {out_dir}/bake_report.json: its {name} entry does not describe {path}; re-run make bake")
+    failed = sorted(k for k, c in [*stage["checks"].items(), ("gltf_validator", stage["gltf_validator"])] if not c["pass"])
+    if failed:
+        raise ValueError(f"{path} failed its bake checks {failed}")
+    nodes = glb.read(path)
+    stale = [node for node, *_, extras in nodes if not terrain.same_inputs(extras, inputs)]
+    if stale:
+        raise ValueError(f"stale {path}: nodes {stale[:3]} baked from other inputs than this run; re-run make bake")
+    entry |= {"sources": stage["sources"], "estimated": any(extras.get("estimated", False) for *_, extras in nodes)}
+    return entry, np.concatenate([pos for _, pos, _, _ in nodes])
+
+
+def fences(osm, crossval_path, height):
+    area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
+    out = []
+    for i, line in enumerate(shapely.get_parts(shapely.line_merge(collision.fence_line(buildings.construction(osm), area)))):
+        e, n = np.asarray(line.coords).T
+        x, _, z = frame.to_world(e, n, 0.0)
+        polyline = [[round(float(a), 3), round(float(b), 3)] for a, b in zip(x, z, strict=True)]
+        out.append({"id": f"construction_{i}", "polyline": polyline, "height_m": height, "label": "Construction site"})
+    return out
+
+
+def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, out_dir):
+    inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
+    report = json.load(open(f"{out_dir}/bake_report.json"))
+    agent = json.load(open(agent_path))
+    assets, positions = zip(*(asset(out_dir, name, role, report, inputs) for name, role in ASSETS), strict=True)
+    pins = {s["id"]: s for s in json.load(open(sources_path))}
+    cited = sorted({s for a in assets for s in a["sources"]})
+    missing = [s for s in cited if s not in pins]
+    if missing:
+        raise ValueError(f"source ids {missing} are not in {sources_path}")
+    pos = np.concatenate(positions).astype("float64")
+    manifest = {
+        "schema": SCHEMA_VERSION,
+        "frame": {"crs": frame.BAKE_CRS, "vertical": "CGVD2013", "origin": [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H], "axes": "x=E,y=up,z=-N"},
+        "agent": agent["player"],
+        "bounds": {"min": (np.floor(pos.min(0) * 1000) / 1000).tolist(), "max": (np.ceil(pos.max(0) * 1000) / 1000).tolist()},
+        "assets": list(assets),
+        "fences": fences(osmgeom.load(osm_path), crossval_path, agent["fence_height_m"]),
+        "inputs": inputs,
+        "sources": [{k: pins[s][k] for k in ("id", "licence", "url", "sha256") if k in pins[s]} for s in cited],
+    }
+    manifest["world_version"] = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:16]
+    jsonschema.validate(manifest, json.load(open(SCHEMA)))
+    return manifest
+
+
+def main(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, out_dir):
+    manifest = build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, out_dir)
+    json.dump(manifest, open(f"{out_dir}/manifest.json", "w"), indent=1)
+    print("manifest", manifest["world_version"], {a["id"]: a["sha256"][:12] for a in manifest["assets"]}, "fences", len(manifest["fences"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(*sys.argv[1:]))
