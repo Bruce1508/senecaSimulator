@@ -2,7 +2,7 @@
 
 **Goal.** Build an independent, technically stronger simulator of Seneca Polytechnic's Newnham Campus (1750 Finch Ave E, Toronto) that can be explored, with survival gameplay possible later. The owner is a solo student working with coding agents.
 
-**Status (2026-12-21).**
+**Status (2026-12-22).**
 - **M0 is done.** `main` is at github.com/Bruce1508/senecaSimulator (`bc8a954`, `7050fb6`) and GitHub Actions passed on both. A fresh session starts with the root [AGENTS.md](../AGENTS.md); `make install` then `make verify` is the gate.
 - **M1 is done.** PR #1 was squash-merged into `main` as `9d8a463` on 2026-12-21, after CI passed (`python`, `web`) and an independent review found no blocking issues. It combined the move, the M1 changes and the preview XSS fix. Measured on 2026-12-21 on one Mac (M-series):
   - The `research/validation` code was moved into `pipeline/` with `git mv` and formatted with Ruff 0.17.8 (line length 160). `research/validation/` keeps only evidence; see its README.
@@ -35,7 +35,7 @@
   - **Fence:** 479.4 m of construction boundary inside the slice; all 479 samples blocked at 0.05, 1.25 and 2.4 m above the terrain. **Seam:** 1,888 samples across building walls 0.05 m above the terrain, 0 open.
   - **`collision.glb`:** 100,359 vertices, 169,471 triangles, 3,238,784 bytes, sha256 `2f12c0e5…0fc3651f`. Khronos glTF validator 0 errors, 0 warnings on all three GLBs; `terrain.glb` is byte-identical to M2.
   - `make verify` exits 0: pytest 68 passed, Ruff clean, Playwright smoke 1 passed. Each new check failed under a targeted mutation (no carving, no access filter, no slab floor, unbounded segments, fence without skirt).
-  - Not done: approved untagged pass-throughs (`passages.json`) are not carved; the fence is not yet in a manifest (M5).
+  - Not done: approved untagged pass-throughs (`passages.json`) are not carved; the fence is not yet in a manifest (M5 added it, below).
 - **N-01–N-04 are done.** PR #10 was squash-merged into `main` as `4e12cfa` on 2026-12-21, after CI passed (`python`, which now runs the fixture navcheck in Node, and `web`) and two independent reviews found no blocking issues. A review note led to one more guard: `clear_point` refuses to move spawn or goal more than `endpoint_error_m`. Each regression test failed first: 5 new `check_path` tests failed against the old scoring, and `main`'s slice test skipped with `navcheck.json` absent and passed with it edited. Measured on 2026-12-21 on one Mac (M-series):
   - **N-01:** `check_path(path, start_xy, target_xy, …, agent)` needs a first point within `acceptance.start_error_m` (new, 1.0 m) of spawn, the endpoint within 1.0 m, and 2 distinct points.
   - **N-02, N-03:** the centreline closer than radius − 1 cm (0.29 m) to a solid or to construction counts as `building_m` or `construction_m`; both must stay 0. The K entrance node lies on the wall (0.000 m), so `build` now moves spawn and goal to the nearest point 0.31 m outside any solid (`clear_point`); the endpoint is not exempt.
@@ -51,6 +51,14 @@
   - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`): `collision.glb` 109,130 vertices, 173,230 triangles, sha256 `140991bb…`; fence 0 of 479 open, seam 0 of 1,888 open. Recast 3,580 polygons; path 193.87 m, start error 0.00 m, endpoint 0.35 m, 0 m in construction and solids, capsule clearance 0.459 m.
   - `make verify` exits 0: pytest 77 passed, Ruff clean, Playwright smoke 1 passed.
   - Low-severity review notes, not fixed: `fixture-inputs` accepts `DATA=../data` if typed; `navmesh_check.mjs` does not bound-check indices; `navcheck.py` runs `check` for an unknown subcommand.
+- **M5 is done.** PR #14 was squash-merged into `main` as `8b8e666` on 2026-12-22, after CI passed (`python`, `web`) and two independent reviews. The first found 5 low-severity issues, fixed in the PR; the re-review of the fix found none. Measured on 2026-12-22 on one Mac (M-series):
+  - `pipeline/manifest.py`, the last step of `make bake`, writes `k_cite/manifest.json` (schema 1.0.0). It records each GLB's size, sha256 and source ids, the bake inputs' sha256 (`terrain.bake_inputs`), each cited source's licence, URL and pin from `sources.json`, the player from `agent.json`, bounds and the construction fence line. `world_version` is a content hash (D-16).
+  - It refuses a GLB node that records other inputs, a `bake_report.json` entry that is not the GLB on disk, a failed bake check, an unknown source id, and anything `contracts/manifest.schema.json` rejects. `make bake` deletes the old manifest first.
+  - Contracts: pytest validates the committed example `contracts/fixtures/manifest.example.json` and the fixture bake's manifest against the schema, and refuses major 2. Vitest runs `isManifest` (`web/src/contracts.ts`) on the same example, which it accepts; it refuses majors 0 and 2, a foreign frame, and an asset `uri` outside the manifest directory. The refusals of stale inputs, stale reports, failed checks and other majors each failed under a targeted mutation. A review found that Python's `$` let a trailing newline through the schema; every pattern now ends `$(?!\n)`, with regression tests.
+  - New dependency: `jsonschema` 4.26.0 (pipeline).
+  - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`): GLBs unchanged from M4 (collision `140991bb…`); path 193.87 m, endpoint 0.35 m, 0 m in construction and solids. The manifest is `world_version 2f85847e0c8c7f7e`, 2,809 bytes, byte-identical to the committed example.
+  - `make verify` exits 0: pytest 85 passed, Ruff clean, Vitest 18 passed, Playwright smoke 1 passed.
+  - Not covered: the manifest is written before navcheck and does not imply the route passed; no test checks that `make bake` removes a stale manifest.
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.
 - **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-15 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
@@ -140,14 +148,14 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5.** Next engineering action: M5 (see the plan); not started. M7–M8 can run in parallel with M2–M5.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6.** Next engineering action: M6 (see the plan); not started. M7–M8 can run in parallel with M2–M5.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
 
 ## Not verified
 
-- `terrain.glb` has not been loaded in three.js yet (M5). It has no normals, so `GLTFLoader` shades it flat, and it is not simplified or meshopt-compressed (stage 11).
+- `terrain.glb` has not been loaded in three.js yet (M6). It has no normals, so `GLTFLoader` shades it flat, and it is not simplified or meshopt-compressed (stage 11).
 - The lidar flight date (only the TIFF tag says 2023-05-11).
 - The HWC footprint (only published totals exist).
 - What the 7,273 m² Massing-only structure is.
