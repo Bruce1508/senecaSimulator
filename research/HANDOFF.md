@@ -59,8 +59,16 @@
   - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`): GLBs unchanged from M4 (collision `140991bb…`); path 193.87 m, endpoint 0.35 m, 0 m in construction and solids. The manifest is `world_version 2f85847e0c8c7f7e`, 2,809 bytes, byte-identical to the committed example.
   - `make verify` exits 0: pytest 85 passed, Ruff clean, Vitest 18 passed, Playwright smoke 1 passed.
   - Follow-up (2026-12-22): the two gaps left at merge are closed. `manifest.py` now runs at the end of `make navcheck` and refuses a `navcheck.json` that failed or was computed on other inputs or another `collision.glb`. `test_a_failed_bake_or_navcheck_leaves_no_manifest` checks that `make bake` and `make navcheck` each delete the old manifest first. Both tests failed under a targeted mutation.
-- Phases 1, 2, 2.5 and 3 (architecture) are complete. No game code exists.
-- **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-15 are in [DECISIONS.md](../docs/DECISIONS.md).
+- **M6 is done.** PR #17 was squash-merged into `main` as `ab6be25` on 2026-12-22, after CI passed (`python`, `web`) and an independent review. It found 2 low-severity issues (a failure inside the viewer left the page on "Loading"; an unhelpful error off a secure context), fixed with a regression test each; the re-review found none. Measured on 2026-12-22 on one Mac (Apple M4 Pro, macOS 26.6.2):
+  - `web/src/world.ts` fetches `manifest.json`, refuses what `isManifest` rejects (another schema major included) and any render GLB whose size or sha256 is not the manifest's, with a visible error, then loads them with three 0.188 `GLTFLoader`. `web/src/main.ts` renders on demand behind `OrbitControls`; the GLBs are already in the runtime frame, so nothing is transformed.
+  - `npm --prefix web run dev` (`vite --mode bake`) shows the real bake from `data/processed/k_cite/`: 167,301 triangles drawn (terrain 161,330 + buildings 5,971), 0 console errors, orbit and zoom work. The build and CI load the synthetic world `contracts/fixtures/synthetic/` (`pipeline/webfixture.py`, CC0, 62 KB, sealed by `manifest.seal`; `test_webfixture.py` regenerates and compares bytes) (D-18).
+  - Time to playable (production build, Playwright 1.66.1 Chromium, CDP 50 Mbit/s, 20 ms latency): real bake 661.0, 676.8 and 711.0 ms; fixture about 200–270 ms. CI asserts ≤ 5 s and uploads the screenshot as the `playwright-results` artifact.
+  - The E2E refuses schema major 2, a foreign frame, an edited GLB, no WebGL and no secure context with a visible error; removing the manifest or sha256 check made the refusal tests fail.
+  - Meshopt is deferred to stage 11 (D-17): render GLBs are 3,163,964 bytes, 21 % of the 15 MB budget.
+  - **Real route, `make -C pipeline fetch process bake navcheck` exit 0** (11 pins `ok`): path 193.87 m, endpoint 0.35 m, 0 m in construction and solids; manifest `2f85847e0c8c7f7e` byte-identical to the committed example.
+  - `make verify` exits 0: pytest 89 passed, Ruff clean, Vitest 18 passed, Playwright 6 passed.
+- Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6); there is no player or simulation yet.
+- **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-18 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
 - Phase 3 navmesh findings (`validation/results/navcheck.json`, now `make -C pipeline navcheck`):
 
@@ -148,14 +156,14 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6.** Next engineering action: M6 (see the plan); not started. M7–M8 can run in parallel with M2–M5.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done).** Next engineering action: M7 (fixed-step loop and input), then M8; see the plan. M7–M8 can run in parallel with M2–M5.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
 
 ## Not verified
 
-- `terrain.glb` has not been loaded in three.js yet (M6). It has no normals, so `GLTFLoader` shades it flat, and it is not simplified or meshopt-compressed (stage 11).
+- `terrain.glb` loads in three.js (M6) but has no normals, so `GLTFLoader` shades it flat; it is not simplified or meshopt-compressed (stage 11). WebKit has not been tried.
 - The lidar flight date (only the TIFF tag says 2023-05-11).
 - The HWC footprint (only published totals exist).
 - What the 7,273 m² Massing-only structure is.
