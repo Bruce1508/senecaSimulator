@@ -13,6 +13,7 @@
       #objective { left: 50%; transform: translateX(-50%); font-size: 15px; }
       #objective[hidden] { display: none; }
       #credits-open { right: 8px; }
+      #controls { top: auto; bottom: 8px; left: 8px; }
       a { color: #0b5cad; }
       button { font: inherit; color: #1b1f24; background: #fff; border: 1px solid #4a5563; border-radius: 4px; padding: 4px 10px; cursor: pointer; }
       button:focus-visible, a:focus-visible { outline: 3px solid #0b5cad; outline-offset: 2px; }
@@ -33,6 +34,7 @@
     <p id="status" class="panel" role="status">Loading the world…</p>
     <p id="objective" class="panel" hidden>Walk to the CITE building: <strong id="distance"></strong> to go</p>
     <button id="credits-open" class="panel" type="button">Credits</button>
+    <p id="controls" class="panel">Click to look with the mouse · WASD or arrow keys walk · Shift runs</p>
     <dialog id="complete" aria-labelledby="complete-title">
       <h2 id="complete-title">You reached the CITE building</h2>
       <p>Time <span id="complete-time"></span></p>

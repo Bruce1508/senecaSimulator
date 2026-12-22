@@ -12,6 +12,7 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 | `npm run format` | Apply Biome formatting and safe fixes |
 | `npm run e2e` | Playwright against the **production build** through `vite preview` on port 4317; run `npm run build` first. The build ships the world in Vite's `publicDir`: the committed fixture `../contracts/fixtures/synthetic/`, or the bake with `npm run build -- --mode bake`. The `slice` project builds `dist-slice/` with `--mode slice` (the `make slice` bake, or `SLICE_WORLD=<dir>`) and serves it on port 4318 |
 | `SLICE_WORLD=../data/processed/k_cite npx vitest run src/route.test.ts` and `… npx playwright test --project slice` | The route tests on the real bake instead of the fixture bake |
+| `npm run e2e:webkit` | The same E2E in WebKit, before a release; once per machine `npx playwright install webkit`. Not in CI |
 | `npm run perf` | The perf replay ([PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md)): builds the real bake into `dist-bake/`, serves it on port 4319, replays the route 3 times at 1440×900, DPR 2, and writes `perf_report.json` with the device it ran on. Local only; never in `npm run e2e` |
 
 Add dependencies with `npm install --save-exact <pkg>@<version>` and commit `package-lock.json`.
@@ -19,6 +20,7 @@ Add dependencies with `npm install --save-exact <pkg>@<version>` and commit `pac
 ## Rules
 
 - TypeScript `strict` with `noUncheckedIndexedAccess`. No `any` and no non-null `!`: Biome rejects both.
+- Every `vite build` fails over the download budget (`budget.ts`). Shrink what exceeds it; never raise the limit.
 - World data enters only through `manifest.json` ([ASSET_CONTRACTS](../docs/ASSET_CONTRACTS.md)), loaded by `loadWorld` (`src/world.ts`): it refuses what `isManifest` (`src/contracts.ts`) rejects, an unknown major `schema` included, and an asset (GLB or `trees.bin`) whose size or sha256 is not the manifest's, with a visible error.
 - Geometry arrives already in the world frame. The browser never reprojects coordinates and never runs GIS code.
 - The simulation `step()` is pure: no DOM, `Date`, `performance.now`, `Math.random` or `requestAnimationFrame` inside it. Only the loop module owns the frame callback.

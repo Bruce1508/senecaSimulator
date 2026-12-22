@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { Manifest } from "../src/contracts";
 import type { ReplayResult } from "../src/route";
-import { AA, contrast } from "./a11y";
+import { AA, contrast, tabKey } from "./a11y";
 import node from "./route.node.json" with { type: "json" };
 
 /** Node (Vitest) and the browser must agree on the replayed path within 1 mm (docs/TEST_STRATEGY.md). */
@@ -53,6 +53,7 @@ async function expectCredits(page: Page, manifest: Manifest) {
 
 test("the recorded spawn→goal input reaches the K/CITE entrance through the passage, arriving as in Node", async ({
   page,
+  browserName,
 }, testInfo) => {
   test.setTimeout(300_000);
   const errors = errorsOf(page);
@@ -96,7 +97,7 @@ test("the recorded spawn→goal input reaches the K/CITE entrance through the pa
 
   // Keyboard only: the card focuses "Keep exploring"; its Credits opens the attribution screen over it.
   await expect(card.getByRole("button", { name: "Keep exploring" })).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press(`Shift+${tabKey(browserName)}`);
   await expect(card.getByRole("button", { name: "Credits" })).toBeFocused();
   await page.keyboard.press("Enter");
   const credits = await expectCredits(page, manifest);
@@ -107,7 +108,7 @@ test("the recorded spawn→goal input reaches the K/CITE entrance through the pa
   await page.keyboard.press("Enter");
   await expect(credits).toBeHidden();
   await expect(card).toBeVisible();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(browserName));
   await expect(card.getByRole("button", { name: "Keep exploring" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();

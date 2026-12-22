@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { cpus, release, totalmem } from "node:os";
-import { gzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
+import { DOWNLOAD_BUDGET, downloadBytes } from "../budget";
 import type { Manifest } from "../src/contracts";
 import { type PerfRun, percentile } from "../src/perf";
 
@@ -15,8 +15,7 @@ const BUDGET = {
   triangles: 1_500_000,
   gpu_bytes: 256 * 2 ** 20,
   js_heap_bytes: 300 * 2 ** 20,
-  world_bytes: 15 * 2 ** 20,
-  js_gz_bytes: 2 ** 20,
+  ...DOWNLOAD_BUDGET,
 } as const;
 const RUNS = 3;
 const REPORT = "perf_report.json";
@@ -41,13 +40,6 @@ function summary(run: PerfRun) {
     geometries: run.geometries,
     js_heap_bytes: run.js_heap_bytes,
   };
-}
-
-/** Gzipped bytes of the built JS, as the budget's "≤ 1 MB JS (gz)" counts them. */
-function jsGzBytes(dir: string): number {
-  return readdirSync(`${dir}/assets`)
-    .filter((name) => name.endsWith(".js"))
-    .reduce((sum, name) => sum + gzipSync(readFileSync(`${dir}/assets/${name}`)).byteLength, 0);
 }
 
 test("the spawn→goal replay on the real bake, measured against the performance budget", async ({
@@ -122,8 +114,7 @@ test("the spawn→goal replay on the real bake, measured against the performance
     triangles: worst((r) => max(r.triangles)),
     gpu_bytes: worst((r) => r.gpu_bytes.geometry + r.gpu_bytes.shadow_maps),
     js_heap_bytes: worst((r) => r.js_heap_bytes ?? Number.NaN),
-    world_bytes: manifest.assets.reduce((sum, asset) => sum + asset.bytes, 0),
-    js_gz_bytes: jsGzBytes("dist-bake"),
+    ...downloadBytes("dist-bake"),
   };
   const results = Object.fromEntries(
     (Object.keys(BUDGET) as (keyof typeof BUDGET)[]).map((key) => [
@@ -148,7 +139,7 @@ test("the spawn→goal replay on the real bake, measured against the performance
     device_scale_factor: 2,
     canvas_px: first.canvas_px,
     timer: "cross-origin isolated page: rAF and performance.now() at 5 µs resolution",
-    note: "World bytes are the manifest's uncompressed asset sizes, an upper bound on the compressed download.",
+    note: "World bytes are manifest.json and its assets uncompressed, an upper bound on the compressed download.",
     runs: runs.map(summary),
     results,
   };

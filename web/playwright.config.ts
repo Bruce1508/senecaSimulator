@@ -20,6 +20,17 @@ export default defineConfig({
       testMatch: "route.e2e.ts",
       use: { ...devices["Desktop Chrome"], baseURL: slice },
     },
+    // WebKit runs locally before a release (`npm run e2e:webkit`), not in CI (docs/TEST_STRATEGY.md).
+    {
+      name: "webkit",
+      testIgnore: "route.e2e.ts",
+      use: { ...devices["Desktop Safari"], baseURL: url },
+    },
+    {
+      name: "webkit-slice",
+      testMatch: "route.e2e.ts",
+      use: { ...devices["Desktop Safari"], baseURL: slice },
+    },
   ],
   webServer: [
     {
