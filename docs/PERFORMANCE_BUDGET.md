@@ -41,7 +41,7 @@ Perf replay with the M11 environment (sun with one 2048² shadow map re-rendered
 
 All within budget on the M4 Pro. The M11 acceptance, `perf_report.json` from the reference M1, is still open: run `npm run perf` on an M1 MacBook Air and commit its report. Headless Chromium without the Metal flags draws with SwiftShader on the CPU (frame p95 317–333 ms in a first run); the replay now refuses a software renderer.
 
-CI renders with SwiftShader too, and the replay advances at most 5 steps a frame, so render cost there stretches the route test's wall time. Drawing the Preetham sky per pixel and the shadow pass every frame made it outrun its 270 s timeout on CI; with the sky cube and the stepped shadow map the route takes 68.3 s locally under SwiftShader, against 88.8 s before (79.2 s without shadows, 67.5 s without the sky).
+CI renders with SwiftShader too. The route test used to step the replay on the real clock (at most 5 steps a frame), so its wall time grew with render cost: 100 s on `main`, and 178–277 s on CI once M11 drew more, past its timeout and starving the walk test on the other worker. A test replay now steps 60 steps per rendered frame whatever the clock (4.3 s locally, same score); only `?perf` keeps the real clock it measures. Drawing the sky once into a cube map and re-rendering the shadow map only per 9.4 m step stay, as they cut the per-frame cost the perf replay measures.
 
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.

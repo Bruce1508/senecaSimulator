@@ -207,7 +207,12 @@ function view(
   draw();
   start((elapsed) => {
     if (walk === undefined || document.body.dataset.route === "done") return;
-    const alpha = walk.advance(elapsed, stepOnce);
+    let alpha = 0;
+    // A replay for the tests steps one simulated second per frame whatever the clock says, so its wall time does not
+    // scale with render cost (CI renders in software); `?perf` keeps the real clock it measures.
+    if (recording !== undefined && perf === undefined)
+      for (let n = 0; n < REPLAY_STEPS_PER_FRAME; n++) alpha = walk.advance(DT, stepOnce);
+    else alpha = walk.advance(elapsed, stepOnce);
     pose(interpolate(walk.previous.player, walk.current.player, alpha));
     draw();
     update(walk.current);
@@ -231,6 +236,8 @@ function view(
   });
   return renderer.info.render.triangles;
 }
+
+const REPLAY_STEPS_PER_FRAME = 60;
 
 /** The recording named by `?replay=`, on this origin, or undefined without one. */
 async function loadRecording(): Promise<InputFrame[] | undefined> {
