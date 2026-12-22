@@ -62,6 +62,8 @@ test("the recorded spawn→goal input reaches the K/CITE entrance through the pa
 
   const body = page.locator("body");
   await expect(body).toHaveAttribute("data-state", "playing", { timeout: 30_000 });
+  // The replay runs 60 steps a frame from here, so read the HUD's distance before it walks under 100 m.
+  await expect.poll(() => metres(page)).toBeGreaterThan(100);
   await expect(body).toHaveAttribute("data-mode", "walk");
   const started = Date.now();
   const manifest = (await (await page.request.get("/manifest.json")).json()) as Manifest;
@@ -70,7 +72,6 @@ test("the recorded spawn→goal input reaches the K/CITE entrance through the pa
   const objective = page.locator("#objective");
   await expect(objective).toBeVisible();
   await expect(objective).toContainText("Walk to the CITE building");
-  await expect.poll(() => metres(page)).toBeGreaterThan(100);
   expect(await contrast(objective)).toBeGreaterThanOrEqual(AA);
 
   const card = page.getByRole("dialog", { name: "You reached the CITE building" });
