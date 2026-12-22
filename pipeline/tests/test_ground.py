@@ -42,7 +42,7 @@ LAYOUT = {
         {"id": "bed", "kind": "mulch", "evidence": ["ortho", "osm"], "ring": box(22, 1, 28, 6), "osm": "way/1"},
         {"id": "stall", "kind": "paint", "colour": "white", "evidence": ["ortho"], "line": [[1, 2], [13, 2]], "width": 0.1, "dash": [2, 1]},
         {"id": "seat", "kind": "wall", "evidence": ["tour"], "line": [[22, 7], [28, 7]], "width": 0.4, "height": 0.45},
-        {"id": "stairs", "kind": "steps", "evidence": ["ortho", "tour"], "ring": [[20, 12], [20, 14], [17.6, 14], [17.6, 12]], "count": 6, "tread": 0.4},
+        {"id": "stairs", "kind": "steps", "evidence": ["ortho", "tour"], "ring": [[20, 12], [20, 14], [17.6, 14], [17.6, 12]], "count": 6, "tread": 0.3},
     ]
 }
 
@@ -163,10 +163,27 @@ def test_the_wall_check_fails_when_a_ground_wall_can_be_walked_through():
     assert ground.blocking(layout, AREA, 0.35).area == pytest.approx(16 * 0.4, rel=0.1) and ground.blocking(layout, AREA, 0.5).is_empty
 
 
+def test_a_flight_on_a_cross_slope_meets_its_paving_at_both_ends():
+    """On a cross slope the first face was up to 0.32 m high and the last tread stood 0.42 m above the paving behind it, on one side of the flight."""
+    pos, tri = terrain_mesh()
+    pos = pos + np.stack([0 * pos[:, 0], 0.1 * pos[:, 2], 0 * pos[:, 0]], 1)
+    g = ground.Ground(pos, tri, AREA)
+    stairs = LAYOUT["features"][-1]
+    works, _, _, flights = ground.structures({"features": [stairs]}, AREA, g, ground.NOWHERE, ground.NOWHERE)
+    dpos, dtri = walked((pos + [0, ground.LIFT_M, 0], tri), works)
+    f = flights["stairs"]
+    z = np.linspace(12.05, 13.95, 9)
+    drawn = lambda x: collision.surface(dpos, dtri, np.stack([np.full(9, x), z], 1))
+    first, last = drawn(17.61) - drawn(17.59), drawn(19.99) - drawn(20.01)
+    assert first == pytest.approx(np.diff(f.tops[:, 1]).mean(), abs=0.01), f"the first face is not a riser: {first.round(3).tolist()}"
+    assert np.abs(last).max() < 0.03, f"the top edge is a ledge: {last.round(3).tolist()}"
+    assert ground.check_flights(g, flights)["pass"]
+
+
 def test_the_curb_and_seating_checks_fail_when_the_solids_lack_them():
     """No check looked at curbs or seating tiers, so collision.glb could lose them and still pass (S4)."""
     lot = LAYOUT["features"][0]
-    seats = {"id": "tiers", "kind": "seating", "evidence": ["tour"], "ring": [[17.7, 3], [17.7, 8], [20.4, 8], [20.4, 3]], "count": 3, "tread": 0.8}
+    seats = {"id": "tiers", "kind": "seating", "evidence": ["tour"], "ring": [[17.7, 3], [17.7, 8], [20.4, 8], [20.4, 3]], "count": 3, "tread": 0.7}
     tpos, ttri = terrain_mesh()
     g, road = ground.Ground(tpos, ttri, AREA), ground.shape(lot)
     height = lambda e, n: g.height(*(np.asarray(v) for v in frame.to_world(e, n, 0.0 * e)[::2])) + frame.from_world(0.0, 0.0, 0.0)[2]

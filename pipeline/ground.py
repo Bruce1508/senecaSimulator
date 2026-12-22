@@ -58,6 +58,9 @@ FADE_UP = 0.8
 # A tier to climb and a tier to sit on, both flights of equal steps.
 RISER_M = {"steps": (0.05, 0.2), "seating": (0.25, 0.5)}
 RISER_TOL_M = 0.001
+LANDING_STEP_M = 0.25
+LANDING_MIN_M = 0.5
+LAP_M = 0.02
 # The 1 m lidar grid smears a flight into a ramp that runs this far past both ends.
 SMEAR_M = 1.0
 # The steepest ramp from the ground up to a flight, under the player's slope limit.
@@ -325,29 +328,68 @@ def apron(ground, p, q, out, top):
     raise ValueError(f"the ground stays too far under a flight ending at {p.round(2).tolist()} to walk up to it")
 
 
+def landing(ground, p, q, r, s, level):
+    """Paving between a level stair edge p-q and the ground along r-s, as a grid (rows out from the stair, points across, xyz). It never dips under the
+    ground between them, so a flight on a cross slope ends flush on every side."""
+    t = np.linspace(0, 1, 2 + int(np.linalg.norm(q - p) / LANDING_STEP_M))[None, :, None]
+    u = np.linspace(0, 1, 2 + int(np.linalg.norm(r - p) / LANDING_STEP_M))[:, None, None]
+    near, far = p + (q - p) * t, r + (s - r) * t
+    xz = near + (far - near) * u
+    under = lambda v: ground.height(*v.reshape(-1, 2).T).reshape(v.shape[:2]) + LIFT_M + 0.01
+    y = level + (under(far) - level) * u[..., 0]
+    y[1:] = np.maximum(y, under(xz))[1:]
+    # The ground can still bulge through the middle of a cell: raise the outer end of the diagonal it crosses.
+    lift = np.zeros_like(y)
+    for near_t, far_t in ((slice(None, -1), slice(1, None)), (slice(1, None), slice(None, -1))):
+        over = under((xz[:-1, near_t] + xz[1:, far_t]) / 2) - (y[:-1, near_t] + y[1:, far_t]) / 2
+        lift[1:, far_t] = np.maximum(lift[1:, far_t], 2 * over)
+    return np.stack([xz[..., 0], y + lift, xz[..., 1]], 2)
+
+
+def lay(mesh, grid, sink=0.0):
+    """Adds a landing to mesh with its sides closed, its far edge `sink` lower."""
+    g = grid - np.linspace(0, sink, len(grid))[:, None, None] * UP
+    a, b, c, d = g[:-1, :-1].reshape(-1, 3), g[:-1, 1:].reshape(-1, 3), g[1:, 1:].reshape(-1, 3), g[1:, :-1].reshape(-1, 3)
+    up = np.cross(b - a, d - a)
+    up *= np.sign(up[:, 1:2])
+    mesh.quads(np.stack([a, b, c, d], 1), up / np.linalg.norm(up, axis=1)[:, None])
+    side = (g[0, -1] - g[0, 0]) / np.linalg.norm(g[0, -1] - g[0, 0])
+    base = g[..., 1].min() - SINK_M
+    for edge, out in ((g[:, 0], -side), (g[:, -1], side)):
+        foot = edge * [1, 0, 1] + [0, base, 0]
+        mesh.quads(np.stack([edge[:-1], edge[1:], foot[1:], foot[:-1]], 1), np.tile(out, (len(edge) - 1, 1)))
+
+
 class Flight(NamedTuple):
-    """A built flight: kind, a world point on each tread, the plan corners from the low end, and where each tread starts and the last one ends along it."""
+    """A built flight: kind, a world point on each tread, the plan corners from the low end, where each tread starts and the last one ends as a share of
+    its run, the height of the paving at its foot, and its landings."""
 
     kind: str
     tops: np.ndarray
     corners: np.ndarray
     ends: np.ndarray
+    foot: float
+    landings: list
 
 
 def flight(works, nosing, ramps, ground, f):
-    """A flight of `count` equal risers over a four-corner ring whose first and third edges are its two ends; returns its Flight. It climbs from the ground at
-    the foot to the highest ground along the top; nosings stand `tread` apart and the last tread runs on to the top edge. ground.json puts the foot where the
-    lidar's ramp starts, or the ground would cover the treads (check_flights). Steps are walked on a ramp from the ground before the flight through every
-    nosing and back to the ground past it, so no foot sinks into a tread and neither end is a ledge; seating tiers are solid as drawn, and the player's step
-    height decides which can be climbed."""
+    """A flight of `count` equal risers over a four-corner ring whose first and third edges are its two ends; returns its Flight. It climbs from the
+    ground at the foot to the highest ground along the top; nosings stand `tread` apart and a landing runs from the last tread to the top edge.
+    ground.json puts the foot where the lidar's ramp starts, or the ground would cover the treads (check_flights). Steps are walked on a ramp from the
+    ground before the flight through every nosing and down the landing, so no foot sinks into a tread and neither end is a ledge; seating tiers are solid
+    as drawn, and the player's step height decides which can be climbed."""
     a, b, c, d = np.asarray(f["ring"], "float64")
     run = (d - a) / np.linalg.norm(d - a)
     edge = lambda p, q: ground.height(*(p + (q - p) * np.linspace(0, 1, 65)[:, None]).T)
     if np.median(edge(a, b)) > np.median(edge(c, d)):
         a, b, c, d, run = d, c, b, a, -run
-    low, high = float(np.median(edge(a, b))), float(edge(c, d).max())
+    # A tier's face may vary with the slope along it; a stair's first riser may not, so its paving is brought up to the highest ground at the foot.
+    stairs = f["kind"] == "steps"
+    low, high = float(edge(a, b).max() if stairs else np.median(edge(a, b))), float(edge(c, d).max())
     n, side, length = f["count"], (b - a) / np.linalg.norm(b - a), np.linalg.norm(d - a)
-    ends = [*(f["tread"] * np.arange(n)), length]
+    ends = f["tread"] * np.arange(n + 1)
+    if length - ends[-1] < LANDING_MIN_M:
+        raise ValueError(f"{f['id']}: {n} treads of {f['tread']} m leave no landing in a run of {length:.2f} m")
     riser = (high - low) / n
     at = lambda p, y: [p[0], y, p[1]]
     flat = lambda v: [v[0], 0.0, v[1]]
@@ -365,19 +407,25 @@ def flight(works, nosing, ramps, ground, f):
         works.quads([[at(s, base), at(r, base), at(r, top), at(s, top)]], flat(run))
         lip = [p + 0.01 * run, q + 0.01 * run, q + (0.01 + NOSING_M) * run, p + (0.01 + NOSING_M) * run]
         nosing.quads([[at(v, top + 0.006) for v in lip]], UP)
-    if f["kind"] == "steps":
+    w = ends[-1] / length
+    landings = [landing(ground, a + (d - a) * w, b + (c - b) * w, d, c, tops[-1])]
+    if stairs:
+        landings.append(landing(ground, a, b, a - SMEAR_M * run, b - SMEAR_M * run, low + LIFT_M + 0.01))
+        lay(ramps, landings[0], sink=LIFT_M + 0.02)
         base = low - SINK_M
-        (before, foot), (after, head) = apron(ground, a, b, -run, tops[0]), apron(ground, d, c, run, tops[-1])
-        # (distance along the flight, height): up from the ground, over every nosing, along the level last tread, down to the ground.
-        ramp = [(-before, foot), *zip(ends, tops, strict=False), (length, tops[-1]), (length + after, head)]
+        before, foot = apron(ground, a, b, -run, tops[0])
+        # (distance along the flight, height): up from the ground, over every nosing, along the last tread and LAP_M onto the landing, over their seam.
+        ramp = [(-before, foot), *zip(ends, tops, strict=False), (ends[-1] + LAP_M, tops[-1])]
         for (i, y0), (j, y1) in zip(ramp, ramp[1:], strict=False):
             p, s, q, r = a + run * i, a + run * j, b + run * i, b + run * j
             up = np.array([-(y1 - y0) * run[0], j - i, -(y1 - y0) * run[1]])
             ramps.quads([[at(p, y0), at(q, y0), at(r, y1), at(s, y1)]], up / np.linalg.norm(up))
             ramps.quads([[at(p, base), at(s, base), at(s, y1), at(p, y0)]], flat(-side))
             ramps.quads([[at(q, base), at(r, base), at(r, y1), at(q, y0)]], flat(side))
+    for grid in landings:
+        lay(works, grid)
     mid = [at((a + b) / 2 + run * (s + f["tread"] / 2), top) for s, top in zip(ends, tops, strict=False)]
-    return Flight(f["kind"], np.array(mid), np.array([a, b, c, d]), np.array(ends))
+    return Flight(f["kind"], np.array(mid), np.array([a, b, c, d]), ends / length, low + LIFT_M + 0.01, landings)
 
 
 def curb_strip(layout, area, asphalt, crossings):
@@ -501,10 +549,10 @@ def iou(a, b):
 
 
 def check_flights(ground, flights):
-    """The treads as built: every rise from one to the next is the same and in RISER_M, and the draped ground stays under each tread across its width."""
+    """The flights as built: every rise from the foot up is the same and in RISER_M, and the draped ground stays under each tread and landing."""
     uneven, bad, buried = {}, {}, {}
     for i, f in flights.items():
-        rise = np.diff(f.tops[:, 1])
+        rise = np.diff([f.foot, *f.tops[:, 1]])
         if np.ptp(rise) > RISER_TOL_M:
             uneven[i] = np.round(rise, 3).tolist()
         if rise.min() < RISER_M[f.kind][0] or rise.max() > RISER_M[f.kind][1]:
@@ -512,11 +560,18 @@ def check_flights(ground, flights):
         a, b, c, d = f.corners
         t, u = np.linspace(0, 1, 33), np.linspace(0, 1, 7)
         for y, s0, s1 in zip(f.tops[:, 1], f.ends, f.ends[1:], strict=False):
-            s = ((s0 + (s1 - s0) * u) / f.ends[-1])[:, None, None]
+            s = (s0 + (s1 - s0) * u)[:, None, None]
             p = ((a + (d - a) * s) * (1 - t[:, None]) + (b + (c - b) * s) * t[:, None]).reshape(-1, 2)
             over = float(ground.height(*p.T).max()) + LIFT_M - y
             if over > 0:
                 buried[i] = max(round(over, 4), buried.get(i, 0.0))
+        for g in f.landings:
+            # Halfway along both diagonals of every cell: between the points landing() put above the ground.
+            for m in ((g[:-1, :-1] + g[1:, 1:]) / 2, (g[:-1, 1:] + g[1:, :-1]) / 2):
+                x, y, z = m.reshape(-1, 3).T
+                over = float((ground.height(x, z) + LIFT_M - y).max())
+                if over > 0:
+                    buried[i] = max(round(over, 4), buried.get(i, 0.0))
     return {
         "flights": len(flights),
         "uneven_m": uneven,
