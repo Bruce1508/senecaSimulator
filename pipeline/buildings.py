@@ -7,6 +7,9 @@ TIER_STEP_M; a tier under MIN_TIER_PX pixels joins the nearest larger one. A tie
 its footprint (VALIDATION_REPORT §7), and its walls reach SKIRT_M below the lowest ground around it, so no gap opens under a wall on a slope.
 Stage 6, passages: a tagged public footway through a footprint (navscene.carves) cuts a corridor (navscene.corridors, agent.json passage) out of
 every tier, and a roof slab covers it from clearance_m above the highest ground under it.
+Covered spaces (facades.json, `massing`): a building listed there has a strip of its footprint along one wall cut out below a canopy soffit, closed
+by a roof slab like a passage, and free-standing columns left in it as solids (collision.walls repeats the cut, so the seam check, navcheck and the
+manifest agree).
 The checks read buildings.glb back. The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
 """
 
@@ -194,22 +197,94 @@ def merge(parts):
     return pos, np.concatenate([t.astype("int64") + o for (_, t), o in zip(parts, offsets, strict=False)]).astype("<u4")
 
 
-def building(poly, dtm, dsm, T, ways=(), passage=None):
-    """Roof tiers, base, wall bottom, carved passage and mesh of one footprint."""
+def massing(path=terrain.FACADES):
+    """The per-building entries of facades.json, by OSM id (string): wall, massing (recess, canopy, columns) and façade parts."""
+    return json.load(open(path))["buildings"]
+
+
+def wall_frame(poly, wall):
+    """(origin, unit vector u along the wall, outward unit normal n, length) of the chord of a footprint wall, EPSG:2952; wall["vertices"] are
+    exterior-ring indices from the start to the end of the wall. A chord that is not wall["length_m"] long, or a wall that bends more than straight_m from
+    it, means the footprint changed: it raises."""
+    ring = np.asarray(poly.exterior.coords)[:-1]
+    pts = ring[wall["vertices"]]
+    a, b = pts[0], pts[-1]
+    length = float(np.hypot(*(b - a)))
+    u = (b - a) / length
+    n = np.array([u[1], -u[0]])
+    if abs(length - wall["length_m"]) > wall["length_tolerance_m"] or np.abs((pts - a) @ n).max() > wall["straight_m"]:
+        raise ValueError(
+            f"the footprint wall {wall['vertices']} is {length:.2f} m long, not {wall['length_m']} m, or bends over {wall['straight_m']} m: footprint changed"
+        )
+    if poly.contains(shapely.Point(a + u * length / 2 + 0.1 * n)):
+        n = -n
+    return a, u, n, length
+
+
+def wall_bend(poly, wall, frame):
+    """[(s, out)] for each wall vertex: its distance along the chord and how far it sits outside it (OSM walls bend by up to straight_m)."""
+    a, u, n, _ = frame
+    pts = np.asarray(poly.exterior.coords)[:-1][wall["vertices"]] - a
+    return np.c_[pts @ u, pts @ n]
+
+
+def recess(poly, spec):
+    """The covered walkway of a footprint from its facades.json entry: the strip `depth_m` deep along the wall (EPSG:2952, clipped to the footprint and
+    reaching 1 m past both ends and the wall, as corridors do), the column polygons left standing in it, and the wall frame."""
+    a, u, n, length = wall_frame(poly, spec["wall"])
+    m = spec["massing"]
+    at = lambda s, d: a + u * s - n * d  # d metres inward from the wall line
+    box = lambda s0, s1, d0, d1: shapely.Polygon([at(s0, d0), at(s1, d0), at(s1, d1), at(s0, d1)])
+    cut = polygons(box(-1.0, length + 1.0, -1.0, m["recess"]["depth_m"]).intersection(poly))
+    c = m["columns"]
+    columns = [
+        polygons(box(s - c["along_m"] / 2, s + c["along_m"] / 2, c["inset_m"] - c["across_m"] / 2, c["inset_m"] + c["across_m"] / 2).intersection(cut))
+        for s in c["stations_m"]
+    ]
+    return {"cut": cut, "columns": [g for g in columns if g.area >= 0.05], "frame": (a, u, n, length), "spec": spec}
+
+
+def recesses(osm, area, specs):
+    """[(building node, recess)] for the footprints in area that facades.json gives a covered walkway."""
+    return [(f"bld:{i}", recess(poly, specs[str(i)])) for i, poly, _, _ in footprints(osm, area) if "massing" in specs.get(str(i), {})]
+
+
+def building(poly, dtm, dsm, T, ways=(), passage=None, spec=None):
+    """Roof tiers, base, wall bottom, carved passage, covered walkway (spec: its facades.json entry) and mesh of one footprint."""
     base = float(np.percentile(dtm[core(poly, T, dtm.shape)], 10))
     bottom = float(dtm[ndimage.binary_dilation(raster(poly, T, dtm.shape, all_touched=True))].min()) - SKIRT_M
     ts = tiers(poly, dsm, T)
     cut = corridor(poly, ways, passage) if ways else None
-    pieces, carved = [(p, bottom, top, False) for p, top in ts], None
+    covers, carved, walkway, columns = [], None, None, []  # covers: (plan polygon, ceiling height); a roof slab closes each
     if cut is not None:
         under = float(dtm[raster(cut.intersection(poly), T, dtm.shape, all_touched=True)].max())
         ceiling = under + passage["clearance_m"]
-        pieces = [(polygons(p.difference(cut)), bottom, top, False) for p, top in ts]
-        pieces += [(polygons(p.intersection(cut)), ceiling, max(top, ceiling + 0.5), True) for p, top in ts]
+        covers.append((cut, ceiling))
         ids = [wid for wid, _, _ in through(poly, ways)]
         carved = {"way_ids": ids, "floor_max_m": round(under, 3), "ceiling_m": round(ceiling, 3), "area_m2": round(cut.intersection(poly).area, 1)}
+    if spec is not None and "massing" in spec:
+        rec = recess(poly, spec)
+        roof = min(top for p, top in ts if p.intersection(rec["cut"]).area > 1.0)
+        ceiling = roof - spec["massing"]["canopy"]["thickness_m"]
+        covers.append((rec["cut"] if cut is None else polygons(rec["cut"].difference(cut)), ceiling))
+        columns = [(g, bottom, ceiling, False) for g in rec["columns"]]
+        walkway = {
+            "depth_m": spec["massing"]["recess"]["depth_m"],
+            "roof_m": round(roof, 3),
+            "ceiling_m": round(ceiling, 3),
+            "area_m2": round(rec["cut"].area, 1),
+            "columns": len(columns),
+            "estimated": True,
+        }
+    pieces = [(p, bottom, top, False) for p, top in ts]
+    if covers:
+        open_plan = covers[0][0] if len(covers) == 1 else shapely.union_all([c for c, _ in covers])
+        pieces = [(polygons(p.difference(open_plan)), bottom, top, False) for p, top in ts]
+        for c, ceiling in covers:
+            pieces += [(polygons(p.intersection(c)), ceiling, max(top, ceiling + 0.5), True) for p, top in ts]
+    pieces += columns
     pos, tri = merge([prism(g, lo, hi, floor) for g, lo, hi, floor in pieces if not g.is_empty])
-    return {"base": base, "bottom": bottom, "tiers": ts, "passage": carved, "pos": pos, "tri": tri}
+    return {"base": base, "bottom": bottom, "tiers": ts, "passage": carved, "walkway": walkway, "pos": pos, "tri": tri}
 
 
 def footprints(osm, area):
@@ -361,10 +436,11 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     osm = osmgeom.load(osm_path)
     dtm, dsm, T = load_lidar(hrdem_dir)
     ways = passage_ways(osm, area)
+    specs = massing()
     meshes, inputs = [], {}
     inputs_sha = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
     for i, poly, tags, inside in footprints(osm, area):
-        b = building(poly, dtm, dsm, T, ways, passage)
+        b = building(poly, dtm, dsm, T, ways, passage, specs.get(str(i)))
         name = f"bld:{i}"
         extras = {
             "osm_id": i,
@@ -377,6 +453,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
             "tiers": [{"top_m": round(t, 3), "area_m2": round(p.area, 1)} for p, t in b["tiers"]],
             "inside_slice_frac": round(inside, 3),
             "passage": b["passage"],
+            "walkway": b["walkway"],
         }
         meshes.append((name, b["pos"], b["tri"], extras, MATERIAL))
         inputs[name] = poly

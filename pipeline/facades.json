@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "provenance": "Layout and colours were read by eye from the Seneca virtual tour (view only). No tour pixel is stored here or in any baked file; every texture is generated in facades.py. Everything marked estimated is a reading of photos, not a survey.",
+  "textures": {
+    "glass": {"size": 512, "tile_m": [1.5, 1.5], "seed": 11},
+    "terracotta": {"size": 512, "tile_m": [2.4, 2.4], "seed": 23},
+    "metal": {"size": 512, "tile_m": [2.0, 2.0], "seed": 37}
+  },
+  "materials": {
+    "white": {"rgba": [0.90, 0.90, 0.88, 1.0], "metallic": 0.0, "roughness": 0.55, "shadow": true},
+    "fascia": {"rgba": [1.0, 1.0, 1.0, 1.0], "texture": "metal", "metallic": 0.6, "roughness": 0.4, "shadow": true},
+    "soffit": {"rgba": [0.16, 0.17, 0.19, 1.0], "metallic": 0.0, "roughness": 0.8, "shadow": false},
+    "glass": {"rgba": [1.0, 1.0, 1.0, 1.0], "texture": "glass", "metallic": 0.5, "roughness": 0.2, "shadow": false},
+    "terracotta": {"rgba": [1.0, 1.0, 1.0, 1.0], "texture": "terracotta", "metallic": 0.0, "roughness": 0.7, "shadow": true},
+    "louvre": {"rgba": [0.86, 0.88, 0.90, 1.0], "metallic": 0.5, "roughness": 0.45, "shadow": false}
+  },
+  "buildings": {
+    "703666020": {
+      "label": "CITE (K), south wall",
+      "wall": {
+        "vertices": [8, 7, 6],
+        "length_m": 110.67,
+        "length_tolerance_m": 0.05,
+        "straight_m": 0.35,
+        "note": "Footprint ring vertices from the west end to the east end of the OSM south wall; the OSM wall bends 0.28 m at the middle vertex; the stage refuses a footprint whose chord differs from length_m."
+      },
+      "massing": {
+        "recess": {
+          "depth_m": 6.0,
+          "estimated": true,
+          "basis": "Columns stand about half a bay (9-10 m) in front of the glass in the west-entrance and aerial photos. Lidar only bounds it: the higher block starts 12-14 m in from the south edge. To be measured on site."
+        },
+        "canopy": {
+          "thickness_m": 2.4,
+          "estimated": true,
+          "basis": "Fascia and slab read about 11% of the wall height in the rectified south-wall view (+-8% vertical scale); the roof height itself is the lidar tier."
+        },
+        "columns": {
+          "stations_m": [0.0, 11.7, 24.2, 27.2, 37.0, 46.8, 58.9, 68.3, 77.9, 87.4, 90.1, 99.7, 109.5],
+          "along_m": 1.2,
+          "across_m": 0.8,
+          "inset_m": 0.6,
+          "estimated": true,
+          "basis": "Stations read from one photo against the OSM wall line (far end less certain); section and inset are estimates."
+        }
+      },
+      "datum": "ground at wall station 0; parts z are metres above it",
+      "parts": [
+        {"kind": "canopy_edge", "material": "fascia", "out_m": 0.15, "lip_m": 0.3},
+        {"kind": "soffit", "material": "soffit"},
+        {"kind": "plane", "material": "soffit", "s": [0.7, 6.2], "z": ["ground", "soffit"]},
+        {"kind": "glazing", "material": "glass", "s": [6.2, 110.67], "z": ["ground", "soffit"]},
+        {"kind": "box", "material": "terracotta", "s": [5.5, 43.0], "d": [3.5, 6.0], "z": [3.5, 10.1]},
+        {"kind": "box", "material": "terracotta", "s": [51.0, 71.0], "d": [5.0, 6.0], "z": [8.5, 14.5]},
+        {"kind": "louvre", "material": "louvre", "s": [6.5, 109.0], "d": 5.2, "z": [14.4, 17.7], "pitch_m": 0.2, "blade_m": [0.3, 0.03]},
+        {"kind": "louvre", "material": "louvre", "s": [48.0, 79.0], "d": 5.2, "z": [1.6, 4.4], "pitch_m": 0.2, "blade_m": [0.3, 0.03]},
+        {"kind": "louvre", "material": "louvre", "s": [80.0, 108.0], "d": 5.2, "z": [7.9, 10.7], "pitch_m": 0.2, "blade_m": [0.3, 0.03]},
+        {"kind": "louvre", "material": "louvre", "s": [80.0, 108.0], "d": 5.2, "z": [0.6, 3.4], "pitch_m": 0.2, "blade_m": [0.3, 0.03]}
+      ]
+    }
+  }
+}

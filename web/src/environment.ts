@@ -5,6 +5,7 @@ import {
   Color,
   ConeGeometry,
   CubeCamera,
+  type CubeTexture,
   CylinderGeometry,
   DirectionalLight,
   Fog,
@@ -16,10 +17,13 @@ import {
   Matrix4,
   Mesh,
   MeshLambertMaterial,
+  MeshStandardMaterial,
   type Object3D,
+  PMREMGenerator,
   Quaternion,
   type Scene,
   Scene as SkyScene,
+  type Texture,
   Vector3,
   WebGLCubeRenderTarget,
   type WebGLRenderer,
@@ -44,6 +48,8 @@ export const SHADOW_MAP_PX = 2048;
 const SUN_DISTANCE_M = 300;
 /** The shadow box moves in steps of this many texels, and the shadow map is re-rendered only after a step. */
 export const SHADOW_STEP_TEXELS = 160;
+/** Texture samples along the view, so paving joints stay sharp at the flat angle a walker sees them from. */
+const ANISOTROPY = 8;
 const SKY_FACE_PX = 256;
 const HORIZON = new Color(0xc4d3e2);
 
@@ -74,6 +80,36 @@ function skyCube(renderer: WebGLRenderer) {
   new CubeCamera(1, 20_000, target).update(renderer, new SkyScene().add(sky));
   sky.dispose();
   return target.texture;
+}
+
+/** The sky cube prefiltered for reflections (roughness-blurred), so glass and metal mirror the sky the scene draws. */
+function skyReflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
+  const pmrem = new PMREMGenerator(renderer);
+  const reflections = pmrem.fromCubemap(sky).texture;
+  pmrem.dispose();
+  return reflections;
+}
+
+/**
+ * Shadows and reflections for the render meshes: everything receives shadows; terrain casts none, and nor does a node
+ * whose glTF extras say `shadow: false` (thin louvres, glass: the façade's decoration). Metallic materials reflect `sky`:
+ * the scene has no `environment`, so the rest keeps the light it had. Textures are filtered along the view.
+ */
+export function prepareMeshes(render: Object3D, sky?: Texture): void {
+  render.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const terrain = object.name === "terrain";
+    if (terrain && object.geometry.attributes.normal === undefined)
+      object.geometry.computeVertexNormals();
+    object.castShadow = !terrain && object.userData.shadow !== false;
+    object.receiveShadow = true;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    for (const material of materials) {
+      if (!(material instanceof MeshStandardMaterial)) continue;
+      if (material.metalness > 0 && sky !== undefined) material.envMap = sky;
+      if (material.map !== null) material.map.anisotropy = ANISOTROPY;
+    }
+  });
 }
 
 const instanced = (geometry: BufferGeometry, colour: number, count: number) => {
@@ -143,7 +179,8 @@ export function environment(
   renderer.shadowMap.type = BasicShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
-  scene.background = skyCube(renderer);
+  const sky = skyCube(renderer);
+  scene.background = sky;
   scene.fog = new Fog(HORIZON, 120, 900);
 
   const sun = new DirectionalLight(0xfff1dc, 3.2);
@@ -162,14 +199,7 @@ export function environment(
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
 
-  render.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    const terrain = object.name === "terrain";
-    if (terrain && object.geometry.attributes.normal === undefined)
-      object.geometry.computeVertexNormals();
-    object.castShadow = !terrain;
-    object.receiveShadow = true;
-  });
+  prepareMeshes(render, skyReflections(renderer, sky));
   scene.add(new HemisphereLight(0xdbe7f5, 0x7a6e58, 1.6), sun, sun.target);
   if (trees !== undefined) scene.add(forest(trees));
   return { follow: shadowFollower(sun, renderer.shadowMap) };

@@ -2,9 +2,9 @@
 
 python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <navcheck.json> <out_dir>
 
-Lists terrain.glb, buildings.glb, hoarding.glb and collision.glb, and the trees.bin instances (stage 9, estimated), from out_dir with their size,
-sha256 and source ids, the construction fence line, the player from
-agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). The gameplay
+Lists terrain.glb, buildings.glb, hoarding.glb, facades.glb, ground.glb and collision.glb, and the trees.bin instances (stage 9, estimated), from
+out_dir with their size, sha256 and source ids, the construction fence line, the player from agent.json, the sha256 of the bake inputs
+(terrain.bake_inputs, and ground.json for ground.glb) and the pinned sha256 and licence of each cited source (sources.json). The gameplay
 block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route acceptance of agent.json, and since
 schema 1.2 the arrival radius of the objective. It refuses a
 GLB node that records other bake inputs than this run, a bake_report.json entry whose size or sha256 is not the GLB's, a failed bake check, a
@@ -26,8 +26,10 @@ import shapely
 
 import buildings
 import collision
+import fetch
 import frame
 import glb
+import ground
 import navscene
 import osmgeom
 import terrain
@@ -41,6 +43,8 @@ ASSETS = (
     ("terrain", "render", "terrain.glb"),
     ("buildings", "render", "buildings.glb"),
     ("hoarding", "render", "hoarding.glb"),
+    ("facades", "render", "facades.glb"),
+    ("ground", "render", "ground.glb"),
     ("collision", "collision", "collision.glb"),
     ("trees", "instances", "trees.bin"),
 )
@@ -117,7 +121,9 @@ def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck
     inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
     report = json.load(open(f"{out_dir}/bake_report.json"))
     agent = json.load(open(agent_path))
-    assets, positions = zip(*(asset(out_dir, name, role, uri, report, inputs) for name, role, uri in ASSETS), strict=True)
+    # ground.json shapes ground.glb only, so navcheck and the other stages do not record it.
+    recorded = {**inputs, "ground": fetch.sha256([ground.LAYOUT])}
+    assets, positions = zip(*(asset(out_dir, name, role, uri, report, recorded) for name, role, uri in ASSETS), strict=True)
     route = route_passed(navcheck_path, {**inputs, "collision": next(a["sha256"] for a in assets if a["id"] == "collision")})
     pins = {s["id"]: s for s in json.load(open(sources_path))}
     cited = sorted({s for a in assets for s in a["sources"]})
@@ -131,7 +137,7 @@ def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck
         assets,
         positions,
         fences(osm, crossval_path, agent["fence_height_m"]),
-        inputs,
+        recorded,
         sources,
         gameplay(route, osm, crossval_path, agent),
     )

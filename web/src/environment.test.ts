@@ -5,11 +5,14 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
+  Texture,
   Vector3,
 } from "three";
 import { expect, test } from "vitest";
 import {
   forest,
+  prepareMeshes,
   SHADOW_BOX_M,
   SHADOW_MAP_PX,
   SHADOW_STEP_TEXELS,
@@ -17,7 +20,7 @@ import {
   shadowCentre,
   shadowFollower,
 } from "./environment";
-import { gpuBytes, percentile } from "./perf";
+import { gpuBytes, parseStop, percentile } from "./perf";
 
 const STEP = (SHADOW_STEP_TEXELS * SHADOW_BOX_M) / SHADOW_MAP_PX;
 
@@ -109,4 +112,54 @@ test("gpuBytes counts each geometry once and the instance matrices of each insta
     new InstancedMesh(box, material, 5),
   );
   expect(gpuBytes(root)).toEqual({ geometry: bytes + 5 * 16 * 4, shadow_maps: 0 });
+});
+
+test("render meshes receive shadows; terrain and nodes with extras.shadow false cast none; only metallic materials get the sky; textures are filtered along the view", () => {
+  const box = new BoxGeometry();
+  const mesh = (
+    name: string,
+    material: MeshStandardMaterial,
+    userData: Record<string, unknown> = {},
+  ) => {
+    const m = new Mesh(box, material);
+    m.name = name;
+    m.userData = userData;
+    return m;
+  };
+  const metal = new MeshStandardMaterial({ metalness: 0.6 });
+  const paving = new Texture();
+  const wall = new MeshStandardMaterial({ metalness: 0, map: paving });
+  const terrain = mesh("terrain", wall);
+  const louvre = mesh("louvre", metal, { shadow: false });
+  const column = mesh("column", wall, { shadow: true });
+  const plain = mesh("building", wall);
+  const root = new Mesh().add(terrain, louvre, column, plain);
+  const sky = new Texture();
+  prepareMeshes(root, sky);
+  expect([terrain, louvre, column, plain].map((m) => m.receiveShadow)).toEqual([
+    true,
+    true,
+    true,
+    true,
+  ]);
+  expect([terrain, louvre, column, plain].map((m) => m.castShadow)).toEqual([
+    false,
+    false,
+    true,
+    true,
+  ]);
+  expect(metal.envMap).toBe(sky);
+  expect(wall.envMap).toBeNull();
+  expect(paving.anisotropy).toBeGreaterThan(1);
+});
+
+test("a camera stop is five numbers; anything else is refused, and no stop is no stop", () => {
+  expect(parseStop("")).toBeUndefined();
+  expect(parseStop("?replay=route.json&stop=1,2.5,-3,0.3,-0.1")).toEqual({
+    position: [1, 2.5, -3],
+    yaw: 0.3,
+    pitch: -0.1,
+  });
+  for (const bad of ["?stop=1,2,3,4", "?stop=1,2,3,4,x", "?stop=", "?stop=1,2,3,4,5,6"])
+    expect(() => parseStop(bad)).toThrow(/expected x,y,z,yaw,pitch/);
 });

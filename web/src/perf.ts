@@ -32,7 +32,35 @@ export interface PerfRun {
 declare global {
   interface Window {
     perf?: PerfRun;
+    /** The frames sampled at the fixed `?stop=` camera after the replay, published with `data-stop="done"`. */
+    perfStop?: PerfRun;
   }
+}
+
+/** A fixed camera: eye position in the world frame, yaw and pitch in radians (yaw 0 looks north, towards -Z). */
+export interface Stop {
+  readonly position: readonly [number, number, number];
+  readonly yaw: number;
+  readonly pitch: number;
+}
+
+/** The camera stop named by `?stop=x,y,z,yaw,pitch`, or undefined without one; a malformed one throws. */
+export function parseStop(search: string): Stop | undefined {
+  const raw = new URLSearchParams(search).get("stop");
+  if (raw === null) return undefined;
+  const values = raw.split(",").map(Number);
+  const [x, y, z, yaw, pitch] = values;
+  if (
+    values.length !== 5 ||
+    x === undefined ||
+    y === undefined ||
+    z === undefined ||
+    yaw === undefined ||
+    pitch === undefined ||
+    !values.every(Number.isFinite)
+  )
+    throw new Error(`stop=${raw}: expected x,y,z,yaw,pitch (metres and radians)`);
+  return { position: [x, y, z], yaw, pitch };
 }
 
 /** The nearest-rank percentile p (0–100) of values; NaN for none. */

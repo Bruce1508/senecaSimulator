@@ -1,4 +1,5 @@
-"""glTF 2.0 binary (GLB) with one node and one indexed triangle mesh per entry, positions only, in one buffer."""
+"""glTF 2.0 binary (GLB) with one node and one indexed triangle mesh per entry, in one buffer: positions only, or with a 6th mesh element also NORMAL and
+TEXCOORD_0 and, in the material, PBR factors and an embedded PNG (facades). Entries without them are written exactly as before."""
 
 import json
 import struct
@@ -6,30 +7,65 @@ import struct
 import numpy as np
 
 
-def write(path, meshes, generator):
-    """meshes: [(name, pos (n, 3), tri (m, 3), extras, material)]; material is (name, rgba), or None for no material (collision)."""
-    materials = list(dict.fromkeys((m[4][0], tuple(m[4][1])) for m in meshes if m[4] is not None))
+def write(path, meshes, generator, textures=None):
+    """meshes: [(name, pos (n, 3), tri (m, 3), extras, material[, attrs])]; material is (name, rgba[, look]), or None for no material (collision).
+    attrs is {"normal": (n, 3) float32, "uv": (n, 2) float32}. look is {"metallic", "roughness", "texture"}: texture names a PNG (bytes) in `textures`."""
+    textures = textures or {}
+    materials = list({m[4][0]: m[4] for m in meshes if m[4] is not None}.values())
     doc = {"asset": {"version": "2.0", "generator": generator}, "scene": 0, "scenes": [{"nodes": list(range(len(meshes)))}], "nodes": [], "meshes": []}
     if materials:
         doc["materials"] = [
-            {"name": name, "pbrMetallicRoughness": {"baseColorFactor": list(rgba), "metallicFactor": 0.0, "roughnessFactor": 1.0}} for name, rgba in materials
+            {"name": m[0], "pbrMetallicRoughness": {"baseColorFactor": list(m[1]), "metallicFactor": 0.0, "roughnessFactor": 1.0}} for m in materials
         ]
+        used = sorted({m[2]["texture"] for m in materials if len(m) > 2 and m[2].get("texture")})
+        if used:
+            doc.update(
+                images=[{"bufferView": None, "mimeType": "image/png", "name": t} for t in used],
+                textures=[{"source": i, "sampler": 0} for i in range(len(used))],
+            )
+            doc["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+        for entry, m in zip(doc["materials"], materials, strict=True):
+            if len(m) > 2:
+                pbr = entry["pbrMetallicRoughness"]
+                pbr.update(metallicFactor=m[2].get("metallic", 0.0), roughnessFactor=m[2].get("roughness", 1.0))
+                if m[2].get("texture"):
+                    pbr["baseColorTexture"] = {"index": used.index(m[2]["texture"])}
     doc.update(buffers=[], bufferViews=[], accessors=[])
     binary = b""
-    for i, (name, pos, tri, extras, material) in enumerate(meshes):
+    for i, (name, pos, tri, extras, material, *rest) in enumerate(meshes):
         pos, tri = np.asarray(pos, "<f4"), np.asarray(tri, "<u4")
+        attrs = rest[0] if rest else {}
         for data, target in ((tri.tobytes(), 34963), (pos.tobytes(), 34962)):
             doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(data), "target": target})
             binary += data
         doc["accessors"] += [
-            {"bufferView": 2 * i, "componentType": 5125, "count": int(tri.size), "type": "SCALAR"},
-            {"bufferView": 2 * i + 1, "componentType": 5126, "count": len(pos), "type": "VEC3", "min": pos.min(0).tolist(), "max": pos.max(0).tolist()},
+            {"bufferView": len(doc["bufferViews"]) - 2, "componentType": 5125, "count": int(tri.size), "type": "SCALAR"},
+            {
+                "bufferView": len(doc["bufferViews"]) - 1,
+                "componentType": 5126,
+                "count": len(pos),
+                "type": "VEC3",
+                "min": pos.min(0).tolist(),
+                "max": pos.max(0).tolist(),
+            },
         ]
-        prim = {"attributes": {"POSITION": 2 * i + 1}, "indices": 2 * i}
+        prim = {"attributes": {"POSITION": len(doc["accessors"]) - 1}, "indices": len(doc["accessors"]) - 2}
+        for key, semantic, kind in (("normal", "NORMAL", "VEC3"), ("uv", "TEXCOORD_0", "VEC2")):
+            if key in attrs:
+                data = np.asarray(attrs[key], "<f4")
+                doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": data.nbytes, "target": 34962})
+                binary += data.tobytes()
+                doc["accessors"].append({"bufferView": len(doc["bufferViews"]) - 1, "componentType": 5126, "count": len(data), "type": kind})
+                prim["attributes"][semantic] = len(doc["accessors"]) - 1
         if material is not None:
-            prim["material"] = materials.index((material[0], tuple(material[1])))
+            prim["material"] = next(k for k, m in enumerate(materials) if m[0] == material[0])
         doc["meshes"].append({"name": name, "primitives": [prim]})
         doc["nodes"].append({"name": name, "mesh": i, "extras": extras})
+    for t in doc.get("images", []):
+        png = textures[t["name"]]
+        doc["bufferViews"].append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(png)})
+        t["bufferView"] = len(doc["bufferViews"]) - 1
+        binary += png + b"\0" * (-len(png) % 4)
     doc["buffers"].append({"byteLength": len(binary)})
     js = json.dumps(doc, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)
