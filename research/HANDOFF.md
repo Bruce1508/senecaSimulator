@@ -29,7 +29,7 @@
   - **Why vertices sit on the lidar lattice (D-15):** the first version resampled onto a 1 m grid aligned to EPSG:2952 and failed G4 (max 1.48 m, RMSE 0.03 m): a grid 14.1° off the lidar lattice smears sharp steps, and the slice has 3–6 m walls (for example near E 316903–316935, N 4850690–4850696). The thresholds were not touched.
   - **Khronos glTF validator** 2.0.0-dev.3.10 (new pinned dev dependency in `pipeline/experiments/`): 0 errors, 0 warnings, 0 infos, 0 hints; recorded in `bake_report.json`.
   - `make verify` exits 0: pytest 50 passed (42 before, 8 new; each new check was shown to fail under a targeted mutation), Ruff clean, Playwright smoke 1 passed.
-- **M3 is in progress.** Part 1, PR #7, was squash-merged into `main` as `06f8b68` on 2026-12-21 after CI passed and an independent review found no blocking issues. Part 2 adds passages, the fence and `collision.glb`. Measured on 2026-12-21 on one Mac (M-series), `make -C pipeline fetch process bake` exit 0:
+- **M3 is done.** Part 1, PR #7, was squash-merged into `main` as `06f8b68` and part 2, PR #8 (passages, fence, `collision.glb`), as `18160d6`, both on 2026-12-21 after CI passed (`python`, `web`) and an independent review found no blocking issues. Measured on 2026-12-21 on one Mac (M-series), `make -C pipeline fetch process bake` exit 0:
   - **`buildings.glb`:** 9 buildings, 35 roof tiers, 5,971 triangles, 246,944 bytes, sha256 `5b343c01…8304f78`. G1 1.38 m at best IoU 0.638 (≥ 0.5); G2 max 0.209 m on 30 flat tiers (18,515 of 19,966 m², 5 sloped tiers reported, not held); G3 0.000 m; G8 0 holes in, 0 out.
   - **Passages:** the two tagged public passages in the slice are carved: way 1227543906 through 703666025 (3.37 m, slab at 175.04 m, 3.0 m above the highest ground) and way 1228588848 through 1068689376 (5.34 m, slab at 174.97 m). Cast checks: 1.0 m clear at 0.40, 1.0 and 1.75 m and nothing within 2.25 m overhead, on all 16 samples.
   - **Fence:** 479.4 m of construction boundary inside the slice; all 479 samples blocked at 0.05, 1.25 and 2.4 m above the terrain. **Seam:** 1,888 samples across building walls 0.05 m above the terrain, 0 open.
@@ -126,7 +126,7 @@ From Phase 2.5 (measured unless marked):
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 → N-01–N-04 → M4.** Next engineering action: M3 (buildings, passages, fence, collision). After M3, N-01–N-03 in `pipeline/navscene.py::check_path`: add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first; then N-04, fresh navigation artifacts with input hashes; then M4. M7–M8 can run in parallel with M2–M5.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 → M4.** Next engineering action: N-01–N-03 in `pipeline/navscene.py::check_path`: add `start_xy`, a ≥ 2-point check and a capsule-buffer clearance, each with a regression test that fails first; then N-04, fresh navigation artifacts with input hashes; then M4. M7–M8 can run in parallel with M2–M5.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.
