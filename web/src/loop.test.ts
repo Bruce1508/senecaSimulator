@@ -2,9 +2,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Input, LOOK_RAD_PER_PX } from "./input";
 import { DT, FixedStep, MAX_STEPS } from "./loop";
 import { type InputFrame, interpolate, type SimWorld, type State, step } from "./sim";
+import { level, standing, syntheticWorld } from "./testworld";
 
-const WORLD: SimWorld = { bounds: { min: [-500, -50, -500], max: [500, 200, 500] } };
-const START: State = { position: [10, 1.62, -20], yaw: 0.3, pitch: 0 };
+const WORLD: SimWorld = syntheticWorld(level(0, -500, 500, -500, 500));
+const START: State = { ...standing([10, 0, -20]), yaw: 0.3 };
 
 /** A deterministic 20 s recording that walks, strafes, runs and looks around. */
 const RECORDING: readonly InputFrame[] = Array.from({ length: 1200 }, (_, i) => ({
@@ -99,12 +100,13 @@ test("a frame that runs 5 steps turns the view by the mouse movement once", () =
 });
 
 test("interpolation is linear in alpha", () => {
-  const a: State = { position: [0, 2, -4], yaw: 1, pitch: -0.2 };
-  const b: State = { position: [2, 4, 0], yaw: 2, pitch: 0.2 };
+  const a: State = { position: [0, 2, -4], yaw: 1, pitch: -0.2, vy: -1, grounded: false };
+  const b: State = { position: [2, 4, 0], yaw: 2, pitch: 0.2, vy: 0, grounded: true };
   const mid = interpolate(a, b, 0.5);
   expect(mid.position).toEqual([1, 3, -2]);
   expect(mid.yaw).toBe(1.5);
   expect(mid.pitch).toBeCloseTo(0, 15);
+  expect(mid.grounded).toBe(true);
 });
 
 test("step reads no clock and no randomness", () => {

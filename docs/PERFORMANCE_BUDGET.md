@@ -27,6 +27,11 @@ Time to playable (M6; navigation start to the first frame of the loaded world, `
 - real bake (world `2f85847e0c8c7f7e`, 3,163,964 bytes of render GLB): 661.0, 676.8 and 711.0 ms;
 - synthetic fixture world (61,144 bytes): 216 ms. CI asserts ≤ 5 s on the fixture in every run.
 
+With the collision GLB loaded and its BVH built (M8), measured 2026-12-22 on the same machine:
+- time to playable, real bake, same command and throttling: 1323.8, 1246.1 and 1251.8 ms (`collision.glb` adds 3,389,460 bytes);
+- BVH build (the `bvh` measure), real bake collision of 173,230 triangles, production build in Playwright Chromium headless, 7 loads without throttling: 35.1–44.0 ms, median 36.6 ms;
+- `step()` on the real bake in the dev server (Chromium, unminified), 19,200 steps of running into walls and the fence: p95 0.40–0.50 ms, max 1.0 ms.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.
