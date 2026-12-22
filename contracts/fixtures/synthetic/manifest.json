@@ -1,5 +1,5 @@
 {
- "schema": "1.0.0",
+ "schema": "1.1.0",
  "frame": {
   "crs": "EPSG:2952",
   "vertical": "CGVD2013",
@@ -76,5 +76,5 @@
    "sha256": "1976b1608a21eedaff13372b6683f4a6d5f7d9b3332d556a51cb882dfbe4a9df"
   }
  ],
- "world_version": "15a7d0c49cbf6111"
+ "world_version": "529723cce6f23477"
 }

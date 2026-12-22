@@ -1,5 +1,5 @@
 {
- "schema": "1.0.0",
+ "schema": "1.1.0",
  "frame": {
   "crs": "EPSG:2952",
   "vertical": "CGVD2013",
@@ -163,5 +163,62 @@
    "sha256": "d5a3d1a62daa3015ad713a8bfd0048755e5414b49b264527fd6347559be8c981"
   }
  ],
- "world_version": "2f85847e0c8c7f7e"
+ "gameplay": {
+  "spawn": {
+   "osm_node": "13095098020",
+   "position": [
+    -62.373,
+    10.573,
+    -18.936
+   ]
+  },
+  "goal": {
+   "osm_node": "10223122908",
+   "position": [
+    75.861,
+    12.064,
+    111.77
+   ]
+  },
+  "passages": [
+   {
+    "osm_way": "1227543906",
+    "building": "bld:703666025",
+    "centreline": [
+     [
+      -36.912,
+      20.123
+     ],
+     [
+      -34.125,
+      22.018
+     ]
+    ],
+    "width_m": 3.0
+   },
+   {
+    "osm_way": "1228588848",
+    "building": "bld:1068689376",
+    "centreline": [
+     [
+      -38.839,
+      106.505
+     ],
+     [
+      -33.707,
+      105.018
+     ]
+    ],
+    "width_m": 3.0
+   }
+  ],
+  "acceptance": {
+   "start_error_m": 1.0,
+   "endpoint_error_m": 1.0,
+   "construction_m": 0.0,
+   "building_m": 0.0,
+   "clearance_tol_m": 0.01
+  }
+ },
+ "world_version": "374f0dbfba5f6205"
 }

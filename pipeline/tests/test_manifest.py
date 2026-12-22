@@ -9,6 +9,7 @@ import pytest
 
 import fetch
 import manifest
+import navscene
 import terrain
 
 PIPE = os.path.join(os.path.dirname(__file__), "..")
@@ -61,6 +62,47 @@ def test_bake_writes_a_manifest_of_its_own_glbs(baked):
     assert m["fences"] and all(f["height_m"] == json.load(open(agent))["fence_height_m"] for f in m["fences"])
 
 
+def test_gameplay_is_the_route_navcheck_passed(baked):
+    """Spawn and goal are navcheck's points (OSM nodes moved off walls), the passages are the bake's carved ones, the acceptance is agent.json's."""
+    sources, agent, osm, cv, hrdem, nav = inputs_of(baked)
+    out = baked / "processed"
+    g = json.load(open(out / "k_cite" / "manifest.json"))["gameplay"]
+    scene = json.load(open(out / "navscene.json"))
+    nodes = json.load(open(cv))["slice"]["geometry_2952"]
+    assert g["spawn"] == {"osm_node": nodes["start_node"], "position": [round(v, 3) for v in scene["start"]]}
+    assert g["goal"] == {"osm_node": nodes["target_node"], "position": [round(v, 3) for v in scene["target"]]}
+    report = json.load(open(out / "k_cite" / "bake_report.json"))["collision"]["checks"]["passages"]["rows"]
+    assert sorted((p["osm_way"], p["building"]) for p in g["passages"]) == sorted((r["way_id"], r["building"]) for r in report)
+    for p, r in zip(sorted(g["passages"], key=lambda p: p["osm_way"]), sorted(report, key=lambda r: r["way_id"]), strict=True):
+        (x0, z0), (x1, z1) = p["centreline"][0], p["centreline"][-1]
+        assert abs(((x1 - x0) ** 2 + (z1 - z0) ** 2) ** 0.5 - r["length_m"]) < 0.01, "the centreline is the carved line inside the footprint"
+    assert g["acceptance"] == {**json.load(open(agent))["acceptance"], "clearance_tol_m": navscene.CLEARANCE_TOL_M}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"spawn": {"osm_node": "node/1", "position": [0, 0, 0]}},
+        {"goal": {"osm_node": "1", "position": [0, 0]}},
+        {"passages": [{"osm_way": "1", "building": "bld:1", "centreline": [[0, 0]], "width_m": 3}]},
+        {"passages": [{"osm_way": "1", "building": "1", "centreline": [[0, 0], [1, 0]], "width_m": 3}]},
+        {"acceptance": None},
+        {"extra": 1},
+    ],
+)
+def test_schema_refuses_a_malformed_gameplay_block(change):
+    play = {
+        "spawn": {"osm_node": "1", "position": [0, 0, 0]},
+        "goal": {"osm_node": "2", "position": [1, 0, 1]},
+        "passages": [],
+        "acceptance": {"start_error_m": 1, "endpoint_error_m": 1, "construction_m": 0, "building_m": 0, "clearance_tol_m": 0.01},
+    }
+    jsonschema.validate({**EXAMPLE, "gameplay": play}, SCHEMA)
+    bad = {k: v for k, v in {**play, **change}.items() if v is not None}
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**EXAMPLE, "gameplay": bad}, SCHEMA)
+
+
 def test_manifest_refuses_a_stale_or_failed_bake(baked, tmp_path):
     sources, agent, osm, cv, hrdem, nav = inputs_of(baked)
     k_cite = tmp_path / "k_cite"
@@ -96,6 +138,10 @@ def test_manifest_refuses_a_failed_or_stale_navcheck(baked, tmp_path):
     json.dump({**r, "inputs": {**r["inputs"], "collision": "0" * 64}}, open(other, "w"))
     with pytest.raises(ValueError, match="stale.*other.json"):
         manifest.build(sources, agent, osm, cv, hrdem, other, k_cite)
+    legacy = tmp_path / "legacy.json"
+    json.dump({k: v for k, v in r.items() if k != "gameplay"}, open(legacy, "w"))
+    with pytest.raises(ValueError, match="stale.*legacy.json.*no gameplay"):
+        manifest.build(sources, agent, osm, cv, hrdem, legacy, k_cite)
 
 
 @pytest.mark.parametrize("target", ["bake", "navcheck"])

@@ -3,6 +3,7 @@
  * this type covers only the fields the runtime reads, and isManifest checks each of them.
  */
 
+export type Vec2 = readonly [number, number];
 export type Vec3 = readonly [number, number, number];
 
 export interface Frame {
@@ -30,6 +31,45 @@ export interface Asset {
   readonly estimated: boolean;
 }
 
+/** A fence line in plan view, world (x, z). */
+export interface Fence {
+  readonly id: string;
+  readonly polyline: readonly Vec2[];
+  readonly height_m: number;
+  readonly label: string;
+}
+
+/** A gameplay point: an OSM node, placed in the world frame. */
+export interface Point {
+  readonly osm_node: string;
+  readonly position: Vec3;
+}
+
+/** A passage carved through a building: its centreline inside the footprint, world (x, z), and its corridor width. */
+export interface Passage {
+  readonly osm_way: string;
+  readonly building: string;
+  readonly centreline: readonly Vec2[];
+  readonly width_m: number;
+}
+
+/** agent.json's route acceptance and navscene's capsule tolerance (CLEARANCE_TOL_M). */
+export interface Acceptance {
+  readonly start_error_m: number;
+  readonly endpoint_error_m: number;
+  readonly construction_m: number;
+  readonly building_m: number;
+  readonly clearance_tol_m: number;
+}
+
+/** Schema 1.1: the spawn and goal navcheck routed between, the carved passages and the route acceptance. */
+export interface Gameplay {
+  readonly spawn: Point;
+  readonly goal: Point;
+  readonly passages: readonly Passage[];
+  readonly acceptance: Acceptance;
+}
+
 export interface Manifest {
   readonly schema: string;
   readonly world_version: string;
@@ -37,6 +77,8 @@ export interface Manifest {
   readonly agent: Agent;
   readonly bounds: { readonly min: Vec3; readonly max: Vec3 };
   readonly assets: readonly Asset[];
+  readonly fences: readonly Fence[];
+  readonly gameplay?: Gameplay;
 }
 
 export const SCHEMA_MAJOR = 1;
@@ -46,13 +88,19 @@ const WORLD_VERSION = /^[0-9a-f]{16}$/;
 const ID = /^[a-z][a-z0-9_]*$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const URI = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+const OSM_ID = /^[1-9]\d*$/;
+const BUILDING = /^bld:\d+$/;
 const ROLES: readonly unknown[] = ["render", "collision", "instances"];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isPositive = (v: unknown): v is number => isNumber(v) && v > 0;
+const isNonNegative = (v: unknown): v is number => isNumber(v) && v >= 0;
+const isVec2 = (v: unknown): v is Vec2 => Array.isArray(v) && v.length === 2 && v.every(isNumber);
 const isVec3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every(isNumber);
+const isLine = (v: unknown): v is readonly Vec2[] =>
+  Array.isArray(v) && v.length >= 2 && v.every(isVec2);
 const matches = (v: unknown, pattern: RegExp): v is string =>
   typeof v === "string" && pattern.test(v);
 
@@ -97,7 +145,47 @@ function isAsset(v: unknown): v is Asset {
   );
 }
 
-/** True for a manifest of schema major 1 with a valid frame, agent, bounds and assets; any other major is refused. */
+function isFence(v: unknown): v is Fence {
+  return (
+    isRecord(v) &&
+    matches(v.id, ID) &&
+    isLine(v.polyline) &&
+    isPositive(v.height_m) &&
+    typeof v.label === "string" &&
+    v.label.length > 0
+  );
+}
+
+const isPoint = (v: unknown): v is Point =>
+  isRecord(v) && matches(v.osm_node, OSM_ID) && isVec3(v.position);
+
+const isPassage = (v: unknown): v is Passage =>
+  isRecord(v) &&
+  matches(v.osm_way, OSM_ID) &&
+  matches(v.building, BUILDING) &&
+  isLine(v.centreline) &&
+  isPositive(v.width_m);
+
+const isAcceptance = (v: unknown): v is Acceptance =>
+  isRecord(v) &&
+  isPositive(v.start_error_m) &&
+  isPositive(v.endpoint_error_m) &&
+  isNonNegative(v.construction_m) &&
+  isNonNegative(v.building_m) &&
+  isNonNegative(v.clearance_tol_m);
+
+const isGameplay = (v: unknown): v is Gameplay =>
+  isRecord(v) &&
+  isPoint(v.spawn) &&
+  isPoint(v.goal) &&
+  Array.isArray(v.passages) &&
+  v.passages.every(isPassage) &&
+  isAcceptance(v.acceptance);
+
+/**
+ * True for a manifest of schema major 1 with a valid frame, agent, bounds, assets and fences, and a valid gameplay
+ * block when it has one (schema 1.1); any other major is refused.
+ */
 export function isManifest(value: unknown): value is Manifest {
   if (!isRecord(value) || typeof value.schema !== "string") return false;
   const major = SEMVER.exec(value.schema)?.[1];
@@ -111,6 +199,9 @@ export function isManifest(value: unknown): value is Manifest {
     isVec3(value.bounds.max) &&
     Array.isArray(value.assets) &&
     value.assets.length > 0 &&
-    value.assets.every(isAsset)
+    value.assets.every(isAsset) &&
+    Array.isArray(value.fences) &&
+    value.fences.every(isFence) &&
+    (value.gameplay === undefined || isGameplay(value.gameplay))
   );
 }

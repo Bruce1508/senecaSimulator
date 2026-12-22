@@ -13,9 +13,11 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { Vec3 } from "./contracts";
 import { Input } from "./input";
 import { DT, FixedStep, start } from "./loop";
-import { groundCos, interpolate, type SimWorld, type State, step } from "./sim";
+import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
+import { groundCos, type InputFrame, interpolate, type SimWorld, type State, step } from "./sim";
 import { loadWorld, type World } from "./world";
 
 /** A press that moves further than this before release is an orbit drag, not a click into walk mode. */
@@ -26,11 +28,14 @@ if (status === null) throw new Error("index.html has no #status element");
 document.body.dataset.state = "loading";
 
 /**
- * Renders the world (already in the runtime frame: X east, Y up, Z south) behind an orbit debug camera. A click on
- * walkable ground stands the player there, facing the view's heading, and walks on the fixed-step loop (WASD or
- * arrows, Shift runs, mouse look under pointer lock) with the capsule controller; Escape returns to orbit.
+ * Renders the world (already in the runtime frame: X east, Y up, Z south). A world with a gameplay block starts the
+ * player at its spawn, facing the goal; one without starts in an orbit debug camera. The player walks on the
+ * fixed-step loop (WASD or arrows, Shift runs, mouse look under pointer lock after a click) with the capsule
+ * controller; Escape returns to orbit, where a click on walkable ground stands the player there. With a `recording`
+ * the steps take its frames instead of the keys, and when it runs out the page publishes the walked route's score on
+ * `window.route` and sets `data-route="done"`.
  */
-function view({ manifest, render, collider }: World): number {
+function view({ manifest, render, collider }: World, recording?: readonly InputFrame[]): number {
   const sim: SimWorld = { agent: manifest.agent, collider };
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -93,21 +98,19 @@ function view({ manifest, render, collider }: World): number {
     if (normal.dot(raycaster.ray.direction) > 0) normal.negate();
     return normal.y >= groundCos(manifest.agent) ? hit.point : undefined;
   };
-  const enterWalk = (feet: Vector3) => {
-    const { y: yaw } = new Euler().setFromQuaternion(camera.quaternion, "YXZ");
-    walk = new FixedStep<State>({
-      position: [feet.x, feet.y + manifest.agent.eye_height_m, feet.z],
-      yaw,
-      pitch: 0,
-      vy: 0,
-      grounded: false,
-    });
+  const pose = (state: State) => {
+    camera.position.set(...state.position);
+    camera.rotation.set(state.pitch, state.yaw, 0, "YXZ");
+  };
+  const enterWalk = (state: State) => {
+    walk = new FixedStep<State>(state);
     reach = camera.position.distanceTo(controls.target);
     // A near plane inside the capsule radius, so a wall the player touches is not clipped open.
     camera.near = manifest.agent.radius_m / 3;
     camera.updateProjectionMatrix();
     controls.enabled = false;
     input.clear();
+    pose(state);
     document.body.dataset.mode = "walk";
   };
   const leaveWalk = () => {
@@ -126,16 +129,26 @@ function view({ manifest, render, collider }: World): number {
   canvas.addEventListener("pointerdown", (e) => {
     pressedAt = [e.clientX, e.clientY];
   });
-  canvas.addEventListener("click", (e) => {
-    const [x, y] = pressedAt;
-    if (walk !== undefined || Math.hypot(e.clientX - x, e.clientY - y) > CLICK_SLOP_PX) return;
-    const feet = groundAt(e.clientX, e.clientY);
-    if (feet === undefined) return;
-    enterWalk(feet);
-    // Without the lock (refused, or a headless browser) the keys still walk; only mouse look needs it.
+  // Without the lock (refused, or a headless browser) the keys still walk; only mouse look needs it.
+  const lock = () =>
     Promise.resolve(canvas.requestPointerLock()).catch((error: unknown) =>
       console.warn("pointer lock refused:", error),
     );
+  canvas.addEventListener("click", (e) => {
+    // A replay walks only from the spawn: a click must neither take the lock nor restart it elsewhere.
+    if (recording !== undefined) return;
+    if (walk !== undefined) {
+      if (document.pointerLockElement !== canvas) lock();
+      return;
+    }
+    const [x, y] = pressedAt;
+    if (Math.hypot(e.clientX - x, e.clientY - y) > CLICK_SLOP_PX) return;
+    const at = groundAt(e.clientX, e.clientY);
+    if (at === undefined) return;
+    const { y: yaw } = new Euler().setFromQuaternion(camera.quaternion, "YXZ");
+    const eye = at.y + manifest.agent.eye_height_m;
+    enterWalk({ position: [at.x, eye, at.z], yaw, pitch: 0, vy: 0, grounded: false });
+    lock();
   });
   document.addEventListener("pointerlockchange", () => {
     const locked = document.pointerLockElement === canvas;
@@ -146,22 +159,64 @@ function view({ manifest, render, collider }: World): number {
     if (e.code === "Escape" && walk !== undefined) leaveWalk();
   });
   document.body.dataset.mode = "orbit";
+  const { gameplay } = manifest;
+  if (gameplay !== undefined) enterWalk(spawnState(gameplay, manifest.agent));
+
+  let next = 0;
+  const walked: Vec3[] = [];
+  const stepOnce = (state: State): State => {
+    if (recording === undefined) return step(state, input.sample(), DT, sim);
+    const frame = recording[next];
+    if (frame === undefined) return state;
+    next++;
+    const after = step(state, frame, DT, sim);
+    walked.push(feet(after, manifest.agent));
+    return after;
+  };
+  if (recording !== undefined && walk !== undefined)
+    walked.push(feet(walk.current, manifest.agent));
 
   draw();
   start((elapsed) => {
-    if (walk === undefined) return;
-    const alpha = walk.advance(elapsed, (state) => step(state, input.sample(), DT, sim));
-    const pose = interpolate(walk.previous, walk.current, alpha);
-    camera.position.set(...pose.position);
-    camera.rotation.set(pose.pitch, pose.yaw, 0, "YXZ");
+    if (walk === undefined || document.body.dataset.route === "done") return;
+    const alpha = walk.advance(elapsed, stepOnce);
+    pose(interpolate(walk.previous, walk.current, alpha));
     draw();
+    if (recording !== undefined && gameplay !== undefined && next === recording.length) {
+      pose(walk.current);
+      draw();
+      window.route = {
+        score: scoreRoute(walked, sim, manifest.fences, gameplay),
+        checkpoints: checkpoints(walked),
+      };
+      document.body.dataset.route = "done";
+    }
   });
   return renderer.info.render.triangles;
 }
 
+/** The recording named by `?replay=`, on this origin, or undefined without one. */
+async function loadRecording(): Promise<InputFrame[] | undefined> {
+  const name = new URLSearchParams(window.location.search).get("replay");
+  if (name === null) return undefined;
+  const url = new URL(name, window.location.href);
+  if (url.origin !== window.location.origin) throw new Error(`replay ${name}: not on this origin`);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`replay ${url.pathname}: HTTP ${response.status}`);
+  const recording: unknown = await response.json();
+  if (!isRecording(recording)) throw new Error(`replay ${url.pathname} is not a recording`);
+  return recording;
+}
+
 try {
-  const world = await loadWorld(new URL(".", window.location.href));
-  document.body.dataset.triangles = String(view(world));
+  const [world, recording] = await Promise.all([
+    loadWorld(new URL(".", window.location.href)),
+    loadRecording(),
+  ]);
+  if (recording !== undefined && world.manifest.gameplay === undefined) {
+    throw new Error("replay needs a world with a gameplay block (spawn and goal)");
+  }
+  document.body.dataset.triangles = String(view(world, recording));
   status.textContent = `world ${world.manifest.world_version}`;
   document.body.dataset.state = "playing";
   performance.mark("playable");

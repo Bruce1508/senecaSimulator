@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Bruce1508/senecaSimulator/contracts/manifest.schema.json",
   "title": "Seneca Simulator world manifest, schema 1",
+  "$comment": "1.1.0 adds the optional gameplay block (M9).",
   "type": "object",
   "required": ["schema", "world_version", "frame", "agent", "bounds", "assets", "fences", "inputs", "sources"],
   "additionalProperties": false,
@@ -89,12 +90,54 @@
           "sha256": { "$ref": "#/$defs/sha256" }
         }
       }
+    },
+    "gameplay": {
+      "type": "object",
+      "required": ["spawn", "goal", "passages", "acceptance"],
+      "additionalProperties": false,
+      "properties": {
+        "spawn": { "$ref": "#/$defs/point" },
+        "goal": { "$ref": "#/$defs/point" },
+        "passages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["osm_way", "building", "centreline", "width_m"],
+            "additionalProperties": false,
+            "properties": {
+              "osm_way": { "$ref": "#/$defs/osm_id" },
+              "building": { "type": "string", "pattern": "^bld:[0-9]+$(?!\\n)" },
+              "centreline": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/vec2" } },
+              "width_m": { "$ref": "#/$defs/positive" }
+            }
+          }
+        },
+        "acceptance": {
+          "type": "object",
+          "required": ["start_error_m", "endpoint_error_m", "construction_m", "building_m", "clearance_tol_m"],
+          "additionalProperties": false,
+          "properties": {
+            "start_error_m": { "$ref": "#/$defs/positive" },
+            "endpoint_error_m": { "$ref": "#/$defs/positive" },
+            "construction_m": { "type": "number", "minimum": 0 },
+            "building_m": { "type": "number", "minimum": 0 },
+            "clearance_tol_m": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
     }
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$(?!\\n)" },
     "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$(?!\\n)" },
     "positive": { "type": "number", "exclusiveMinimum": 0 },
+    "osm_id": { "type": "string", "pattern": "^[1-9][0-9]*$(?!\\n)" },
+    "point": {
+      "type": "object",
+      "required": ["osm_node", "position"],
+      "additionalProperties": false,
+      "properties": { "osm_node": { "$ref": "#/$defs/osm_id" }, "position": { "$ref": "#/$defs/vec3" } }
+    },
     "vec2": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "items": false, "minItems": 2 },
     "vec3": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number" }], "items": false, "minItems": 3 }
   }

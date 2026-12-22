@@ -4,6 +4,9 @@
     "includes": [
       "**",
       "!dist",
+      "!dist-slice",
+      "!e2e/route.json",
+      "!e2e/route.node.json",
       "!test-results",
       "!playwright-report",
       "!package-lock.json",

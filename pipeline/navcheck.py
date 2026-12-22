@@ -5,10 +5,11 @@ build:   python -I navcheck.py build <campus.osm> <crossval.json> <agent.json> <
 check:   python -I navcheck.py check <scene.json> <paths.json> <campus.osm> <crossval.json> <hrdem_dir> <collision.glb> <agent.json> <out.json>
 fixture: python -I navcheck.py fixture <campus.osm> <crossval.json> <hrdem_dir> <out_dir>
 
-The scene holds what Recast needs (navscene.recast_config, spawn and goal in the world frame) and what check scores against, in EPSG:2952: the walls
-buildings.glb makes solid (collision.walls) and the construction sites. Spawn and goal are the slice's OSM nodes, moved one player radius off any wall
-(navscene.clear_point). The scene, the paths and navcheck.json record the sha256 of every input; build and check refuse a collision.glb baked from
-other inputs (its extras, terrain.bake_inputs), and check refuses any input that changed since build (N-04).
+The scene holds what Recast needs (navscene.recast_config, spawn and goal in the world frame, and their OSM node ids) and what check scores against,
+in EPSG:2952: the walls buildings.glb makes solid (collision.walls) and the construction sites. Spawn and goal are the slice's OSM nodes, moved one
+player radius off any wall (navscene.clear_point). The scene, the paths and navcheck.json record the sha256 of every input; build and check refuse a
+collision.glb baked from other inputs (its extras, terrain.bake_inputs), and check refuses any input that changed since build (N-04).
+navcheck.json carries spawn and goal on to the manifest's gameplay block (manifest.py).
 fixture clips what bake and navcheck read to the slice, so CI runs `make bake navcheck` on it without GIS downloads.
 """
 
@@ -73,6 +74,7 @@ def build(osm_path, crossval_path, agent_path, hrdem_dir, collision_path, out_pa
         "recast": navscene.recast_config(agent),
         "start": world(g["start_node"]),
         "target": world(g["target_node"]),
+        "nodes": {"start": g["start_node"], "target": g["target_node"]},
         "check": {"solids": solids.wkt, "construction": buildings.construction(osm).wkt, "reference_route": shapely.LineString(g["route"]).wkt},
     }
     json.dump(scene, open(out_path, "w"), indent=1)
@@ -109,7 +111,8 @@ def check(scene_path, paths_path, osm_path, crossval_path, hrdem_dir, collision_
         path_error=p.get("error"),
         path_2952=[[round(v, 2) for v in plan(q)] for q in p["path"]],
     )
-    json.dump({"inputs": s["inputs"], "k_cite": r}, open(out_path, "w"), indent=1)
+    gameplay = {"spawn": {"osm_node": s["nodes"]["start"], "position": s["start"]}, "goal": {"osm_node": s["nodes"]["target"], "position": s["target"]}}
+    json.dump({"inputs": s["inputs"], "k_cite": r, "gameplay": gameplay}, open(out_path, "w"), indent=1)
     keys = ("success", "complete", "pass", "length_m", "start_error_m", "endpoint_error_m", "construction_m", "building_m", "building_clearance_m")
     print("navcheck", {k: r[k] for k in keys})
     return 0 if r["pass"] else 1
