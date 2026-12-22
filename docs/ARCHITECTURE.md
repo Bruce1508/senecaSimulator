@@ -74,6 +74,7 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 - Hemisphere light plus one directional sun (azimuth 160°, elevation 60°), with **one 2048² shadow map** (`BasicShadowMap`, one tap per fragment: PCF's filtered taps dominate a software renderer such as CI's) fitted to a 120 m box around the view that moves in steps of 160 texels (9.4 m); the scene is static, so the map is re-rendered only after a step. No CSM until the budget shows a need.
 - Sky: three's `Sky` addon (Preetham, with clouds), drawn once at load into a 256² half-float cube map that is the scene background; its shader is too costly to run per pixel each frame. Linear distance fog (120–900 m), ACES tone mapping. Day only.
 - Buildings: flat-roof prisms. Untextured PBR colours per building class in milestone 1. A building listed in `pipeline/facades.json` also gets `facades.glb`: generated PBR materials and textures on a bake-time grammar of boxes, planes and louvres (D-21); metallic materials reflect the baked sky through a PMREM of the sky cube, the rest keep the scene's light.
+- Ground: the lidar terrain in one colour, and around CITE `ground.glb` on top of it (D-22): generated concrete, paver, asphalt, lawn and mulch textures, filtered 8× anisotropically. It hides the terrain there and never replaces it for the player.
 - Trees: lidar peaks, instanced: one trunk mesh and two crown shapes (round for 3 in 4 trees, conical for the rest), flat-shaded Lambert, scaled by measured height, 3 draw calls plus their shadow pass. Marked estimated in the manifest; never in `collision.glb`.
 - Construction: `hoarding.glb`, the fence wall drawn as blue hoarding along the OSM site boundary. The "construction site" sign decal is not drawn yet.
 
@@ -87,7 +88,8 @@ See [TEST_STRATEGY.md](TEST_STRATEGY.md). The rule: every measured claim and eve
 - Every manifest asset lists its `sources` ids; the manifest copies each id's licence, URL and pinned sha256 from `pipeline/sources.json` (retrieval dates stay in `data/raw/provenance.json`).
 - The attribution screen is generated from the manifest, not hand-written.
 - Shipped data is limited to OGL-Canada, ODbL and OGL-Toronto sources whose licence was verified.
-- Validation-only layers (Toronto trees, sidewalks, parking), the Seneca map PDF and 3D Massing are never shipped.
+- Toronto's sidewalk, parking and tree layers and the City orthophoto are OGL-Toronto. The CITE ground layout derives from the first two and the orthophoto (D-22); the tree layer is still used for validation only.
+- The Seneca map PDF, the Seneca virtual tour and 3D Massing are never shipped.
 - ODbL: the derived database (footprints and paths) is offered under ODbL, with credit to OpenStreetMap contributors.
 
 ## 13. Extension to the full campus

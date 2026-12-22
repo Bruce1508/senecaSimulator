@@ -1,0 +1,116 @@
+import json
+
+import numpy as np
+import pytest
+import shapely
+
+import facades
+import glb
+import ground
+
+AREA = shapely.box(0, 0, 30, 20)
+BED = shapely.box(22, 1, 28, 6)
+TERRACE_X, TERRACE_M = (18.0, 20.0), 0.9
+
+
+def terrain_mesh():
+    """A 1 m lattice over AREA and 5 m around it: a slope of 2 % east, and a terrace 0.9 m up, smeared into a ramp over TERRACE_X as the lidar grid does."""
+    x, z = np.meshgrid(np.arange(-5.0, 36.0), np.arange(-5.0, 26.0))
+    y = 10 + 0.02 * x + TERRACE_M * np.clip((x - TERRACE_X[0]) / (TERRACE_X[1] - TERRACE_X[0]), 0, 1)
+    w, i = x.shape[1], np.arange(x.size).reshape(x.shape)[:-1, :-1].ravel()
+    tri = np.concatenate([np.stack([i, i + w, i + 1], 1), np.stack([i + 1, i + w, i + w + 1], 1)])
+    return np.stack([x.ravel(), y.ravel(), z.ravel()], 1), tri
+
+
+def box(x0, z0, x1, z1):
+    return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+
+
+LAYOUT = {
+    "features": [
+        {"id": "lot", "kind": "asphalt", "evidence": ["ortho", "city"], "ring": box(0, 0, 14.3, 20), "holes": [box(4, 4, 7, 6)], "curb": 0.15},
+        {"id": "path", "kind": "concrete", "evidence": ["ortho"], "line": [[-2, 10.2], [32, 10.2]], "width": 3.0},
+        {"id": "bed", "kind": "mulch", "evidence": ["ortho", "osm"], "ring": box(22, 1, 28, 6), "osm": "way/1"},
+        {"id": "stall", "kind": "paint", "colour": "white", "evidence": ["ortho"], "line": [[1, 2], [13, 2]], "width": 0.1, "dash": [2, 1]},
+        {"id": "seat", "kind": "wall", "evidence": ["tour"], "line": [[22, 7], [28, 7]], "width": 0.4, "height": 0.45},
+        {"id": "stairs", "kind": "steps", "evidence": ["ortho", "tour"], "ring": [[20, 12], [20, 14], [18, 14], [18, 12]], "count": 6},
+    ]
+}
+
+
+@pytest.fixture
+def built(tmp_path):
+    g = ground.Ground(*terrain_mesh(), AREA)
+    meshes, painted, risers = ground.build(LAYOUT, AREA, g, lambda pts: np.full(len(pts), 0.5))
+
+    def check(shift=0.0, only=None, risers=risers, osm=BED):
+        """The checks on ground.glb as written, or written wrong: shifted up, with some materials only, with other risers or another OSM outline."""
+        nodes = [
+            (f"ground/{k}", np.concatenate(m.pos) + [0, shift, 0], np.concatenate(m.tri), {}, (k, [1, 1, 1, 1]), {"normal": np.concatenate(m.nrm)})
+            for k, m in meshes.items()
+            if only is None or k in only
+        ]
+        glb.write(tmp_path / "ground.glb", nodes, "test")
+        return ground.check(tmp_path / "ground.glb", LAYOUT, AREA, g, risers, lambda ref: osm)
+
+    return g, meshes, painted, risers, check
+
+
+def test_a_later_feature_covers_an_earlier_one_and_the_lawn_is_what_is_left(built):
+    region = {f["id"]: g for f, g in built[2]}
+    assert region["path"].area == pytest.approx(30 * 3), "the path crosses the lot whole and ends at the area"
+    assert region["lot"].area == pytest.approx(14.3 * 20 - 3 * 2 - 14.3 * 3), "the lot loses its island and the path"
+    assert sum(g.area for g in region.values()) == pytest.approx(AREA.area), "no gap and no overlap"
+    assert region["lawn"].contains(shapely.Point(5, 5)), "an island in the lot is lawn"
+
+
+def test_the_checks_pass_on_the_bake_and_fail_on_a_wrong_one(built):
+    check = built[4]
+    good = check()
+    assert all(c["pass"] for c in good.values()), good
+    assert not check(shift=0.02)["on_terrain"]["pass"], "a surface 2 cm off the lidar terrain must fail"
+    assert not check(only={"asphalt", "grass", "mulch"})["tiling"]["pass"], "a missing path must fail"
+    assert check(risers={"stairs": 0.33})["risers"] == good["risers"] | {"out_of_range_m": {"stairs": 0.33}, "pass": False, "flights": 1}
+    assert not check(osm=shapely.box(23, 1, 29, 6))["osm_outlines"]["pass"], "OSM moved the bed 1 m: ground.json is stale"
+
+
+def test_a_flight_climbs_the_terrace_in_equal_risers_toward_the_high_side(built):
+    g, meshes, _, risers, _ = built
+    # The heights 1 m beyond the flight, past the lidar's ramp: the terrace plus 4 m of 2 % slope.
+    assert risers["stairs"] == pytest.approx((TERRACE_M + 0.02 * 4) / 6)
+    nosing = np.concatenate(meshes["nosing"].pos)
+    x, y = nosing[:, 0].reshape(6, 4).mean(1), nosing[:, 1].reshape(6, 4).mean(1)
+    assert (np.diff(x) > 0).all() and (np.diff(y) > 0).all(), "drawn from the high end, it still climbs east"
+    assert (nosing[:, 1] > g.height(nosing[:, 0], nosing[:, 2]) + ground.LIFT_M).all(), "the smeared ramp stays under the treads"
+
+
+def test_curbs_stand_beside_the_road_and_solid_faces_point_out(built):
+    works = built[1]["works"]
+    pos, tri, nrm = np.concatenate(works.pos), np.concatenate(works.tri), np.concatenate(works.nrm)
+    face = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]])
+    assert ((face * nrm[tri[:, 0]]).sum(1) > 0).all(), "winding agrees with the normals, or the face is culled"
+    x, _, z = pos[tri].mean(1).T
+    lot = shapely.Polygon(box(0, 0, 14.3, 20), [box(4, 4, 7, 6)]).difference(shapely.box(0, 8.7, 30, 11.7)).buffer(-0.01)
+    assert not shapely.contains_xy(lot, x, z).any(), "a curb on the asphalt narrows the road"
+    assert (shapely.distance(shapely.box(4, 4, 7, 6).boundary, shapely.points(x, z)) < 0.2).any(), "the island has a curb"
+
+
+def test_the_layout_cites_its_evidence_and_two_sources_make_an_outline_verified():
+    assert ground.status({"evidence": ["ortho"]}) == "estimated"
+    assert ground.status({"evidence": ["ortho", "tour"]}) == "verified"
+    features = json.load(open(ground.LAYOUT))["features"]
+    assert len({f["id"] for f in features}) == len(features)
+    for f in features:
+        assert f["evidence"] and set(f["evidence"]) <= {"osm", "city", "ortho", "tour"} and len(set(f["evidence"])) == len(f["evidence"]), f["id"]
+        assert "osm" not in f or "osm" in f["evidence"], f"{f['id']} copies an OSM outline without citing it"
+
+
+# Concrete wraps on an expansion joint, and a shrub's texture runs up the plant, not on.
+@pytest.mark.parametrize("name", [n for n, (_, _, tex) in ground.MATERIALS.items() if tex and n not in ("shrubs", *ground.CONCRETE)])
+def test_textures_are_reproducible_and_tile_without_a_seam(name):
+    n = ground.MATERIALS[name][2][1]
+    img = ground.texture(name, n)
+    assert img.shape == (n, n, 3) and facades.png(img) == facades.png(ground.texture(name, n))
+    grey = img.astype(float).mean(2)
+    step = np.abs(np.diff(grey, axis=1, append=grey[:, :1])).mean(0)
+    assert step[-1] <= step[:-1].max() + 1, "the step over the wrap is no larger than the texture's own"

@@ -48,6 +48,8 @@ export const SHADOW_MAP_PX = 2048;
 const SUN_DISTANCE_M = 300;
 /** The shadow box moves in steps of this many texels, and the shadow map is re-rendered only after a step. */
 export const SHADOW_STEP_TEXELS = 160;
+/** Texture samples along the view, so paving joints stay sharp at the flat angle a walker sees them from. */
+const ANISOTROPY = 8;
 const SKY_FACE_PX = 256;
 const HORIZON = new Color(0xc4d3e2);
 
@@ -91,7 +93,7 @@ function skyReflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
 /**
  * Shadows and reflections for the render meshes: everything receives shadows; terrain casts none, and nor does a node
  * whose glTF extras say `shadow: false` (thin louvres, glass: the façade's decoration). Metallic materials reflect `sky`:
- * the scene has no `environment`, so the rest keeps the light it had.
+ * the scene has no `environment`, so the rest keeps the light it had. Textures are filtered along the view.
  */
 export function prepareMeshes(render: Object3D, sky?: Texture): void {
   render.traverse((object) => {
@@ -102,9 +104,11 @@ export function prepareMeshes(render: Object3D, sky?: Texture): void {
     object.castShadow = !terrain && object.userData.shadow !== false;
     object.receiveShadow = true;
     const materials = Array.isArray(object.material) ? object.material : [object.material];
-    for (const material of materials)
-      if (material instanceof MeshStandardMaterial && material.metalness > 0 && sky !== undefined)
-        material.envMap = sky;
+    for (const material of materials) {
+      if (!(material instanceof MeshStandardMaterial)) continue;
+      if (material.metalness > 0 && sky !== undefined) material.envMap = sky;
+      if (material.map !== null) material.map.anisotropy = ANISOTROPY;
+    }
   });
 }
 

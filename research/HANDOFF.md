@@ -174,7 +174,7 @@ From Phase 2.5 (measured unless marked):
 | Path/building conflicts are classified, never auto-deleted | Review item 1; VALIDATION §5 |
 | The citywide pedestrian network is not downloaded | The sufficiency rule passed (VALIDATION §6) |
 | Raw downloads are kept apart from processed data, hash-pinned and not in Git | Brief constraints; `sources.json`, `.gitignore` |
-| The Toronto Tree, Sidewalk and Parking layers are for validation only | No open-data licence found |
+| The Toronto Tree, Sidewalk and Parking layers are OGL-Toronto (checked 2026-12-22, `pipeline/sources.json`); the tree layer is still used for validation only | The City publishes each as an Open Data package |
 | Google 3D Tiles and the Sketchfab mesh are excluded | Terms or licence |
 | The first prototype is the K/CITE slice | VALIDATION §8 |
 

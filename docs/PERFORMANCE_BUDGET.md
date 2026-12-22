@@ -50,6 +50,13 @@ Perf replay with the CITE south-wall façade (D-21), measured 2026-12-22 (uncomm
 - GPU memory as `renderer.info`/`gpuBytes` counts it: 21,248,196 bytes, geometry 4,470,980 + shadow map 16,777,216 (against 21.2 MB; the façade's geometry is inside the geometry figure). The three 512² RGBA textures add about 4.2 MB with mips (computed, 3 × 1,398,101 bytes, not measured), and the sky PMREM for metallic materials is not counted by `gpuBytes`: the +20 MB target holds with room, but only the geometry part is measured;
 - world: 6,888,420 bytes uncompressed against 6,795,028 (+93,392; `facades.glb` is 81,268 of them); JS 193,411 bytes gzipped (+8.5 KB, 192,904 before); JS heap 20.5 MB.
 
+Perf replay with the CITE ground (D-22), measured 2026-12-22 (uncommitted work on top of `c70c95a`) on the same Apple M4 Pro and browser, `npm run perf`, world `3c31f9e21caa8e1d`. The M1 check is still open.
+- frame time: p95 16.67 ms, p99 16.67 ms on the route and at the stop (vsync-locked, a ceiling reading); the longest frame of the three runs was 133, 83 and 133 ms (183, 83 and 100 ms before); step p95 0.20 ms;
+- draw calls: 48 on the route against 33 (+15); shadow pass 15 against 14; 32 at the stop against 19;
+- triangles: 360,972 against 219,769 (+141,203; `ground.glb` itself is 109,127, counted again where shrubs cast shadows); 299,493 at the stop;
+- GPU memory as `gpuBytes` counts it: 25,008,776 bytes (geometry 8,231,560). The ten generated textures add about 7.4 MB with mips (computed, not measured);
+- world: 11,517,968 bytes uncompressed against 6,888,420 (+4,629,548, `ground.glb`), 73 % of the 15 MiB budget; JS 194,251 bytes gzipped; JS heap 23.1 MB.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.

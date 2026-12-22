@@ -3,6 +3,7 @@
 Run: python -I fetch.py <raw_dir> [--refresh] [--strict]   (writes <raw_dir>/provenance.json)
 Cached files are reused when present. Pinned (non-live) sources must match their sha256 or the run fails.
 Live sources (OSM, City ArcGIS layers) change over time; a hash drift is reported, and fails only with --strict.
+A traced source is one a committed file was drawn from by hand (ground.json): it is cited, with the sha256 of the window traced, and never fetched.
 """
 
 import hashlib
@@ -85,6 +86,8 @@ def main(argv, sources_path=None):
     sources = json.load(open(sources_path or os.path.join(HERE, "sources.json")))
     records, failed = [], False
     for src in sources:
+        if src["kind"] == "traced":
+            continue
         files = outputs(src, raw)
         cached = all(os.path.exists(p) for p in files) and not (refresh and src["live"])
         note = None if cached else fetch(src, raw)

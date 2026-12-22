@@ -114,7 +114,7 @@ test("gpuBytes counts each geometry once and the instance matrices of each insta
   expect(gpuBytes(root)).toEqual({ geometry: bytes + 5 * 16 * 4, shadow_maps: 0 });
 });
 
-test("render meshes receive shadows; terrain and nodes with extras.shadow false cast none; only metallic materials get the sky", () => {
+test("render meshes receive shadows; terrain and nodes with extras.shadow false cast none; only metallic materials get the sky; textures are filtered along the view", () => {
   const box = new BoxGeometry();
   const mesh = (
     name: string,
@@ -127,7 +127,8 @@ test("render meshes receive shadows; terrain and nodes with extras.shadow false 
     return m;
   };
   const metal = new MeshStandardMaterial({ metalness: 0.6 });
-  const wall = new MeshStandardMaterial({ metalness: 0 });
+  const paving = new Texture();
+  const wall = new MeshStandardMaterial({ metalness: 0, map: paving });
   const terrain = mesh("terrain", wall);
   const louvre = mesh("louvre", metal, { shadow: false });
   const column = mesh("column", wall, { shadow: true });
@@ -149,6 +150,7 @@ test("render meshes receive shadows; terrain and nodes with extras.shadow false 
   ]);
   expect(metal.envMap).toBe(sky);
   expect(wall.envMap).toBeNull();
+  expect(paving.anisotropy).toBeGreaterThan(1);
 });
 
 test("a camera stop is five numbers; anything else is refused, and no stop is no stop", () => {
