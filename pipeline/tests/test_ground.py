@@ -25,6 +25,12 @@ def terrain_mesh():
     return np.stack([x.ravel(), y.ravel(), z.ravel()], 1), tri
 
 
+def walked(terrain, solid):
+    """What the player stands on: the terrain and the ground solids, as one mesh."""
+    pos, tri = terrain
+    return np.concatenate([pos, *solid.pos]), np.concatenate([tri, np.concatenate(solid.tri) + len(pos)])
+
+
 def box(x0, z0, x1, z1):
     return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
 
@@ -125,12 +131,11 @@ def test_a_shrub_keeps_its_whole_radius_off_the_paving_and_the_walkway(tmp_path)
 
 def test_stairs_are_walked_on_a_ramp_over_every_nosing_and_curbs_drop_at_a_crossing():
     g = ground.Ground(*terrain_mesh(), AREA)
-    _, _, solid, risers, ((tread, riser),) = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), ground.NOWHERE)
-    pos, tri = np.concatenate(solid.pos), np.concatenate(solid.tri)
-    assert len(tread) == 6 and riser == risers["stairs"]
-    assert collision.check_stairs(pos, tri, [(tread, riser)])["pass"], "a foot must never sink into a tread"
+    _, _, solid, risers, (flight,) = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), ground.NOWHERE)
+    assert len(flight[0]) == 6 and flight[1] == risers["stairs"]
+    assert collision.check_stairs(*walked(terrain_mesh(), solid), [flight], 40)["pass"], "a foot must never sink into a tread"
     drawn = np.concatenate([np.concatenate(terrain_mesh()[0][terrain_mesh()[1]])]).reshape(-1, 3)
-    assert not collision.check_stairs(drawn, np.arange(len(drawn)).reshape(-1, 3), [(tread, riser)])["pass"], "the lidar ramp alone runs under the treads"
+    assert not collision.check_stairs(drawn, np.arange(len(drawn)).reshape(-1, 3), [flight], 40)["pass"], "the lidar ramp alone runs under the treads"
     near = lambda s, p: (np.hypot(*(np.concatenate(s.pos)[:, [0, 2]] - p).T) < 1.0).any()
     crossed = ground.structures(LAYOUT, AREA, g, ground.shape(LAYOUT["features"][0]), shapely.LineString([(10, 15), (18, 15)]))[2]
     assert near(solid, [14.4, 15]) and not near(crossed, [14.4, 15]), "a mapped walkway crosses at a dropped curb"
@@ -181,3 +186,13 @@ def test_textures_are_reproducible_and_tile_without_a_seam(name):
     grey = img.astype(float).mean(2)
     step = np.abs(np.diff(grey, axis=1, append=grey[:, :1])).mean(0)
     assert step[-1] <= step[:-1].max() + 1, "the step over the wrap is no larger than the texture's own"
+
+
+def test_stairs_on_ground_that_slopes_across_them_start_and_end_without_a_ledge():
+    """Treads cover the highest ground under them, so on a cross slope the ramp began up to 0.45 m above the ground and the player could not climb it."""
+    pos, tri = terrain_mesh()
+    pos = pos + np.stack([0 * pos[:, 0], 0.15 * pos[:, 2], 0 * pos[:, 0]], 1)
+    g = ground.Ground(pos, tri, AREA)
+    _, _, solid, _, flights = ground.structures(LAYOUT, AREA, g, ground.NOWHERE, ground.NOWHERE)
+    result = collision.check_stairs(*walked((pos, tri), solid), flights, 40)
+    assert result["pass"], result

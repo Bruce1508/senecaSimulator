@@ -58,6 +58,8 @@ FADE_UP = 0.8
 RISER_M = {"steps": (0.05, 0.2), "seating": (0.25, 0.5)}
 # The 1 m lidar grid smears a flight into a ramp that runs this far past both ends.
 SMEAR_M = 1.0
+# The steepest ramp from the ground up to a flight, under the player's slope limit.
+APRON_DEG = 35.0
 HEIGHT_TOL_M = 0.005
 TILING_TOL = 0.002
 OSM_IOU = 0.95
@@ -310,10 +312,20 @@ def extrude(mesh, ground, region, height):
             mesh.quads(quads[keep], out[keep] / np.linalg.norm(out[keep], axis=1)[:, None])
 
 
+def apron(ground, p, q, out, top):
+    """Where the ramp beyond the end p-q of a flight meets the ground going `out`: (distance, height). The height is under the lowest ground across the
+    width, so the ramp comes out of a cross slope and never starts above it."""
+    for dist in np.arange(SMEAR_M, 4 * SMEAR_M, 0.25):
+        foot = float(ground.height(*(p + out * dist + (q - p) * np.linspace(0, 1, 9)[:, None]).T).min()) - 0.01
+        if top - foot <= dist * np.tan(np.radians(APRON_DEG)):
+            return dist, foot
+    raise ValueError(f"the ground stays too far under a flight ending at {p.round(2).tolist()} to walk up to it")
+
+
 def flight(works, nosing, ramps, ground, f):
     """A flight of `count` equal steps over a four-corner ring whose first and third edges are its two ends; returns the riser. The end heights are the
-    terrain's SMEAR_M beyond the flight. Steps are walked on a ramp from one tread before the first nosing through every nosing, so no foot sinks into a
-    tread and the eye does not jump; seating tiers are solid as drawn, and the player's step height decides which can be climbed."""
+    terrain's SMEAR_M beyond the flight. Steps are walked on a ramp from the ground before the flight through every nosing and back to the ground past it,
+    so no foot sinks into a tread and neither end is a ledge; seating tiers are solid as drawn, and the player's step height decides which can be climbed."""
     a, b, c, d = np.asarray(f["ring"], "float64")
     run = (d - a) / np.linalg.norm(d - a)
     low, high = (float(ground.height(*p)[0]) for p in ((a + b) / 2 - SMEAR_M * run, (c + d) / 2 + SMEAR_M * run))
@@ -339,22 +351,22 @@ def flight(works, nosing, ramps, ground, f):
         lip = [p + 0.01 * run, q + 0.01 * run, q + (0.01 + NOSING_M) * run, p + (0.01 + NOSING_M) * run]
         nosing.quads([[at(v, top + 0.006) for v in lip]], UP)
     if f["kind"] == "steps":
-        tread, base = np.linalg.norm(d - a) / n, low - SINK_M
-        # The last tread is level; each earlier point of the ramp is a nosing.
-        ends = [(-1, tops[0] - riser), *enumerate(tops), (n, tops[-1])]
-        for (i, y0), (j, y1) in zip(ends, ends[1:], strict=False):
-            p, s, q, r = a + run * tread * i, a + run * tread * j, b + run * tread * i, b + run * tread * j
-            up = np.array([-(y1 - y0) * run[0], tread * (j - i), -(y1 - y0) * run[1]])
+        length, base = np.linalg.norm(d - a), low - SINK_M
+        (before, foot), (after, head) = apron(ground, a, b, -run, tops[0]), apron(ground, d, c, run, tops[-1])
+        # (distance along the flight, height): up from the ground, over every nosing, along the level last tread, down to the ground.
+        ramp = [(-before, foot), *((length * k / n, top) for k, top in enumerate(tops)), (length, tops[-1]), (length + after, head)]
+        for (i, y0), (j, y1) in zip(ramp, ramp[1:], strict=False):
+            p, s, q, r = a + run * i, a + run * j, b + run * i, b + run * j
+            up = np.array([-(y1 - y0) * run[0], j - i, -(y1 - y0) * run[1]])
             ramps.quads([[at(p, y0), at(q, y0), at(r, y1), at(s, y1)]], up / np.linalg.norm(up))
             ramps.quads([[at(p, base), at(s, base), at(s, y1), at(p, y0)]], flat(-side))
             ramps.quads([[at(q, base), at(r, base), at(r, y1), at(q, y0)]], flat(side))
-        ramps.quads([[at(d, base), at(c, base), at(c, tops[-1]), at(d, tops[-1])]], flat(run))
-    return riser, np.array([at((a + b) / 2 + run * np.linalg.norm(d - a) * (k + 0.5) / n, top) for k, top in enumerate(tops)])
+    return riser, np.array([at((a + b) / 2 + run * np.linalg.norm(d - a) * (k + 0.5) / n, top) for k, top in enumerate(tops)]), np.array([a, b, c, d])
 
 
 def structures(layout, area, ground, asphalt, crossings):
     """Everything that stands up from the ground: the drawn concrete (works) and stair nosings, the solid mesh the player meets, {flight id: riser} and, per
-    stair, (a point on each tread, riser).
+    stair, (a point on each tread, riser, its corners from the low end).
     asphalt is the visible road region; curbs drop where a line of crossings meets them."""
     features, works, nosing, solid = layout["features"], Mesh(), Mesh(), Mesh()
     curbs = [f for f in features if "curb" in f]
@@ -370,9 +382,9 @@ def structures(layout, area, ground, asphalt, crossings):
     drawn = {"steps": Mesh(), "seating": Mesh()}
     for f in features:
         if f["kind"] in RISER_M and shapely.covers(area, shape(f)):
-            risers[f["id"]], tops = flight(drawn[f["kind"]], nosing, solid, ground, f)
+            risers[f["id"]], tops, ends = flight(drawn[f["kind"]], nosing, solid, ground, f)
             if f["kind"] == "steps":
-                treads.append((tops, risers[f["id"]]))
+                treads.append((tops, risers[f["id"]], ends))
     for m in (works, drawn["seating"]):
         solid.extend(m)
     for m in drawn.values():
