@@ -19,6 +19,7 @@ import { DT, FixedStep, start } from "./loop";
 import { begin, type Play, play } from "./objective";
 import {
   emptySamples,
+  gpuTimer,
   type PerfSamples,
   parseStop,
   perfRun,
@@ -45,8 +46,8 @@ document.body.dataset.state = "loading";
  * frames instead of the keys, and when it runs out the page publishes the walked route's score on `window.route`
  * and sets `data-route="done"`; with `?perf` too, it also publishes the frame, step, draw-call and memory
  * measurements of the replay on `window.perf`. `?stop=x,y,z,yaw,pitch` fixes the camera there: without a replay it is a
- * still view (screenshots); with `?perf` the replay's frames are followed by STOP_FRAMES timed at that camera, published
- * on `window.perfStop` with `data-stop="done"`.
+ * still view (screenshots). With `?perf`, STOP_FRAMES are timed at that camera, at once or after the replay, and
+ * published on `window.perfStop` with `data-stop="done"`.
  */
 function view(
   { manifest, render, collider, plants: records }: World,
@@ -224,20 +225,26 @@ function view(
   let next = 0;
   const walked: Vec3[] = [];
   const perf =
-    recording !== undefined && params.has("perf")
-      ? { samples: emptySamples(), shadowCalls: shadowPassCalls(renderer) }
+    params.has("perf") && (recording !== undefined || stop !== undefined)
+      ? {
+          samples: emptySamples(),
+          shadowCalls: shadowPassCalls(renderer),
+          timed: gpuTimer(renderer.getContext() as WebGL2RenderingContext),
+        }
       : undefined;
-  let stopSamples: PerfSamples | undefined;
+  let stopSamples = perf !== undefined && recording === undefined ? emptySamples() : undefined;
   let stopFrames = 0;
-  const sampleStop = (elapsed: number, samples: PerfSamples, shadowCalls: () => number) => {
+  type Perf = NonNullable<typeof perf>;
+  const sampleStop = (elapsed: number, samples: PerfSamples, { shadowCalls, timed }: Perf) => {
     if (document.body.dataset.stop === "done") return;
-    draw();
+    const gpu = timed(draw);
     stopFrames++;
     if (elapsed > 0 && stopFrames > STOP_WARMUP_FRAMES) {
       samples.frame_ms.push(elapsed * 1000);
       samples.calls.push(renderer.info.render.calls);
       samples.shadow_calls.push(shadowCalls());
       samples.triangles.push(renderer.info.render.triangles);
+      samples.gpu.push(gpu);
     }
     if (stopFrames === STOP_WARMUP_FRAMES + STOP_FRAMES) {
       window.perfStop = perfRun(samples, scene, renderer);
@@ -261,7 +268,7 @@ function view(
   if (walk === undefined) draw();
   start((elapsed) => {
     if (stopSamples !== undefined && perf !== undefined)
-      return sampleStop(elapsed, stopSamples, perf.shadowCalls);
+      return sampleStop(elapsed, stopSamples, perf);
     if (walk === undefined || document.body.dataset.route === "done") return;
     let alpha = 0;
     // A replay for the tests steps one simulated second per frame whatever the clock says, so its wall time does not
@@ -274,7 +281,8 @@ function view(
     // draws every frame it times.
     time += elapsed;
     camera.updateMatrixWorld();
-    if (perf !== undefined || plants.moves || !camera.matrixWorld.equals(drawnFrom)) draw();
+    const gpu = perf?.timed(draw);
+    if (gpu === undefined && (plants.moves || !camera.matrixWorld.equals(drawnFrom))) draw();
     update(walk.current);
     if (perf !== undefined && elapsed > 0) {
       const { samples, shadowCalls } = perf;
@@ -282,6 +290,7 @@ function view(
       samples.calls.push(renderer.info.render.calls);
       samples.shadow_calls.push(shadowCalls());
       samples.triangles.push(renderer.info.render.triangles);
+      if (gpu !== undefined) samples.gpu.push(gpu);
     }
     if (recording !== undefined && gameplay !== undefined && next === recording.length) {
       pose(walk.current.player);

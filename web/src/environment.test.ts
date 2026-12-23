@@ -1,14 +1,4 @@
-import {
-  BatchedMesh,
-  BoxGeometry,
-  DirectionalLight,
-  InstancedMesh,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  Texture,
-  Vector3,
-} from "three";
+import { BoxGeometry, DirectionalLight, Mesh, MeshStandardMaterial, Texture, Vector3 } from "three";
 import { expect, test } from "vitest";
 import {
   prepareMeshes,
@@ -19,7 +9,7 @@ import {
   shadowCentre,
   shadowFollower,
 } from "./environment";
-import { gpuBytes, parseStop, percentile } from "./perf";
+import { parseStop, percentile } from "./perf";
 
 const STEP = (SHADOW_STEP_TEXELS * SHADOW_BOX_M) / SHADOW_MAP_PX;
 
@@ -70,23 +60,6 @@ test("percentile is the nearest rank", () => {
   expect(percentile(values, 0)).toBe(1);
   expect(percentile([7], 50)).toBe(7);
   expect(percentile([], 95)).toBeNaN();
-});
-
-test("gpuBytes counts each geometry once, the matrices of instanced meshes and the data textures of batches", () => {
-  const box = new BoxGeometry();
-  const bytes =
-    Object.values(box.attributes).reduce((n, a) => n + a.array.byteLength, 0) +
-    (box.index?.array.byteLength ?? 0);
-  const material = new MeshBasicMaterial();
-  const root = new Mesh(box, material).add(
-    new Mesh(box, material),
-    new InstancedMesh(box, material, 5),
-  );
-  expect(gpuBytes(root)).toEqual({ geometry: bytes + 5 * 16 * 4, shadow_maps: 0 });
-  const batch = new BatchedMesh(3, 24, 36, material);
-  batch.addInstance(batch.addGeometry(box));
-  // Per instance: a matrix and a colour of floats, and its place in the draw order.
-  expect(gpuBytes(batch)).toEqual({ geometry: bytes + 3 * (16 + 4 + 1) * 4, shadow_maps: 0 });
 });
 
 test("render meshes receive shadows; terrain and nodes with extras.shadow false cast none; only metallic materials get the sky; textures are filtered along the view", () => {

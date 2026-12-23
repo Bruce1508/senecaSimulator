@@ -82,6 +82,8 @@ function skyCube(renderer: WebGLRenderer) {
   const target = new WebGLCubeRenderTarget(SKY_FACE_PX, { type: HalfFloatType });
   new CubeCamera(1, 20_000, target).update(renderer, new SkyScene().add(sky));
   sky.dispose();
+  // three leaves a cube target's texture unlinked, and the memory count reads the target's depth buffer from it.
+  target.texture.renderTarget = target;
   return target.texture;
 }
 
@@ -109,6 +111,7 @@ function reflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
     mesh.geometry.dispose();
     mesh.material.dispose();
   }
+  target.texture.renderTarget = target;
   return target.texture;
 }
 
