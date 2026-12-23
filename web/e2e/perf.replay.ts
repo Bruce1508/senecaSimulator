@@ -51,6 +51,7 @@ function summary(run: PerfRun) {
     step_ms: { p95: percentile(run.step_ms, 95), max: max(run.step_ms) },
     draw_calls_max: max(run.calls),
     shadow_calls_max: max(run.shadow_calls),
+    load_shadow_calls: run.load_shadow_calls,
     triangles_max: max(run.triangles),
     gpu_bytes: run.gpu_bytes,
     textures: run.textures,

@@ -1,0 +1,113 @@
+import {
+  Box3,
+  BoxGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from "three";
+import { environment } from "../../src/environment";
+import { NEAR_BOX_M, NEAR_MAP_PX, NEAR_STEP_TEXELS, SUN } from "../../src/sun";
+
+type Rgb = readonly [number, number, number];
+
+/** Displayed colours (0–255) of known surfaces in a small scene lit by `environment`. */
+export interface LightReadings {
+  readonly lit: Rgb;
+  /** Ground in the shadow of a post 6 m, 21 m (where the near map blends into the far one), 60 m and 120 m from the view. */
+  readonly post_shadows: readonly Rgb[];
+  /** The same behind posts added after the first frame, when only the near map is drawn again: 6 m and 60 m away. */
+  readonly late_shadows: { readonly near: Rgb; readonly far: Rgb };
+}
+
+declare global {
+  interface Window {
+    light?: LightReadings;
+  }
+}
+
+const PX = 128;
+const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(PX, PX);
+document.body.append(renderer.domElement);
+const gl = renderer.getContext();
+const scene = new Scene();
+const camera = new PerspectiveCamera(20, 1, 0.1, 4000);
+
+/** Lambert, because the page weathers standard materials with noise. */
+const grey = new MeshLambertMaterial({ color: 0x808080, side: DoubleSide });
+const block = (w: number, h: number, d: number, at: Vector3) => {
+  const mesh = new Mesh(new BoxGeometry(w, h, d), grey);
+  mesh.position.copy(at);
+  return mesh;
+};
+const sunward = SUN.direction.clone().setY(0).normalize();
+const slope = SUN.direction.y / Math.hypot(SUN.direction.x, SUN.direction.z);
+const across = SUN.across;
+
+const render = new Group();
+const ground = new Mesh(new PlaneGeometry(300, 300), grey);
+ground.rotation.x = -Math.PI / 2;
+// As the bake's ground: it receives shadows and casts none.
+ground.userData.shadow = false;
+render.add(ground);
+/** Posts 4 m wide and 8 m high, so the far map's texels are small against their shadows. */
+const POSTS = [6, 21, 60, 120].map((d) => across.clone().multiplyScalar(d));
+const post = (at: Vector3) => block(4, 8, 4, at.clone().setY(4));
+for (const at of POSTS) render.add(post(at));
+render.updateMatrixWorld(true);
+scene.add(render);
+
+const bounds = new Box3(new Vector3(-150, -1, -150), new Vector3(150, 60, 150));
+const { follow } = environment(scene, renderer, render, {}, false, bounds);
+follow(new Vector3());
+
+function pixels(): Uint8Array {
+  renderer.render(scene, camera);
+  const out = new Uint8Array(4 * PX * PX);
+  gl.readPixels(0, 0, PX, PX, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  return out;
+}
+
+/** The mean of the middle 16 × 16 pixels, seen from `eye` towards `at`. */
+function colour(eye: Vector3, at: Vector3): Rgb {
+  camera.up.set(0, Math.abs(eye.y - at.y) > 0.9 * eye.distanceTo(at) ? 0 : 1, 0);
+  if (camera.up.y === 0) camera.up.copy(sunward);
+  camera.position.copy(eye);
+  camera.lookAt(at);
+  const all = pixels();
+  const sum = [0, 0, 0];
+  for (let y = PX / 2 - 8; y < PX / 2 + 8; y++)
+    for (let x = PX / 2 - 8; x < PX / 2 + 8; x++)
+      for (const c of [0, 1, 2]) sum[c] = (sum[c] ?? 0) + (all[4 * (y * PX + x) + c] ?? 0);
+  return [(sum[0] ?? 0) / 256, (sum[1] ?? 0) / 256, (sum[2] ?? 0) / 256];
+}
+
+const above = (at: Vector3) => colour(at.clone().setY(12), at);
+/** The ground 6 m behind a post, inside its shadow at every sun this page is used with. */
+const behind = (post: Vector3) => post.clone().addScaledVector(sunward, -Math.min(6, 4 / slope));
+
+const lit = above(across.clone().multiplyScalar(-20));
+const post_shadows = POSTS.map((at) => above(behind(at)));
+
+const [lateNear, lateFar] = [across.clone().multiplyScalar(-6), across.clone().multiplyScalar(-60)];
+for (const at of [lateNear, lateFar]) {
+  const late = post(at);
+  late.castShadow = true;
+  scene.add(late);
+}
+// Into the next cell of the near box, which draws the near map again.
+follow(across.clone().multiplyScalar((-NEAR_STEP_TEXELS * NEAR_BOX_M) / NEAR_MAP_PX));
+
+window.light = {
+  lit,
+  post_shadows,
+  late_shadows: { near: above(behind(lateNear)), far: above(behind(lateFar)) },
+};
+document.body.dataset.light = "done";

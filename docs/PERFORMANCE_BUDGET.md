@@ -157,6 +157,32 @@ The walk and `south-wall` read higher on the two packed runs than on the two unp
 
 The eight shots match the baseline: above 16 of 255 levels only the world-version label differs, and 3 pixels in `north-west`.
 
+### Low sun and two shadow maps (D-31, D-33)
+Measured 2026-12-23 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the reference M1**, Chromium 161 headless with ANGLE Metal, 1440×900 at DPR 2 (canvas 2160×1350), world `416c61115416842b`. "Old" is a build of `3886097` (sun 197°, 40°, one 2048² map), "new" this change. `web/perf_report.json` is the new build's `cd web && SHOTS=sun-b npm run perf`, which passed every budget.
+
+**Counts**, `npm run perf`: draw calls 90 at most; shadow pass 29 at most on any frame after the first; 54 to 60 on the first frame, which draws both maps and is in no sample; triangles 889,787; JS 228,318 B gzipped (old 227,244); world unchanged at 8,509,164 B; JS heap 97 MB; step p95 within budget; frame p95 and p99 16.67 ms. The first of the three replays had one frame of 3,567 ms (the other two 533 ms at most), cause not established.
+
+**GPU memory:** 249,777,303 B of 268,435,456 (old 245,582,999): shadow maps 37,748,736 (old 33,554,432), canvas 104,976,000, textures 56,834,723, textures drawn at load 25,133,056, geometry 25,084,788.
+
+**GPU time**, p50 ms at each camera of `web/e2e/stops.json`, old and new loaded back to back at each stop in 5 rounds, the order swapping each round (a one-off Playwright script, not committed; 299 timed frames a load; load average 3.2 to 6.1). Target: at most 1.5 ms over old.
+
+| Camera | Old, rounds 1 to 5 | New, rounds 1 to 5 | Median of new − old |
+|---|---|---|---|
+| `spawn` | 5.2 / 7.6 / 4.3 / 3.9 / 3.7 | 5.2 / 3.6 / 4.8 / 4.6 / 4.7 | +0.52 |
+| `south-wall` | 5.5 / 5.6 / 5.1 / 3.9 / 5.0 | 6.0 / 5.7 / 5.6 / 3.9 / 5.5 | +0.47 |
+| `goal` | 4.3 / 7.0 / 5.5 / 3.4 / 4.8 | 4.4 / 6.1 / 5.5 / 3.6 / 3.7 | −0.04 |
+| `north-west` | 4.4 / 4.6 / 4.0 / 3.9 / 5.9 | 4.0 / 4.3 / 3.6 / 4.7 / 3.5 | −0.33 |
+| `mid-route` | 3.4 / 5.5 / 5.5 / 5.5 / 3.1 | 5.9 / 4.4 / 3.7 / 4.8 / 5.3 | −0.71 |
+| `canopy` | 5.6 / 8.2 / 6.3 / 6.8 / 6.2 | 6.3 / 7.4 / 6.7 / 6.7 / 6.5 | +0.29 |
+| `into-sun` | 6.3 / 5.1 / 5.5 / 5.1 / 4.2 | 7.1 / 7.1 / 4.9 / 4.2 / 4.2 | −0.02 |
+| `glass` | 5.6 / 5.0 / 5.5 / 5.1 / 2.9 | 5.9 / 5.0 / 3.8 / 3.6 / 5.9 | −0.04 |
+
+While walking (three replays of the run above): p50 / p95 4.1–5.0 / 7.2–7.4 ms on frames that keep the near map, 4.6–5.5 / 7.5–8.5 ms on frames that redraw it.
+
+**Time to playable** at 50 Mbit/s and 20 ms, the `loads` test of `world.e2e.ts` on each build, ten loads each, old and new in turn: median 2,272 ms old, 2,416 ms new. Budget 5,000 ms.
+
+**Frame time was not clean at every sun.** Two other angles were replayed for comparison. 216°, 35° passed. 244°, 19° failed twice, at a different place each time: frame p95 66.66 ms at the `goal` camera (its GPU p95 was 7.1 ms), then p99 50 ms in one replay. Late frames of this kind also occur on older builds; their cause is not established.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.

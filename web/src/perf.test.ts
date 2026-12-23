@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   DataTexture,
+  DepthTexture,
   DirectionalLight,
   HalfFloatType,
   InstancedMesh,
@@ -10,12 +11,16 @@ import {
   InterleavedBufferAttribute,
   Mesh,
   MeshBasicMaterial,
+  PerspectiveCamera,
+  RedFormat,
   Scene,
+  UnsignedShortType,
   WebGLCubeRenderTarget,
+  type WebGLRenderer,
   WebGLRenderTarget,
 } from "three";
 import { expect, test } from "vitest";
-import { canvasBytes, gpuBytes, gpuTimer } from "./perf";
+import { canvasBytes, gpuBytes, gpuTimer, shadowPassCalls } from "./perf";
 
 /** A GL whose timer queries finish when the test says so. */
 function fakeGl(extension = true) {
@@ -150,4 +155,30 @@ test("canvasBytes counts colour and depth of every sample and the resolved colou
       getParameter: () => samples,
     }) as unknown as WebGL2RenderingContext;
   expect([canvasBytes(gl(4)), canvasBytes(gl(0))]).toEqual([8 * 4 * 36, 8 * 4 * 12]);
+});
+
+test("gpuBytes reads a shadow map's formats: a red colour beside 16-bit depth is 3 bytes a texel", () => {
+  const sun = new DirectionalLight();
+  const map = new WebGLRenderTarget(16, 16, { format: RedFormat });
+  map.depthTexture = new DepthTexture(16, 16, UnsignedShortType);
+  sun.shadow.map = map;
+  expect(gpuBytes(sun).shadow_maps).toBe(16 * 16 * 3);
+});
+
+test("the shadow pass is counted per frame, and the first frame that drew a map is kept as the load", () => {
+  const info = { render: { calls: 0 } };
+  let next = 0;
+  const renderer = {
+    info,
+    shadowMap: { render: () => (info.render.calls += next) },
+  } as unknown as WebGLRenderer;
+  const shadows = shadowPassCalls(renderer);
+  const frame = (calls: number) => {
+    next = calls;
+    renderer.shadowMap.render([], new Scene(), new PerspectiveCamera());
+    return shadows.frame();
+  };
+  // A frame drawn before any map is due counts for neither.
+  expect([frame(0), shadows.load()]).toEqual([0, 0]);
+  expect([frame(70), frame(0), frame(31), shadows.load()]).toEqual([70, 0, 31, 70]);
 });

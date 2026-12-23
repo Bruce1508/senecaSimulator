@@ -1,50 +1,54 @@
 import {
   ACESFilmicToneMapping,
   BackSide,
+  type Box3,
   Color,
   CubeCamera,
   type CubeTexture,
   CylinderGeometry,
+  DepthFormat,
+  DepthTexture,
   DirectionalLight,
   Fog,
   HalfFloatType,
   HemisphereLight,
+  LessEqualCompare,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
   PCFShadowMap,
   PMREMGenerator,
+  RedFormat,
   type Scene,
   Scene as SkyScene,
   type Texture,
-  Vector3,
+  UnsignedShortType,
+  type Vector3,
   WebGLCubeRenderTarget,
   type WebGLRenderer,
+  WebGLRenderTarget,
 } from "three";
 import { Sky } from "three/addons/objects/Sky.js";
+import { joinSunShadows } from "./chunks";
+import {
+  FAR_MAP_PX,
+  farBox,
+  NEAR_BOX_M,
+  NEAR_MAP_PX,
+  type ShadowBox,
+  SUN,
+  shadowCentre,
+} from "./sun";
 import { type Vegetation, vegetation } from "./vegetation";
 import { weather } from "./wear";
 import type { PlantRecords } from "./world";
 
-const DEG = Math.PI / 180;
-const AZIMUTH = 197 * DEG;
-const ELEVATION = 40 * DEG;
-/**
- * Towards the sun: azimuth 197°, elevation 40° (early on an October afternoon, as the leaves are), in the runtime frame
- * (X east, Y up, Z south).
- */
-export const SUN = new Vector3(
-  Math.sin(AZIMUTH) * Math.cos(ELEVATION),
-  Math.sin(ELEVATION),
-  -Math.cos(AZIMUTH) * Math.cos(ELEVATION),
-);
-/** The one shadow map covers this square around the view (docs/ARCHITECTURE.md §8). */
-export const SHADOW_BOX_M = 120;
-export const SHADOW_MAP_PX = 2048;
-const SUN_DISTANCE_M = 300;
-/** The shadow box moves in steps of this many texels, and the shadow map is re-rendered only after a step. */
-export const SHADOW_STEP_TEXELS = 160;
+const SUN_COLOUR = 0xffe2b8;
+const SUN_INTENSITY = 3.2;
+/** Room towards the sun, so trees and buildings just outside a box still shade it. */
+const CLEARANCE_M = 100;
 /** Texture samples along the view, so paving joints stay sharp at the flat angle a walker sees them from. */
 const ANISOTROPY = 8;
 const SKY_FACE_PX = 256;
@@ -56,29 +60,11 @@ const TREELINE_M = 110;
 /** The sky model's radiance against the light the scene's lamps give, so mirrored sky is as bright as the scene. */
 const MIRROR_INTENSITY = 0.4;
 
-const across = new Vector3(0, 1, 0).cross(SUN).normalize();
-const along = SUN.clone().cross(across);
-
-/**
- * The shadow box centre for a view centred on `at`, on a grid of SHADOW_STEP_TEXELS shadow-map texels along the
- * light's axes: shadow edges stay put while the view moves instead of shimmering, and a static scene's shadow map
- * stays valid until the view leaves its grid cell.
- */
-export function shadowCentre(at: Vector3): Vector3 {
-  const step = (SHADOW_STEP_TEXELS * SHADOW_BOX_M) / SHADOW_MAP_PX;
-  const snap = (axis: Vector3) => Math.round(at.dot(axis) / step) * step;
-  return across
-    .clone()
-    .multiplyScalar(snap(across))
-    .addScaledVector(along, snap(along))
-    .addScaledVector(SUN, snap(SUN));
-}
-
 /** The sky drawn once into a cube map: its scattering and cloud shader is too costly to run for every pixel each frame. */
 function skyCube(renderer: WebGLRenderer) {
   const sky = new Sky();
   sky.scale.setScalar(10_000);
-  sky.material.uniforms.sunPosition = { value: SUN };
+  sky.material.uniforms.sunPosition = { value: SUN.direction };
   const target = new WebGLCubeRenderTarget(SKY_FACE_PX, { type: HalfFloatType });
   new CubeCamera(1, 20_000, target).update(renderer, new SkyScene().add(sky));
   sky.dispose();
@@ -147,9 +133,44 @@ export interface Environment {
   readonly plants: Vegetation;
 }
 
+/** The sun with a shadow map of `px` over a box; three redraws the map only when `shadow.needsUpdate` is set. */
+function sunLight(
+  { width, height, depth }: Omit<ShadowBox, "centre">,
+  [across, along]: readonly [number, number],
+): DirectionalLight {
+  const light = new DirectionalLight(SUN_COLOUR, SUN_INTENSITY);
+  light.castShadow = true;
+  light.shadow.autoUpdate = false;
+  light.shadow.mapSize.set(across, along);
+  Object.assign(light.shadow.camera, {
+    left: -width / 2,
+    right: width / 2,
+    top: height / 2,
+    bottom: -height / 2,
+    near: 1,
+    far: depth + 2 * CLEARANCE_M,
+  });
+  light.shadow.camera.updateProjectionMatrix();
+  // three's own map keeps an RGBA colour nobody reads beside 32-bit depth: 8 bytes a texel against these 3.
+  const map = new WebGLRenderTarget(across, along, { format: RedFormat, generateMipmaps: false });
+  map.depthTexture = new DepthTexture(across, along, UnsignedShortType);
+  map.depthTexture.format = DepthFormat;
+  map.depthTexture.compareFunction = LessEqualCompare;
+  map.depthTexture.minFilter = map.depthTexture.magFilter = LinearFilter;
+  light.shadow.map = map;
+  return light;
+}
+
+function aim(light: DirectionalLight, centre: Vector3): void {
+  light.target.position.copy(centre);
+  light.position.copy(centre).addScaledVector(SUN.direction, light.shadow.camera.far / 2);
+  light.shadow.needsUpdate = true;
+}
+
 /**
- * Lights the scene with a hemisphere light and one sun casting one shadow map, draws the sky and the fog, and adds
- * the plants, which `wind` moves. Rendering only: nothing here reads or writes the simulation.
+ * Lights the scene with a hemisphere light and one sun, shaded by a near shadow map that follows the view and a far
+ * one of the whole of `bounds` drawn once; draws the sky and the fog, and adds the plants, which `wind` moves.
+ * Rendering only: nothing here reads or writes the simulation.
  */
 export function environment(
   scene: Scene,
@@ -157,7 +178,9 @@ export function environment(
   render: Object3D,
   records: PlantRecords,
   wind: boolean,
+  bounds: Box3,
 ): Environment {
+  joinSunShadows();
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.6;
   renderer.shadowMap.enabled = true;
@@ -168,36 +191,31 @@ export function environment(
   scene.background = sky;
   scene.fog = new Fog(HORIZON, 120, 900);
 
-  const sun = new DirectionalLight(0xfff1dc, 2.9);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(SHADOW_MAP_PX, SHADOW_MAP_PX);
-  const half = SHADOW_BOX_M / 2;
-  Object.assign(sun.shadow.camera, {
-    left: -half,
-    right: half,
-    top: half,
-    bottom: -half,
-    near: 1,
-    far: 2 * SUN_DISTANCE_M,
-  });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.bias = -0.00002;
-  sun.shadow.normalBias = 0.01;
-  sun.shadow.radius = 1.8;
+  // Its depth spans the slice, so whatever stands towards the sun shades the near box too.
+  const whole = farBox(bounds);
+  const near = sunLight({ width: NEAR_BOX_M, height: NEAR_BOX_M, depth: 2 * whole.depth }, [
+    NEAR_MAP_PX,
+    NEAR_MAP_PX,
+  ]);
+  Object.assign(near.shadow, { bias: -0.00003, normalBias: 0.01, radius: 2.5 });
+  const far = sunLight(whole, FAR_MAP_PX);
+  Object.assign(far.shadow, { bias: -0.0001, normalBias: 0.08, radius: 1 });
+  aim(far, whole.centre);
 
   prepareMeshes(render, reflections(renderer, sky));
-  scene.add(new HemisphereLight(0xe4eaf0, 0x9a8f7c, 2.5), sun, sun.target);
-  const plants = vegetation(renderer, render, SUN, records, wind);
+  // three numbers the lights in this order, and the joined shader shades the first with both maps.
+  scene.add(new HemisphereLight(0xe4eaf0, 0x9a8f7c, 2.5), near, near.target, far, far.target);
+  const plants = vegetation(renderer, render, SUN.direction, records, wind);
   scene.add(plants.group);
-  return { follow: shadowFollower(sun, renderer.shadowMap), plants };
+  return { follow: shadowFollower(near, renderer.shadowMap), plants };
 }
 
 /**
- * Moves the sun and its shadow box to the view, and marks the (static) scene's shadow map for one re-render only
- * when the box moved to another grid cell.
+ * Moves the near sun and its shadow box to the view, and marks its (static) shadow map for one re-render only when the
+ * box moved to another grid cell.
  */
 export function shadowFollower(
-  sun: DirectionalLight,
+  near: DirectionalLight,
   shadowMap: { needsUpdate: boolean },
 ): (at: Vector3) => void {
   let shadowAt: Vector3 | undefined;
@@ -205,8 +223,7 @@ export function shadowFollower(
     const centre = shadowCentre(at);
     if (shadowAt?.equals(centre)) return;
     shadowAt = centre;
-    sun.target.position.copy(centre);
-    sun.position.copy(centre).addScaledVector(SUN, SUN_DISTANCE_M);
+    aim(near, centre);
     shadowMap.needsUpdate = true;
   };
 }
