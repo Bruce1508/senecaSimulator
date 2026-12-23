@@ -6,9 +6,12 @@ check:   python -I navcheck.py check <scene.json> <paths.json> <campus.osm> <cro
 fixture: python -I navcheck.py fixture <campus.osm> <crossval.json> <hrdem_dir> <out_dir>
 
 The scene holds what Recast needs (navscene.recast_config, spawn and goal in the world frame, and their OSM node ids) and what check scores against,
-in EPSG:2952: the walls buildings.glb makes solid (collision.walls) and the construction sites. Spawn and goal are the slice's OSM nodes, moved one
-player radius off any wall (navscene.clear_point). The scene, the paths and navcheck.json record the sha256 of every input; build and check refuse a
-collision.glb baked from other inputs (its extras, terrain.bake_inputs), and check refuses any input that changed since build (N-04).
+in EPSG:2952: the walls buildings.glb makes solid (collision.walls) with the ground.json walls too high to step onto, and the construction sites.
+Two paths are scored, and both must pass: k_cite, which goes leg by leg through the bends of ground.json's walk (the paving that carries OSM's route, traced
+on the orthophoto) and must stay on the paved surfaces, and shortest, which takes any short cut the navmesh offers and so shows whether the site and the
+buildings are closed. Spawn and goal are the slice's OSM nodes, moved one player radius off any wall (navscene.clear_point). The scene, the paths and
+navcheck.json record the sha256 of every input; build and check refuse a collision.glb baked from other inputs (its extras, terrain.bake_inputs), and check
+refuses any input that changed since build (N-04).
 navcheck.json carries spawn and goal on to the manifest's gameplay block (manifest.py).
 fixture clips what bake and navcheck read to the slice, so CI runs `make bake navcheck` on it without GIS downloads.
 """
@@ -31,12 +34,15 @@ import collision
 import fetch
 import frame
 import glb
+import ground
 import navscene
 import osmgeom
 import terrain
 
 HRDEM = terrain.HRDEM
 FIXTURE_PAD_M = 10.0
+# Traced outlines that meet at a shared edge may leave a gap this narrow between them.
+PAVING_SEAM_M = 0.02
 FIXTURE_TAGS = {"building", "landuse", "highway", "type", "width", "foot", "access", "name", "ref", *(k for k, _ in navscene.PASSAGE_TAGS)}
 
 
@@ -57,23 +63,29 @@ def build(osm_path, crossval_path, agent_path, hrdem_dir, collision_path, out_pa
     osm = osmgeom.load(osm_path)
     inputs = input_hashes(osm_path, crossval_path, hrdem_dir, agent_path, collision_path)
     baked_from(collision_path, inputs)
-    solids = collision.walls(osm, shapely.Polygon(g["envelope"]), agent["passage"])[0]
+    area = shapely.Polygon(g["envelope"])
+    layout = json.load(open(ground.LAYOUT))
+    walls = ground.blocking(layout, ground.to_plan(area), agent["player"]["step_height_m"])
+    to_bake = lambda c: np.stack(frame.from_world(c[:, 0], np.zeros(len(c)), c[:, 1])[:2], 1)
+    solids = shapely.union(collision.walls(osm, area, agent["passage"])[0], shapely.transform(walls, to_bake))
     dtm, T, _ = terrain.load_dtm(hrdem_dir)
 
-    def world(node):
-        e, n = frame.lonlat_to_bake(*osm.nodes[node][:2])
+    def world(e, n, name):
         p = navscene.clear_point(shapely.Point(e, n), solids, agent["player"]["radius_m"], agent["acceptance"]["endpoint_error_m"])
         c, r = (int(np.floor(v)) for v in ~T @ terrain.bake_to_dtm(p.x, p.y))
         if not (0 <= r < dtm.shape[0] and 0 <= c < dtm.shape[1]):
-            raise ValueError(f"OSM node {node} lies outside the HRDEM window in {hrdem_dir}")
+            raise ValueError(f"{name} lies outside the HRDEM window in {hrdem_dir}")
         # Only seeds Recast's nearest-polygon search; the path is scored in plan view.
         return [float(v) for v in frame.to_world(p.x, p.y, dtm[r, c])]
 
+    node = lambda i: world(*frame.lonlat_to_bake(*osm.nodes[i][:2]), f"OSM node {i}")
     scene = {
         "inputs": inputs,
         "recast": navscene.recast_config(agent),
-        "start": world(g["start_node"]),
-        "target": world(g["target_node"]),
+        "start": node(g["start_node"]),
+        "via": [world(e, n, f"walk point {i}") for i, (e, n) in enumerate(to_bake(np.array(layout["walk"]["line"])), 1)],
+        "snap_m": agent["acceptance"]["endpoint_error_m"],
+        "target": node(g["target_node"]),
         "nodes": {"start": g["start_node"], "target": g["target_node"]},
         "check": {"solids": solids.wkt, "construction": buildings.construction(osm).wkt, "reference_route": shapely.LineString(g["route"]).wkt},
     }
@@ -84,6 +96,12 @@ def build(osm_path, crossval_path, agent_path, hrdem_dir, collision_path, out_pa
         "recast",
         {k: scene["recast"][k] for k in ("cs", "walkableRadius", "walkableClimb", "walkableHeight")},
     )
+
+
+def off_paving(path, layout, slice_area):
+    """Metres of an EPSG:2952 path that run over the layout's lawns and planting beds, or outside the modelled ground."""
+    paved = shapely.union_all([g for f, g in ground.paint(layout["features"], ground.modelled(layout, slice_area)) if f["kind"] not in ground.SOFT])
+    return float(shapely.difference(ground.to_plan(path), paved.buffer(PAVING_SEAM_M)).length)
 
 
 def check(scene_path, paths_path, osm_path, crossval_path, hrdem_dir, collision_path, agent_path, out_path):
@@ -97,25 +115,31 @@ def check(scene_path, paths_path, osm_path, crossval_path, hrdem_dir, collision_
         raise ValueError(f"stale {scene_path}: {changed} changed since navcheck.py build; re-run make bake navcheck")
     plan = lambda q: frame.from_world(*q)[:2]
     c = s["check"]
-    r = navscene.check_path(
-        [plan(q) for q in p["path"]], plan(s["start"]), plan(s["target"]), wkt.loads(c["construction"]), wkt.loads(c["solids"]), agent, p["success"]
+    score = lambda k: navscene.check_path(
+        [plan(q) for q in p[k]["path"]], plan(s["start"]), plan(s["target"]), wkt.loads(c["construction"]), wkt.loads(c["solids"]), agent, p[k]["success"]
     )
     ref = wkt.loads(c["reference_route"])
+    r, shortest = score("walkways"), score("shortest")
+    line = [plan(q) for q in p["walkways"]["path"]]
+    slice_area = ground.to_plan(shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"]))
+    off = off_paving(shapely.LineString(line), json.load(open(ground.LAYOUT)), slice_area) if len(line) > 1 else None
+    r["pass"] = r["pass"] and off == 0
     r.update(
+        off_paving_m=None if off is None else round(off, 2),
         reference_route_m=round(ref.length, 2),
         ratio_to_reference=round(r["length_m"] / ref.length, 3) if r["length_m"] else None,
         navmesh_ms=round(p["navmesh_ms"]),
         polygons=p.get("polygons"),
         triangles=p["triangles"],
         recast=s["recast"],
-        path_error=p.get("error"),
-        path_2952=[[round(v, 2) for v in plan(q)] for q in p["path"]],
+        path_error=p["walkways"].get("error"),
+        path_2952=[[round(v, 2) for v in q] for q in line],
     )
     gameplay = {"spawn": {"osm_node": s["nodes"]["start"], "position": s["start"]}, "goal": {"osm_node": s["nodes"]["target"], "position": s["target"]}}
-    json.dump({"inputs": s["inputs"], "k_cite": r, "gameplay": gameplay}, open(out_path, "w"), indent=1)
+    json.dump({"inputs": s["inputs"], "k_cite": r, "shortest": shortest, "gameplay": gameplay}, open(out_path, "w"), indent=1)
     keys = ("success", "complete", "pass", "length_m", "start_error_m", "endpoint_error_m", "construction_m", "building_m", "building_clearance_m")
-    print("navcheck", {k: r[k] for k in keys})
-    return 0 if r["pass"] else 1
+    print("navcheck", {k: r[k] for k in (*keys, "off_paving_m")}, "shortest", {k: shortest[k] for k in keys})
+    return 0 if r["pass"] and shortest["pass"] else 1
 
 
 def fixture(osm_path, crossval_path, hrdem_dir, out_dir):

@@ -8,7 +8,6 @@ import jsonschema
 import pytest
 
 import fetch
-import ground
 import manifest
 import navscene
 import terrain
@@ -55,14 +54,14 @@ def test_bake_writes_a_manifest_of_its_own_glbs(baked):
     assert m == manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite), "a re-run on the same bake must give the same manifest and world_version"
     assert {a["uri"]: (a["bytes"], a["sha256"]) for a in m["assets"]} == {
         n: (os.path.getsize(k_cite / n), fetch.sha256([k_cite / n]))
-        for n in ("terrain.glb", "buildings.glb", "hoarding.glb", "facades.glb", "ground.glb", "collision.glb", "trees.bin")
+        for n in ("terrain.glb", "buildings.glb", "hoarding.glb", "facades.glb", "ground.glb", "collision.glb", "trees.bin", "shrubs.bin")
     }
     roles = {a["id"]: (a["role"], a["estimated"]) for a in m["assets"]}
     assert roles["trees"] == ("instances", True) and roles["hoarding"] == ("render", True), "trees and hoarding are flagged estimated"
     assert roles["facades"] == ("render", True), "the facades are a render asset flagged estimated"
     assert roles["collision"] == ("collision", False) and roles["terrain"] == ("render", False)
     assert roles["ground"] == ("render", True), "the ground is a render asset flagged estimated"
-    assert m["inputs"] == {**terrain.bake_inputs(osm, cv, hrdem, agent), "ground": fetch.sha256([ground.LAYOUT])}
+    assert m["inputs"] == terrain.bake_inputs(osm, cv, hrdem, agent)
     assert m["agent"] == json.load(open(agent))["player"]
     pins = {s["id"]: s["sha256"] for s in json.load(open(sources))}
     assert {s["id"]: s["sha256"] for s in m["sources"]} == {s: pins[s] for a in m["assets"] for s in a["sources"]}

@@ -1,4 +1,4 @@
-// Build a solo Recast navmesh on the baked collision.glb with the scene's config (navcheck.py build), path start -> target, and time BVH ground queries.
+// Build a solo Recast navmesh on the baked collision.glb with the scene's config (navcheck.py build), path start -> via points -> target and start -> target directly, and time BVH ground queries.
 // node navmesh_check.mjs <scene.json> <collision.glb> <out.json>; the result records the sha256 of the scene and the GLB it read (N-04).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -32,22 +32,36 @@ function readCollision(buf) {
   return out;
 }
 
+const LEG_END_M = 0.1;
 const sceneBuf = fs.readFileSync(scenePath), glbBuf = fs.readFileSync(glbPath);
 const s = JSON.parse(sceneBuf);
 const [pos, idx] = readCollision(glbBuf);
 await init();
 let t = performance.now();
 const res = generateSoloNavMesh(pos, idx, s.recast);
-const r = { scene_sha256: sha(sceneBuf), collision_sha256: sha(glbBuf), navmesh_ms: performance.now() - t, triangles: idx.length / 3, success: false, path: [] };
+const r = { scene_sha256: sha(sceneBuf), collision_sha256: sha(glbBuf), navmesh_ms: performance.now() - t, triangles: idx.length / 3, walkways: { success: false, path: [] }, shortest: { success: false, path: [] } };
 if (res.success) {
   const q = new NavMeshQuery(res.navMesh);
   const v = ([x, y, z]) => ({ x, y, z });
   const he = { x: 2, y: 4, z: 2 };
-  const a = q.findClosestPoint(v(s.start), { halfExtents: he }), b = q.findClosestPoint(v(s.target), { halfExtents: he });
-  const p = q.computePath(a.point, b.point, { halfExtents: he, maxPathPolys: 2048, maxStraightPathPoints: 2048 });
-  r.success = p.success;
-  r.error = p.error ? p.error.name : undefined;
-  r.path = p.path.map(q2 => [q2.x, q2.y, q2.z]);
+  // One path through the points in order; it stops at the first leg that fails. Recast calls a partial leg a success, so a leg must end where it was sent.
+  const through = points => {
+    const at = points.map(p => q.findClosestPoint(v(p), { halfExtents: he }));
+    const out = { success: true, path: [] };
+    for (let i = 1; i < at.length; i++) {
+      const leg = q.computePath(at[i - 1].point, at[i].point, { halfExtents: he, maxPathPolys: 2048, maxStraightPathPoints: 2048 });
+      out.path.push(...leg.path.slice(i === 1 ? 0 : 1).map(p => [p.x, p.y, p.z]));
+      const fail = error => ({ ...out, success: false, error: `leg ${i}: ${error}` });
+      if (!leg.success) return fail(leg.error?.name);
+      const [end, to, asked] = [leg.path.at(-1), at[i].point, points[i]];
+      const moved = Math.hypot(to.x - asked[0], to.z - asked[2]), short = Math.hypot(end.x - to.x, end.y - to.y, end.z - to.z);
+      if (moved > s.snap_m) return fail(`point ${i} is ${moved.toFixed(2)} m off the navmesh`);
+      if (short > LEG_END_M) return fail(`ends ${short.toFixed(2)} m short of point ${i}`);
+    }
+    return out;
+  };
+  r.walkways = through([s.start, ...s.via, s.target]);
+  r.shortest = through([s.start, s.target]);
   r.polygons = res.navMesh.getTile(0).header().polyCount();
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -66,5 +80,5 @@ if (res.success) {
   r.raycasts_10k_ms = performance.now() - t;
   r.raycast_hits = hits;
 } else r.error = res.error;
-console.log('recast', r.success, r.path.length, 'points', Math.round(r.navmesh_ms), 'ms', r.polygons ?? '', 'polygons', r.error ?? '');
+console.log('recast', r.walkways.success, r.walkways.path.length, 'points', r.shortest.success, Math.round(r.navmesh_ms), 'ms', r.polygons ?? '', 'polygons', r.walkways.error ?? r.error ?? '');
 fs.writeFileSync(outPath, JSON.stringify(r));

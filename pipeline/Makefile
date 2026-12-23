@@ -59,9 +59,9 @@ bake: $(EXP)/node_modules
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/hoarding.glb $(OUT)/k_cite/bake_report.json hoarding
 	$(PY) facades.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/facades.glb $(OUT)/k_cite/bake_report.json facades
-	$(PY) ground.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite
+	$(PY) ground.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
 	node $(EXP)/gltf_validate.mjs $(OUT)/k_cite/ground.glb $(OUT)/k_cite/bake_report.json ground
-	$(PY) trees.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite
+	$(PY) trees.py $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite
 
 preview: $(EXP)/node_modules
 	$(PY) build_preview.py preview_template.html $(OUT)/preview.json $(OUT)/audit.json $(OUT)/preview_extra.json $(THREE)/build/three.module.js $(THREE)/examples/jsm/controls/OrbitControls.js $(OUT)/CAMPUS_PREVIEW.html

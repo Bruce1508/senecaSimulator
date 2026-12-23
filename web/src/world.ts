@@ -8,12 +8,13 @@ export interface World {
   readonly render: Group;
   /** A BVH over every collision asset, merged in the world frame. */
   readonly collider: MeshBVH;
-  /** The `trees` instances (x, y, z, height per tree, world frame), when the manifest lists them. */
+  /** The `trees` and `shrubs` instances (x, y, z, height, radius per plant, world frame), when the manifest lists them. */
   readonly trees?: Float32Array;
+  readonly shrubs?: Float32Array;
 }
 
-/** A `trees.bin` record: little-endian float32 x, y, z and height (docs/ASSET_CONTRACTS.md). */
-const TREE_BYTES = 16;
+/** A record of an `instances` asset: little-endian float32 x, y, z, height and radius (docs/ASSET_CONTRACTS.md). */
+const INSTANCE_BYTES = 20;
 
 async function fetchOk(url: URL): Promise<Response> {
   const response = await fetch(url);
@@ -26,7 +27,7 @@ const hex = (digest: ArrayBuffer): string =>
 
 /**
  * Fetches `manifest.json` under `base` and refuses anything `isManifest` rejects (another schema major included),
- * then loads each render and collision asset, and the `trees` instances, after checking its size and sha256 against
+ * then loads each render and collision asset, and the plant instances, after checking its size and sha256 against
  * the manifest, and builds one BVH over the collision assets (timed as the `bvh` performance measure).
  */
 export async function loadWorld(base: URL): Promise<World> {
@@ -63,17 +64,19 @@ export async function loadWorld(base: URL): Promise<World> {
         async (asset) => (await loader.parseAsync(await fetchAsset(asset), base.href)).scene,
       ),
     );
-  const loadTrees = async (asset: Asset | undefined) => {
+  const loadInstances = async (id: string) => {
+    const asset = ofRole("instances").find((a) => a.id === id);
     if (asset === undefined) return undefined;
     const data = await fetchAsset(asset);
-    if (data.byteLength % TREE_BYTES !== 0)
-      throw new Error(`${asset.uri} is not whole ${TREE_BYTES}-byte tree records`);
+    if (data.byteLength % INSTANCE_BYTES !== 0)
+      throw new Error(`${asset.uri} is not whole ${INSTANCE_BYTES}-byte plant records`);
     return new Float32Array(data);
   };
-  const [scenes, collision, trees] = await Promise.all([
+  const [scenes, collision, trees, shrubs] = await Promise.all([
     load(ofRole("render")),
     load(ofRole("collision")),
-    loadTrees(ofRole("instances").find((a) => a.id === "trees")),
+    loadInstances("trees"),
+    loadInstances("shrubs"),
   ]);
   const render = new Group();
   render.add(...scenes);
@@ -85,5 +88,5 @@ export async function loadWorld(base: URL): Promise<World> {
   generator.useGroups = false;
   const collider = new MeshBVH(generator.generate());
   performance.measure("bvh", "bvh-start");
-  return { manifest, render, collider, trees };
+  return { manifest, render, collider, trees, shrubs };
 }

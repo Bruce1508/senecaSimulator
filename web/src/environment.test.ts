@@ -1,6 +1,8 @@
 import {
+  Box3,
   BoxGeometry,
   DirectionalLight,
+  type Group,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -19,6 +21,7 @@ import {
   SUN,
   shadowCentre,
   shadowFollower,
+  shrubbery,
 } from "./environment";
 import { gpuBytes, parseStop, percentile } from "./perf";
 
@@ -63,32 +66,69 @@ test("the shadow map is marked for one re-render when the box moves a cell, not 
   expect(shadowMap.needsUpdate).toBe(true);
 });
 
-test("forest places one trunk per tree and a round or conical crown, scaled by the measured height", () => {
+const meshes = (group: Group): InstancedMesh[] =>
+  group.children.map((m) => {
+    if (!(m instanceof InstancedMesh)) throw new Error("plants must be instanced meshes");
+    return m;
+  });
+
+const box = (mesh: InstancedMesh) => {
+  mesh.geometry.computeBoundingBox();
+  return mesh.geometry.boundingBox ?? new Box3();
+};
+
+test("forest places one trunk per tree and a crown as wide as measured, conical where it is narrow for its height", () => {
   const records = new Float32Array(
-    Array.from({ length: 9 }, (_, i) => [i * 10, 2, -i, 5 + i]).flat(),
+    [
+      [0, 2, 0, 5, 2],
+      [10, 2, -1, 10, 2],
+      [20, 2, -2, 6, 3],
+    ].flat(),
   );
-  const [trunk, round, cone] = forest(records).children;
-  if (
-    !(
-      trunk instanceof InstancedMesh &&
-      round instanceof InstancedMesh &&
-      cone instanceof InstancedMesh
-    )
-  )
-    throw new Error("forest must be three instanced meshes");
-  expect([trunk.count, round.count, cone.count]).toEqual([9, 6, 3]);
+  const [trunk, round, cone] = meshes(forest(records)) as [
+    InstancedMesh,
+    InstancedMesh,
+    InstancedMesh,
+  ];
+  expect([trunk.count, round.count, cone.count]).toEqual([3, 2, 1]);
   expect([trunk, round, cone].every((m) => m.castShadow)).toBe(true);
   const m = new Matrix4();
   const at = new Vector3();
-  trunk.getMatrixAt(4, m);
-  expect(at.setFromMatrixPosition(m).toArray()).toEqual([40, 2, -4]);
-  expect(new Vector3().setFromMatrixScale(m).x).toBeCloseTo(9, 5);
-  cone.getMatrixAt(1, m);
-  expect(at.setFromMatrixPosition(m).toArray()).toEqual([40, 2, -4]);
-  trunk.geometry.computeBoundingBox();
-  round.geometry.computeBoundingBox();
-  expect(trunk.geometry.boundingBox?.min.y).toBeCloseTo(0, 6);
-  expect(round.geometry.boundingBox?.max.y).toBeCloseTo(0.98, 2);
+  trunk.getMatrixAt(1, m);
+  expect(at.setFromMatrixPosition(m).toArray()).toEqual([10, 2, -1]);
+  expect(at.setFromMatrixScale(m).x).toBeCloseTo(10, 5);
+  cone.getMatrixAt(0, m);
+  expect(at.setFromMatrixPosition(m).toArray()).toEqual([10, 2, -1]);
+  round.getMatrixAt(1, m);
+  const scale = new Vector3().setFromMatrixScale(m);
+  for (const [k, v] of [3, 6, 3].entries()) expect(scale.getComponent(k)).toBeCloseTo(v, 5);
+  expect(box(trunk).min.y).toBeCloseTo(0, 6);
+  for (const crown of [round, cone]) {
+    const { min, max } = box(crown);
+    expect(max.y).toBeGreaterThan(0.9);
+    expect(max.y).toBeLessThan(1.2);
+    expect(Math.max(max.x, max.z, -min.x, -min.z)).toBeLessThan(1.4);
+  }
+});
+
+test("shrubbery draws narrow plants as grasses and the rest as shrubs, inside their recorded radius", () => {
+  const records = new Float32Array(
+    [
+      [0, 1, 0, 0.5, 0.225],
+      [4, 1, 0, 0.5, 0.4],
+      [8, 1, 0, 0.6, 0.42],
+    ].flat(),
+  );
+  const [grass, shrub] = meshes(shrubbery(records)) as [InstancedMesh, InstancedMesh];
+  expect([grass.count, shrub.count]).toEqual([1, 2]);
+  expect([grass, shrub].some((m) => m.castShadow)).toBe(false);
+  // The bake keeps the recorded radius off the paving and the walk (ground.check_shrubs); leaves drawn past it reached 1.2 radii.
+  for (const { geometry } of [grass, shrub]) {
+    const at = geometry.getAttribute("position");
+    const reach = Array.from({ length: at.count }, (_, i) => Math.hypot(at.getX(i), at.getZ(i)));
+    expect(Math.max(...reach)).toBeLessThanOrEqual(1.000001);
+    expect(Math.max(...reach)).toBeGreaterThan(0.9);
+  }
 });
 
 test("percentile is the nearest rank", () => {

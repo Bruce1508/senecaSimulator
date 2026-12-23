@@ -49,7 +49,7 @@ document.body.dataset.state = "loading";
  * on `window.perfStop` with `data-stop="done"`.
  */
 function view(
-  { manifest, render, collider, trees }: World,
+  { manifest, render, collider, trees, shrubs }: World,
   recording?: readonly InputFrame[],
 ): number {
   const sim: SimWorld = { agent: manifest.agent, collider };
@@ -63,7 +63,7 @@ function view(
 
   const scene = new Scene();
   scene.add(render);
-  const sky = environment(scene, renderer, render, trees);
+  const sky = environment(scene, renderer, render, trees, shrubs);
 
   const bounds = new Box3(new Vector3(...manifest.bounds.min), new Vector3(...manifest.bounds.max));
   const centre = bounds.getCenter(new Vector3());

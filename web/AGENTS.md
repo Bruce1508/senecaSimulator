@@ -21,7 +21,7 @@ Add dependencies with `npm install --save-exact <pkg>@<version>` and commit `pac
 
 - TypeScript `strict` with `noUncheckedIndexedAccess`. No `any` and no non-null `!`: Biome rejects both.
 - Every `vite build` fails over the download budget (`budget.ts`). Shrink what exceeds it; never raise the limit.
-- World data enters only through `manifest.json` ([ASSET_CONTRACTS](../docs/ASSET_CONTRACTS.md)), loaded by `loadWorld` (`src/world.ts`): it refuses what `isManifest` (`src/contracts.ts`) rejects, an unknown major `schema` included, and an asset (GLB or `trees.bin`) whose size or sha256 is not the manifest's, with a visible error.
+- World data enters only through `manifest.json` ([ASSET_CONTRACTS](../docs/ASSET_CONTRACTS.md)), loaded by `loadWorld` (`src/world.ts`): it refuses what `isManifest` (`src/contracts.ts`) rejects, an unknown major `schema` included, and an asset (GLB, `trees.bin` or `shrubs.bin`) whose size or sha256 is not the manifest's, with a visible error.
 - Geometry arrives already in the world frame. The browser never reprojects coordinates and never runs GIS code.
 - The simulation `step()` is pure: no DOM, `Date`, `performance.now`, `Math.random` or `requestAnimationFrame` inside it. Only the loop module owns the frame callback.
 - Every Playwright test fails on any `pageerror` or console error. Never filter an error out to make a test pass; fix its cause.

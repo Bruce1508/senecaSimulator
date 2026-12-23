@@ -34,13 +34,17 @@ dtm_to_bake = Transformer.from_crs(DTM_CRS, frame.BAKE_CRS, always_xy=True).tran
 
 
 FACADES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "facades.json")
+GROUND_PLAN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ground.json")
 
 
 def bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path=None):
     """sha256 of the inputs a bake stage reads; terrain, buildings and collision record them in their node extras, and later stages refuse a mismatch.
-    A stage that reads agent.json also reads facades.json (the CITE massing and the facade grammar), so its hash is recorded with the agent's."""
+    A stage that reads agent.json also reads facades.json (the CITE massing and the facade grammar) or ground.json (the ground layout, whose steps, curbs
+    and walls are solid), so their hashes are recorded with the agent's."""
     out = {"osm": fetch.sha256([osm_path]), "crossval": fetch.sha256([crossval_path]), "hrdem_window": fetch.sha256([f"{hrdem_dir}/{f}" for f in HRDEM])}
-    return out if agent_path is None else {**out, "agent": fetch.sha256([agent_path]), "facades": fetch.sha256([FACADES])}
+    return (
+        out if agent_path is None else {**out, "agent": fetch.sha256([agent_path]), "facades": fetch.sha256([FACADES]), "ground": fetch.sha256([GROUND_PLAN])}
+    )
 
 
 def same_inputs(extras, inputs):
