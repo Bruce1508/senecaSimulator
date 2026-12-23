@@ -13,6 +13,7 @@ read it back and cast segments into it:
 - seam: a segment SEAM_M above the ground across every building wall is blocked, so the capsule cannot pass under a wall;
 - recess: in a covered walkway (facades.json massing) the player's heights are clear from outside to the glass line between the columns, the back wall
   and every column are blocked;
+- raised: under a bridge (facades.json raised) the player's heights are clear everywhere and every post is blocked;
 - walls: a segment across every ground.json wall at half its height is blocked;
 - curbs, seating: points along every curb and across every seating tier meet the solid top at its height;
 - stairs: over every tread the walked surface lies between the tread and one riser above it, so a foot never sinks into a step.
@@ -198,11 +199,13 @@ def check_seam(pos, tri, walls, ground):
 def recess_row(pos, tri, node, rec, ground, p):
     """One covered walkway (p: agent.json's player): see check_recess."""
     a, u, n, length = rec["frame"]
-    depth, c = rec["spec"]["massing"]["recess"]["depth_m"], rec["spec"]["massing"]["columns"]
-    east = lambda s, d: a + np.asarray(s, "float64")[:, None] * u - d * n
+    m = rec["spec"]["massing"]
+    c, pocket = m["columns"], m.get("pocket", {"length_m": 0.0, "depth_m": 0.0})
+    east = lambda s, d: a + np.asarray(s, "float64")[:, None] * u - np.broadcast_to(d, np.shape(s))[:, None] * n
     gap = c["along_m"] / 2 + p["radius_m"] + 0.05
     stations = np.array(c["stations_m"])
     free = np.array([s for s in np.arange(0.5, length - 0.4, 1.0) if np.abs(s - stations).min() > gap])
+    depth = np.where(free < pocket["length_m"], pocket["depth_m"], m["recess"]["depth_m"])
     g = ground(*east(free, depth / 2).T)
     seg = lambda d0, d1, h: hits(pos, tri, *segment(east(free, d0), east(free, d1), g + h, g + h))
     ahead = np.any([seg(-1.0, depth - 0.5, h) for h in (p["step_height_m"] + 0.05, 1.0, p["height_m"])], 0)
@@ -212,7 +215,8 @@ def recess_row(pos, tri, node, rec, ground, p):
     cross = hits(pos, tri, *segment(east(stations - gap, c["inset_m"]), east(stations + gap, c["inset_m"]), cg + 1.0, cg + 1.0))
     return {
         "building": node,
-        "depth_m": depth,
+        "depth_m": m["recess"]["depth_m"],
+        "pocket_depth_m": pocket["depth_m"],
         "samples": len(free),
         "ahead_blocked": int(ahead.sum()),
         "overhead_blocked": int(over.sum()),
@@ -229,6 +233,25 @@ def check_recess(pos, tri, recs, ground, agent):
     rows = [recess_row(pos, tri, node, rec, ground, agent["player"]) for node, rec in recs]
     ok = [r["samples"] > 0 and r["ahead_blocked"] == r["overhead_blocked"] == r["back_open"] == r["columns_open"] == 0 for r in rows]
     return {"covered": len(rows), "pass": all(ok), "rows": rows}
+
+
+def check_raised(pos, tri, rows, ground, player):
+    """rows: [(building node, buildings.raised)]. Everywhere under a bridge, at least a player's radius from its edge and posts, the space is open from
+    SEAM_M to head height + 0.5 m; a segment through each post at 1 m is blocked."""
+    out = []
+    for node, r in rows:
+        free = r["cut"].buffer(-player["radius_m"])
+        x0, y0, x1, y1 = free.bounds
+        e, n = (g.ravel() for g in np.meshgrid(np.arange(x0, x1, PASSAGE_SAMPLE_M), np.arange(y0, y1, PASSAGE_SAMPLE_M)))
+        inside = shapely.contains_xy(free, e, n)
+        pts = np.stack([e[inside], n[inside]], 1)
+        g = ground(*pts.T)
+        blocked = hits(pos, tri, *segment(pts, pts, g + SEAM_M, g + player["height_m"] + 0.5))
+        c = np.array([shapely.get_coordinates(p.centroid)[0] for p in r["posts"]])
+        h = ground(*c.T) + 1.0
+        stops = hits(pos, tri, *segment(c - [1.0, 0.0], c + [1.0, 0.0], h, h))
+        out.append({"building": node, "samples": len(pts), "blocked": int(blocked.sum()), "posts": len(c), "posts_open": int((~stops).sum())})
+    return {"raised": len(out), "pass": all(r["samples"] > 0 and r["blocked"] == r["posts_open"] == 0 for r in out), "rows": out}
 
 
 def standing(layout, area, pick):
@@ -305,9 +328,9 @@ def check_hoarding(hpos, htri, fence_triangles):
 
 
 def walls(osm, area, passage, specs=None):
-    """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors and covered walkways (facades.json), plus
-    the columns standing in those; and, per carved passage, (way id, building node, centreline inside the footprint). navcheck scores paths against the
-    same solids."""
+    """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors, covered walkways and raised bridges
+    (facades.json), plus the columns and posts standing in those; and, per carved passage, (way id, building node, centreline inside the footprint).
+    navcheck scores paths against the same solids."""
     specs = buildings.massing() if specs is None else specs
     ways = buildings.passage_ways(osm, area)
     out, carved = [], []
@@ -317,6 +340,8 @@ def walls(osm, area, passage, specs=None):
         if "massing" in specs.get(str(i), {}):
             rec = buildings.recess(poly, specs[str(i)])
             solid = shapely.union_all([solid.difference(rec["cut"]), *rec["columns"]])
+        if "raised" in specs.get(str(i), {}):
+            solid = shapely.union_all(buildings.raised(poly, specs[str(i)])["posts"])
         out.append(solid)
         carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in buildings.through(poly, ways)] if cut is not None else []
     return shapely.union_all(out), carved
@@ -369,6 +394,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
             pos, np.concatenate([tri[: len(ttri)], ground_solids]), flights, agent["player"]["max_slope_deg"], count(lambda f: f["kind"] == "steps")
         ),
         "recess": check_recess(pos, solid, buildings.recesses(osm, area, buildings.massing()), ground, agent),
+        "raised": check_raised(pos, solid, buildings.bridges(osm, area, buildings.massing()), ground, agent["player"]),
     }
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()

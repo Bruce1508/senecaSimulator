@@ -2,7 +2,7 @@
 
 python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <navcheck.json> <out_dir>
 
-Lists terrain.glb, buildings.glb, hoarding.glb, facades.glb, ground.glb and collision.glb, and the trees.bin and shrubs.bin instances (estimated), from
+Lists terrain.glb, hoarding.glb, facades.glb, ground.glb and collision.glb, and the trees.bin and shrubs.bin instances (estimated), from
 out_dir with their size, sha256 and source ids, the construction fence line, the player from agent.json, the sha256 of the bake inputs
 (terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). The gameplay
 block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route acceptance of agent.json, and since
@@ -39,7 +39,6 @@ ARRIVAL_M = 2.0
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts", "manifest.schema.json")
 ASSETS = (
     ("terrain", "render", "terrain.glb"),
-    ("buildings", "render", "buildings.glb"),
     ("hoarding", "render", "hoarding.glb"),
     ("facades", "render", "facades.glb"),
     ("ground", "render", "ground.glb"),

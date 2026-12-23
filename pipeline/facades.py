@@ -1,20 +1,18 @@
-"""Stage 7b, facades: the CITE south wall as render-only geometry, facades.glb (role render, estimated).
+"""Stage 7b, facades: the exteriors of every building in the slice as render-only geometry, facades.glb (role render, estimated).
 
 python -I facades.py <campus.osm> <crossval.json> <agent.json> <hrdem_dir> <out_dir>
 
-Reads terrain.glb and buildings.glb from out_dir (both must record the bake inputs of this run, facades.json included) and facades.json (terrain.FACADES).
-The massing (recess, columns, canopy) is the one buildings.py baked into buildings.glb and collision.glb; this stage only dresses it and writes nothing
-the player collides with.
-
-Grammar, per wall in facades.json: wall -> parts, in the wall frame (s along the chord from the west end, d inward from it, z in metres above the ground at
-s = 0, or "ground" / "soffit"). Parts: `canopy_edge` (fascia box on the slab front), `soffit`, `plane` and `glazing` (quads on the glass line, bottom edge
-following the terrain), `box` (a projecting panel box), `louvre` (a band of thin blades), plus the massing's columns. Each is merged into one node per
-building and material. Every vertex carries a normal and a UV in tile units: metres divided by the texture's tile_m. The textures are generated here,
-deterministically, and embedded in the GLB.
-The checks read facades.glb back: column centres against the stations, every vertex inside the wall's box, and the draw-call and triangle budgets.
+Reads terrain.glb and buildings.glb from out_dir (both must record the bake inputs of this run), facades.json (textures, materials and the CITE walkway
+massing) and one exteriors/<building>.json per building, written in the grammar of exterior.py. facades.glb takes the place of buildings.glb on screen;
+buildings.glb stays the source of collision.glb and of the lidar checks. The exteriors cover each building's whole OSM footprint, also where it leaves
+the slice, so no cut face shows. One node per material holds every building; textures are generated here, deterministically, and embedded.
+The checks tie the drawing to what is measured: every footprint in the slice has an exterior, what stands at a walker's height is what collision.glb
+blocks, every flat roof is at the lidar's height, nothing reaches further than an eave outside its footprint, and the budgets hold.
 The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
 """
 
+import collections
+import glob
 import hashlib
 import json
 import os
@@ -26,21 +24,27 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 import shapely
+from scipy import ndimage
 
 import buildings
 import collision
+import exterior
 import frame
 import glb
 import osmgeom
 import terrain
 
-# Decoration sits this far off the surface it dresses, so no face is coplanar with a massing face (no z-fighting at 100 m).
-OFFSET_M = 0.04
-SINK_M = 0.1
-STATION_TOL_M = 0.5
-BUDGET = {"nodes": 8, "triangles": 30_000}
 GENERATOR = "seneca-simulator pipeline/facades.py"
-UP = np.array([0.0, 1.0, 0.0])
+# Positions sit on a 1 cm grid: the whole buildings span more than the 5 mm grid of ground.glb can hold.
+GRID_M = np.array([0.01, 0.01, 0.01])
+BUDGET = {"nodes": 16, "triangles": 120_000, "bytes": 4_500_000}
+# A wall at a walker's height may differ from the collision wall by this much, a flat roof from the lidar as in buildings.G2, an eave from the footprint.
+WALK_TOL_M = 0.35
+WALK_BAND_M = (0.5, 1.75)
+# Plain wall one glance takes for a placeholder.
+BLANK_M2 = 25.0
+EAVE_M = 4.0
+ROOF_PX = 25
 
 
 def png(rgb):
@@ -54,282 +58,258 @@ def png(rgb):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(data, 9)) + chunk(b"IEND", b"")
 
 
-def texture(name, spec):
-    """A tileable size x size image (RGB uint8). glass: sky-blue reflection, mullion lines on two edges; terracotta: vertical wood-look boards; metal:
-    blue-grey standing seams."""
-    n, rng = spec["size"], np.random.default_rng(spec["seed"])
-    y, x = np.mgrid[0:n, 0:n].astype("float64")
-    if name == "glass":
-        sheen = 0.5 + 0.5 * np.cos(2 * np.pi * y / n)
-        img = np.stack([52 + 18 * sheen, 82 + 26 * sheen, 108 + 30 * sheen], -1)
-        img[(x < 5) | (y < 5)] = (150, 158, 162)
-    elif name == "terracotta":
-        boards = 4
-        per = n // boards
-        tone = rng.integers(-14, 15, boards)[(x // per).astype(int)]
-        grain = rng.integers(-4, 5, n)[x.astype(int)]
-        img = np.stack([178 + tone + grain, 104 + tone + grain, 68 + tone // 2 + grain], -1)
-        img[(x % per) < 2] = (88, 52, 36)
-    elif name == "metal":
-        wave = 10 * np.cos(2 * np.pi * y / n)
-        img = np.stack([96 + wave, 112 + wave, 132 + wave], -1)
-        img[(x % (n // 5)) < 3] += 34
-    else:
-        raise ValueError(f"no generator for texture {name}")
-    return np.clip(np.rint(img), 0, 255).astype("uint8")
-
-
-class Mesh:
-    """Triangles of one material in world positions, with a normal and a UV per vertex."""
-
-    def __init__(self):
-        self.pos, self.nrm, self.uv, self.tri, self.count = [], [], [], [], 0
-
-    def face(self, corners, normal, axes, tile):
-        """A convex planar polygon (world corners) facing `normal`, UV = (corner . axes[0], corner . axes[1]) / tile."""
-        c, nrm = np.asarray(corners, "float64"), np.asarray(normal, "float64")
-        nrm = nrm / np.linalg.norm(nrm)
-        if np.cross(c[1] - c[0], c[2] - c[0]) @ nrm < 0:
-            c = c[::-1]
-        k = len(c)
-        self.pos.append(c)
-        self.nrm.append(np.tile(nrm, (k, 1)))
-        self.uv.append(np.c_[c @ axes[0], c @ axes[1]] / np.asarray(tile, "float64"))
-        self.tri.append(np.c_[np.zeros(k - 2, int), np.arange(1, k - 1), np.arange(2, k)] + self.count)
-        self.count += k
-
-    def arrays(self):
-        return (
-            np.concatenate(self.pos).astype("<f4"),
-            np.concatenate(self.tri).astype("<u4"),
-            {"normal": np.concatenate(self.nrm).astype("<f4"), "uv": np.concatenate(self.uv).astype("<f4")},
-        )
-
-
-def world(e, n, h):
-    """World position (x, y, z) of EPSG:2952 east, north and a CGVD2013 height."""
-    return np.stack(frame.to_world(*np.broadcast_arrays(*(np.asarray(v, "float64") for v in (e, n, h)))), -1)
-
-
-def horizontal(plan):
-    """World direction of an EPSG:2952 plan vector (east, north)."""
-    return np.array([plan[0], 0.0, -plan[1]])
-
-
-class Wall:
-    """One wall of a footprint: its chord frame, the terrain under it, and the heights of its covered walkway."""
-
-    def __init__(self, poly, spec, rec, walkway, ground):
-        self.spec, self.rec, self.ground = spec, rec, ground
-        self.a, self.u, self.n, self.length = rec["frame"]
-        self.depth = spec["massing"]["recess"]["depth_m"]
-        self.roof, self.ceiling = walkway["roof_m"], walkway["ceiling_m"]
-        self.bend = buildings.wall_bend(poly, spec["wall"], rec["frame"])
-        self.true_wall = np.asarray(poly.exterior.coords)[:-1][spec["wall"]["vertices"]]
-        self.u3, self.n3 = horizontal(self.u), horizontal(self.n)
-        self.datum = float(self.ground(*self.at(0.0, 0.0))[0])
-
-    def at(self, s, d):
-        """EPSG:2952 (east, north) arrays of chord station s and depth d (metres inward)."""
-        p = self.a[:, None] + self.u[:, None] * np.atleast_1d(s) - self.n[:, None] * np.atleast_1d(d)
-        return p[0], p[1]
-
-    def point(self, s, d, z):
-        return world(*self.at(s, d), z)
-
-    def height(self, z, s, d=0.0):
-        """Absolute heights of a part's z at stations s: metres above the datum, or "ground" / "soffit"."""
-        if z == "soffit":
-            return np.full(np.shape(s), self.ceiling - OFFSET_M)
-        if z == "ground":
-            return self.ground(*self.at(s, d)) - SINK_M
-        return np.full(np.shape(s), self.datum + z)
-
-
-def canopy_edge(wall, part, out):
-    """The fascia: a box hugging the slab front along the true wall, out_m proud, from just below the soffit to lip_m above the roof."""
-    lo, hi = wall.ceiling - part["out_m"], wall.roof + part["lip_m"]
-    for p, q in zip(wall.true_wall[:-1], wall.true_wall[1:], strict=True):
-        edge = (q - p) / np.hypot(*(q - p))
-        out_n = np.array([edge[1], -edge[0]])
-        p2, q2 = p + out_n * part["out_m"], q + out_n * part["out_m"]
-        along, outward = horizontal(edge), horizontal(out_n)
-        out["mesh"].face([world(*p2, lo), world(*q2, lo), world(*q2, hi), world(*p2, hi)], outward, (along, UP), out["tile"])
-        out["mesh"].face([world(*p, lo), world(*q, lo), world(*q2, lo), world(*p2, lo)], -UP, (along, outward), out["tile"])
-        out["mesh"].face([world(*p, hi), world(*q, hi), world(*q2, hi), world(*p2, hi)], UP, (along, outward), out["tile"])
-
-
-def soffit(wall, part, out):
-    """The underside of the canopy slab, from the true wall to the glass line."""
-    z = wall.ceiling - OFFSET_M
-    for (s0, _), (s1, _), p, q in zip(wall.bend[:-1], wall.bend[1:], wall.true_wall[:-1], wall.true_wall[1:], strict=True):
-        out["mesh"].face([world(*p, z), world(*q, z), wall.point(s1, wall.depth, z)[0], wall.point(s0, wall.depth, z)[0]], -UP, (wall.u3, wall.n3), out["tile"])
-
-
-def strip(wall, part, out):
-    """A plane or glazing on the glass line, in 1 m quads so the bottom edge follows the terrain."""
-    s0, s1 = part["s"]
-    stations = np.unique(np.r_[np.arange(s0, s1, 1.0), s1])
-    d = wall.depth - OFFSET_M
-    bottom, top = wall.height(part["z"][0], stations, d), wall.height(part["z"][1], stations, d)
-    P = lambda i, z: wall.point(stations[i], d, z[i])[0]
-    for i in range(len(stations) - 1):
-        out["mesh"].face([P(i, bottom), P(i + 1, bottom), P(i + 1, top), P(i, top)], wall.n3, (wall.u3, UP), out["tile"])
-
-
-def box(wall, part, out, blade=False):
-    """A panel box between stations s, depths d and heights z (above the datum); no back face. A blade also drops its two end faces."""
-    (s0, s1), (d0, d1), (z0, z1) = part["s"], part["d"], part["z"]
-    z0, z1 = wall.datum + z0, wall.datum + z1
-    P = lambda s, d, z: wall.point(s, d, z)[0]
-    m, tile, across = out["mesh"], out["tile"], -wall.n3  # across: from the wall line towards the glass
-    m.face([P(s0, d0, z0), P(s1, d0, z0), P(s1, d0, z1), P(s0, d0, z1)], wall.n3, (wall.u3, UP), tile)
-    m.face([P(s0, d0, z1), P(s1, d0, z1), P(s1, d1, z1), P(s0, d1, z1)], UP, (wall.u3, across), tile)
-    m.face([P(s0, d0, z0), P(s1, d0, z0), P(s1, d1, z0), P(s0, d1, z0)], -UP, (wall.u3, across), tile)
-    if blade:
-        m.face([P(s0, d1, z0), P(s1, d1, z0), P(s1, d1, z1), P(s0, d1, z1)], -wall.n3, (wall.u3, UP), tile)
-    else:
-        m.face([P(s0, d0, z0), P(s0, d1, z0), P(s0, d1, z1), P(s0, d0, z1)], -wall.u3, (across, UP), tile)
-        m.face([P(s1, d0, z0), P(s1, d1, z0), P(s1, d1, z1), P(s1, d0, z1)], wall.u3, (across, UP), tile)
-
-
-def louvre(wall, part, out):
-    """Blades blade_m = (depth, thickness) thick, one every pitch_m from z[0] to z[1], centred at depth d."""
-    depth, thick = part["blade_m"]
-    for z in np.arange(part["z"][0], part["z"][1] + 1e-9, part["pitch_m"]):
-        box(wall, {"s": part["s"], "d": [part["d"] - depth / 2, part["d"] + depth / 2], "z": [z, z + thick]}, out, blade=True)
-
-
-def columns(wall, out):
-    """The massing's column polygons as walls from the terrain to the soffit (their tops are hidden by the slab)."""
-    for col in wall.rec["columns"]:
-        ring = np.asarray(shapely.orient_polygons(col).exterior.coords)
-        for p, q in zip(ring[:-1], ring[1:], strict=True):
-            e = (q - p) / np.hypot(*(q - p))
-            bp, bq = wall.ground(*p[:, None])[0] - SINK_M, wall.ground(*q[:, None])[0] - SINK_M
-            out["mesh"].face(
-                [world(*p, bp), world(*q, bq), world(*q, wall.ceiling), world(*p, wall.ceiling)],
-                horizontal(np.array([e[1], -e[0]])),
-                (horizontal(e), UP),
-                out["tile"],
-            )
-
-
-PARTS = {"canopy_edge": canopy_edge, "soffit": soffit, "plane": strip, "glazing": strip, "box": box, "louvre": louvre}
-
-
-def dress(wall, spec, materials, textures):
-    """{material name: Mesh} for one wall: its columns (white) and every part of its facades.json entry."""
-    meshes = {}
-
-    def target(name):
-        tex = materials[name].get("texture")
-        return {"mesh": meshes.setdefault(name, Mesh()), "tile": textures[tex]["tile_m"] if tex else (1.0, 1.0)}
-
-    columns(wall, target("white"))
-    for part in spec["parts"]:
-        PARTS[part["kind"]](wall, part, target(part["material"]))
-    return meshes
-
-
-def walls_of(osm, area, specs, nodes, ground):
-    """{building node: Wall} for every footprint facades.json dresses; a configured building that is not in the slice raises."""
-    walkways = {name: extras["walkway"] for name, _, _, extras in nodes}
-    recs = dict(buildings.recesses(osm, area, specs))
-    out = {
-        f"bld:{i}": Wall(poly, specs[str(i)], recs[f"bld:{i}"], walkways[f"bld:{i}"], ground)
-        for i, poly, _, _ in buildings.footprints(osm, area)
-        if f"bld:{i}" in recs
-    }
-    missing = sorted(f"bld:{i}" for i, s in specs.items() if "massing" in s and f"bld:{i}" not in out)
-    if missing:
-        raise ValueError(f"facades.json describes {missing}, which are not in the slice")
+def specs(folder=terrain.EXTERIORS):
+    """{OSM id (string): exterior} from every file of exteriors/; a file may hold several buildings."""
+    out = {}
+    for path in sorted(glob.glob(f"{folder}/*.json")):
+        for key, spec in json.load(open(path)).items():
+            if key in out:
+                raise ValueError(f"{path}: building {key} is already described in another file")
+            out[key] = spec
     return out
 
 
-def build(walls, materials, textures, inputs):
-    """[(name, pos, tri, extras, material, attrs)]: one node per building and material."""
-    meshes = []
-    for node, wall in walls.items():
-        for name, mesh in sorted(dress(wall, wall.spec, materials, textures).items()):
-            m = materials[name]
-            pos, tri, attrs = mesh.arrays()
-            extras = {
-                "osm_id": int(node.split(":")[1]),
-                "inputs": inputs,
-                "material": name,
-                "shadow": m["shadow"],
-                "estimated": True,
-                "height_source": "facades.json: layout read from photos, heights on the lidar roof and the OSM wall (estimated, not surveyed)",
-            }
-            look = {k: m[k] for k in ("metallic", "roughness", "texture") if k in m}
-            meshes.append((f"{node}/{name}", pos, tri, extras, (name, m["rgba"], look), attrs))
-    return meshes
+def to_plan(g):
+    """An EPSG:2952 geometry on the runtime's plan axes (x, z)."""
+    return shapely.transform(g, lambda c: np.column_stack(frame.to_world(c[:, 0], c[:, 1], np.zeros(len(c)))[::2]))
 
 
-def check(path, walls):
-    """facades.glb read back: each column's centre (centroid of its baked vertices) against its station, every vertex inside its wall's box, the budgets."""
-    data = glb.read(path)
-    nodes = {name: pos.astype("float64") for name, pos, _, _ in data}
-    errors, outside = [], 0
-    for node, wall in walls.items():
-        for name, pos in nodes.items():
-            if not name.startswith(node + "/"):
+def ring_of(g):
+    """The outer ring of a footprint, world (x, z), counter-clockwise on a north-up map; its first vertex is the south-westernmost, so numbers are stable."""
+    if g.geom_type != "Polygon":
+        raise ValueError(f"a {g.geom_type} footprint has no single ring")
+    c = np.asarray(shapely.orient_polygons(to_plan(g), exterior_cw=True).exterior.coords)[:-1]
+    return np.roll(c, -int(np.argmax(c[:, 1] - c[:, 0])), 0)
+
+
+def sampler(grid, T):
+    """height(x, z) in world y of a lidar grid, bilinear between its pixel centres."""
+
+    def height(x, z):
+        e, n, _ = frame.from_world(np.atleast_1d(x), 0.0, np.atleast_1d(z))
+        px, py = terrain.bake_to_dtm(e, n)
+        col, row = (np.asarray(px) - T.c) / T.a - 0.5, (np.asarray(py) - T.f) / T.e - 0.5
+        return ndimage.map_coordinates(grid, [row, col], order=1, mode="nearest") - frame.ORIGIN_H
+
+    return height
+
+
+def plans(spec, ring):
+    """[(volume, shapely plan)] of one exterior, its item volumes included."""
+    out = []
+    for v in (*spec["volumes"], *(i for i in spec.get("items", []) if i["kind"] == "volume")):
+        out.append((v, shapely.Polygon(exterior.plan_of(v["plan"], ring) if "plan" in v else exterior.rectangle(v))))
+    return out
+
+
+def shells(spec, ring):
+    """The curved roofs of a building as (id, plan polygon, crown height); a vault's profile runs inward, to the right of its line on (x, z)."""
+    out = []
+    for it in spec.get("items", []):
+        if it["kind"] == "vault" and it["profile"][-1][0] - it["profile"][0][0] > 1.0 and "id" in it:
+            line = shapely.LineString(exterior.plan_of(it["line"], ring))
+            out.append((it["id"], line.buffer(-it["profile"][-1][0], cap_style="flat", single_sided=True), max(z for _, z in it["profile"])))
+    return out
+
+
+def build(entries, ground, columns=()):
+    """The builder holding every building: entries {id: (spec, ring)}, columns [(plan polygon, top, skin)] of the covered walkway (facades.json)."""
+    b = exterior.Builder(ground)
+    for spec, ring in entries.values():
+        exterior.dress(b, spec, ring)
+    for plan, top, skin in columns:
+        c = np.asarray(shapely.orient_polygons(plan, exterior_cw=True).exterior.coords)
+        low = float(np.min(ground(c[:, 0], c[:, 1]))) - 0.3
+        for p, q in zip(c[:-1], c[1:], strict=True):
+            path = exterior.Path([p, q])
+            b.quad(path, 0, path.length, low, top, 0, skin)
+    return b
+
+
+def nodes_of(b, materials, textures, inputs):
+    """[(name, pos, tri, extras, material, attrs)]: one node per material."""
+    out = []
+    for name, mesh in sorted(b.meshes.items()):
+        m = materials[name]
+        pos, tri, attrs = mesh.arrays()
+        look = {"metallic": m["metallic"], "roughness": m["roughness"]}
+        if "texture" in m:
+            look |= {"texture": m["texture"], "tile": textures[m["texture"]]["tile_m"]}
+        extras = {
+            "inputs": inputs,
+            "material": name,
+            "shadow": m["shadow"],
+            "estimated": True,
+            "height_source": "exteriors/*.json: layout read from photos on the OSM footprint and the lidar roof heights (each wall says how it is known)",
+        }
+        out.append((f"exterior/{name}", pos, tri, extras, (name, [1.0, 1.0, 1.0, 1.0], look), attrs))
+    return out
+
+
+def check_walls(entries, columns, solids, area, ground):
+    """What the exteriors draw at a walker's height inside the slice, against what collision.glb blocks (both world x, z): the pieces that differ by more
+    than WALK_TOL_M."""
+    lo, hi = WALK_BAND_M
+    drawn = list(columns)
+    for spec, ring in entries.values():
+        for v, plan in plans(spec, ring):
+            c = np.asarray(plan.exterior.coords)
+            y = float(np.median(ground(c[:, 0], c[:, 1])))
+            if v["top"] > y + lo and (v.get("bottom", "ground") == "ground" or v["bottom"] < y + hi):
+                drawn.append(plan)
+    inner = area.buffer(-1.0)
+    drawn = shapely.union_all(drawn).intersection(inner)
+    solids = solids.intersection(inner)
+    rows = []
+    for kind, g in (("drawn, not solid", drawn.difference(solids)), ("solid, not drawn", solids.difference(drawn))):
+        for p in shapely.get_parts(g.buffer(-WALK_TOL_M / 2, join_style="mitre")):
+            if p.area > 0.02:
+                rows.append({"what": kind, "at": [round(p.centroid.x, 1), round(p.centroid.y, 1)], "area_m2": round(p.area, 1)})
+    return {"tolerance_m": WALK_TOL_M, "rows": rows, "pass": bool(entries) and not rows}
+
+
+def check_roofs(entries, dsm_at, area):
+    """Each volume's roof against the lidar DSM median over the part of it that nothing higher covers, inside the slice; flat roofs only, as G2.
+    A curved roof is held to its crown: the top against the 90th percentile."""
+    rows = []
+    inner = area.buffer(-1.0)
+    for key, (spec, ring) in entries.items():
+        curved = shells(spec, ring)
+        roofs = [(v.get("id", "item"), plan, v["top"]) for v, plan in plans(spec, ring)] + curved
+        for name, plan, top in roofs:
+            higher = [p for _, p, other in roofs if other > top + 0.05]
+            seen = plan.difference(shapely.union_all(higher)).buffer(-buildings.ERODE_M).intersection(inner)
+            if seen.is_empty:
                 continue
-            e, n, h = frame.from_world(pos[:, 0], pos[:, 1], pos[:, 2])
-            rel = np.c_[e - wall.a[0], n - wall.a[1]]
-            s, d = rel @ wall.u, -(rel @ wall.n)
-            outside += int(((s < -1.0) | (s > wall.length + 1.0) | (d < -0.5) | (d > wall.depth + 0.1) | (h > wall.roof + 0.5) | (h < wall.datum - 12)).sum())
-        e, n, _ = frame.from_world(*nodes[f"{node}/white"].T)
-        plan = np.c_[e, n]
-        c = wall.spec["massing"]["columns"]
-        for s in c["stations_m"]:
-            centre = np.array(wall.at(s, c["inset_m"])).ravel()
-            near = plan[np.hypot(*(plan - centre).T) < 1.2]
-            errors.append(float(np.hypot(*(near.mean(0) - centre))) if len(near) else float("inf"))
-    triangles = sum(len(t) for _, _, t, _ in data)
+            x0, z0, x1, z1 = seen.bounds
+            gx, gz = (g.ravel() for g in np.meshgrid(np.arange(x0, x1, 1.0), np.arange(z0, z1, 1.0)))
+            keep = shapely.contains_xy(seen, gx, gz)
+            if keep.sum() < ROOF_PX:
+                continue
+            p10, p50, p90 = np.percentile(dsm_at(gx[keep], gz[keep]), [10, 50, 90])
+            crown = any(name == c[0] for c in curved)
+            error = top - float(p90 if crown else p50)
+            rows.append(
+                {
+                    "building": key,
+                    "volume": name,
+                    "top": top,
+                    "error_m": round(error, 2),
+                    "flat": crown or bool(p90 - p10 <= buildings.G2["flat_spread_m"]),
+                }
+            )
+    flat = [abs(r["error_m"]) for r in rows if r["flat"]]
+    limit = buildings.G2["roof_minus_dsm_p50_m"]
+    return {"flat_roofs": len(flat), "max_abs_error_m": max(flat, default=None), "threshold_m": limit, "rows": rows, "pass": bool(flat) and max(flat) <= limit}
+
+
+def check_surfaces(entries, area, ground):
+    """The exposed walls inside the slice (world x, z) that nothing is drawn on: over BLANK_M2 of plain skin fails unless the wall's `plain` says what shows
+    that it really is plain. Exposed is above the ground and above any volume that stands against the wall."""
+    solid = [(v, plan) for spec, ring in entries.values() for v, plan in plans(spec, ring)]
+    rows = []
+    for key, (spec, ring) in entries.items():
+        for v in spec["volumes"]:
+            pts = exterior.plan_of(v["plan"], ring) if "plan" in v else exterior.rectangle(v)
+            n = len(pts)
+            walls = v.get("walls", [])
+            edges = {(w["from"] + k) % n: w for w in walls for k in range((w["to"] - w["from"]) % n or n)}
+            bare = collections.defaultdict(float)
+            for i in range(n):
+                w = edges.get(i, {})
+                if w.get("parts") or w.get("open") or w.get("plain"):
+                    continue
+                path = exterior.Path([pts[i], pts[(i + 1) % n]])
+                for s in np.arange(0.25, path.length, 0.5):
+                    q = shapely.Point(*path.at(s, -0.3))
+                    if area.contains(q):
+                        low = max([float(ground(q.x, q.y)[0]), *(o["top"] for o, plan in solid if o is not v and plan.contains(q))])
+                        low = max(low, v["bottom"]) if v.get("bottom", "ground") != "ground" else low
+                        bare[f"{w['from']}-{w['to']}" if w else f"{i}-{(i + 1) % n}"] += 0.5 * max(0.0, v["top"] - low)
+            rows += [{"building": key, "volume": v["id"], "wall": k, "blank_m2": round(m2, 1)} for k, m2 in bare.items() if m2 > BLANK_M2]
+    return {"limit_m2": BLANK_M2, "rows": rows, "pass": bool(entries) and not rows}
+
+
+def check(path, entries, columns, footprints, solids, area, ground, dsm_at):
+    """facades.glb read back and its specs, against the footprints {id: EPSG:2952 polygon} in the slice, the collision solids and the lidar."""
+    data = glb.read(path)
+    pos = np.concatenate([p for _, p, _, _ in data]).astype("float64")
+    allowed = shapely.union_all([shapely.Polygon(ring) for _, ring in entries.values()]).buffer(EAVE_M)
+    outside = int((~shapely.contains_xy(allowed, pos[:, 0], pos[:, 2])).sum())
+    triangles, size = sum(len(t) for _, _, t, _ in data), os.path.getsize(path)
+    missing = sorted(k for k in footprints if k not in entries)
     return {
-        "stations": {
-            "columns": len(errors),
-            "max_error_m": round(max(errors, default=float("inf")), 3),
-            "tolerance_m": STATION_TOL_M,
-            "pass": bool(errors) and max(errors) <= STATION_TOL_M,
+        "complete": {"buildings": len(entries), "without_exterior": missing, "pass": not missing},
+        "walls": check_walls(entries, [plan for plan, _, _ in columns], solids, area, ground),
+        "surfaces": check_surfaces(entries, area, ground),
+        "roofs": check_roofs(entries, dsm_at, area),
+        "eaves": {"outside_vertices": outside, "limit_m": EAVE_M, "pass": outside == 0},
+        "budget": {
+            "nodes": len(data),
+            "triangles": triangles,
+            "bytes": size,
+            "limit": BUDGET,
+            "pass": len(data) <= BUDGET["nodes"] and triangles <= BUDGET["triangles"] and size <= BUDGET["bytes"],
         },
-        "inside_walls": {"outside_vertices": outside, "pass": outside == 0},
-        "budget": {"nodes": len(data), "triangles": triangles, "limit": BUDGET, "pass": len(data) <= BUDGET["nodes"] and triangles <= BUDGET["triangles"]},
     }
+
+
+def confidence(entries):
+    """Per building, how many of its volumes and walls are observed, inferred or estimated."""
+    count = lambda spec: collections.Counter(x["confidence"] for v in spec["volumes"] for x in (v, *v.get("walls", [])))
+    return {key: {"label": spec["label"], **{c: count(spec)[c] for c in exterior.CONFIDENCE}} for key, (spec, _) in entries.items()}
+
+
+def scene(osm, area, config, folder=terrain.EXTERIORS):
+    """The exteriors of the buildings that reach the slice, {id: (spec, ring of the whole footprint)}, and the walkway columns facades.json stands there."""
+    found, wanted = {str(i): p for i, p, _, _ in buildings.footprints(osm, area)}, specs(folder)
+    stray = sorted(set(wanted) - set(found))
+    if stray:
+        raise ValueError(f"exteriors/ describes {stray}, which are not in the slice")
+    whole = {str(i): g for i, g, _ in buildings.outlines(osm) if str(i) in found}
+    entries = {k: (wanted[k], ring_of(whole[k])) for k in found if k in wanted}
+    columns = []
+    for node, rec in buildings.recesses(osm, area, config["buildings"]):
+        key = node.split(":")[1]
+        if key in entries:
+            look = entries[key][0]["walkway_columns"]
+            columns += [(to_plan(g), look["top"], exterior.skin_of(look["skin"])) for g in rec["columns"]]
+    return found, entries, columns
 
 
 def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
     osm = osmgeom.load(osm_path)
     inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
-    _, tpos, ttri, textras = glb.read(f"{out_dir}/terrain.glb")[0]
-    nodes = glb.read(f"{out_dir}/buildings.glb")
-    for name, extras in [("terrain.glb", textras)] + [("buildings.glb", e) for *_, e in nodes]:
-        if not terrain.same_inputs(extras, inputs):
+    for name in ("terrain.glb", "buildings.glb"):
+        if not all(terrain.same_inputs(extras, inputs) for *_, extras in glb.read(f"{out_dir}/{name}")):
             raise ValueError(f"stale {out_dir}/{name}: baked from other inputs than this run; re-run make bake")
     config = json.load(open(terrain.FACADES))
-    pngs = {name: png(texture(name, spec)) for name, spec in config["textures"].items()}
-    walls = walls_of(osm, area, config["buildings"], nodes, collision.ground_of(tpos, ttri))
-    meshes = build(walls, config["materials"], config["textures"], inputs)
+    dtm, dsm, T = buildings.load_lidar(hrdem_dir)
+    ground = sampler(dtm, T)
+    footprints, entries, columns = scene(osm, area, config)
+    b = build(entries, ground, columns)
+    textures = {config["materials"][m]["texture"] for m in b.meshes if "texture" in config["materials"][m]}
+    pngs = {name: png(exterior.texture(name, config["textures"][name])) for name in sorted(textures)}
     path = f"{out_dir}/facades.glb"
-    glb.write(path, meshes, GENERATOR, textures=pngs)
-    checks = check(path, walls)
+    glb.write(path, nodes_of(b, config["materials"], config["textures"], inputs), GENERATOR, textures=pngs, quantize=True, grid_m=GRID_M)
+    solids = collision.walls(osm, area, json.load(open(agent_path))["passage"])[0]
+    checks = check(path, entries, columns, footprints, to_plan(solids), to_plan(area), ground, sampler(dsm, T))
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     report_path = f"{out_dir}/bake_report.json"
     report = json.load(open(report_path)) if os.path.exists(report_path) else {}
     report["facades"] = {
         "sources": ["osm", terrain.SOURCE],
-        "contents": "render-only dressing of the CITE south wall (estimated, see facades.json)",
-        "mesh": {"nodes": len(meshes), "triangles": checks["budget"]["triangles"]},
-        "textures": {name: {"bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()} for name, b in sorted(pngs.items())},
-        "glb": {"file": "facades.glb", "bytes": os.path.getsize(path), "sha256": sha},
+        "contents": "render-only exteriors of every building in the slice (estimated, see exteriors/*.json)",
+        "confidence": confidence(entries),
+        "mesh": {"nodes": checks["budget"]["nodes"], "triangles": checks["budget"]["triangles"]},
+        "textures": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in pngs.items()},
+        "glb": {"file": "facades.glb", "bytes": checks["budget"]["bytes"], "sha256": sha},
         "checks": checks,
     }
     json.dump(report, open(report_path, "w"), indent=1)
-    print("facades", report["facades"]["mesh"], {k: c["pass"] for k, c in checks.items()}, "bytes", report["facades"]["glb"]["bytes"])
+    print("facades", {k: {a: v for a, v in c.items() if a != "rows" or not c["pass"]} for k, c in checks.items()})
     return 0 if all(c["pass"] for c in checks.values()) else 1
 
 

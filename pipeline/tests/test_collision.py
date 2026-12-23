@@ -26,6 +26,14 @@ WAYS = [
 ]
 
 
+@pytest.fixture(autouse=True, scope="module")
+def only_osm_buildings():
+    """The synthetic site covers real ground where facades.json has a building of its own."""
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(buildings, "unmapped", dict)
+        yield
+
+
 @pytest.fixture(scope="module")
 def scene(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("scene")

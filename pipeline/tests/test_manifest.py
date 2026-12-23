@@ -54,7 +54,7 @@ def test_bake_writes_a_manifest_of_its_own_glbs(baked):
     assert m == manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite), "a re-run on the same bake must give the same manifest and world_version"
     assert {a["uri"]: (a["bytes"], a["sha256"]) for a in m["assets"]} == {
         n: (os.path.getsize(k_cite / n), fetch.sha256([k_cite / n]))
-        for n in ("terrain.glb", "buildings.glb", "hoarding.glb", "facades.glb", "ground.glb", "collision.glb", "trees.bin", "shrubs.bin")
+        for n in ("terrain.glb", "hoarding.glb", "facades.glb", "ground.glb", "collision.glb", "trees.bin", "shrubs.bin")
     }
     roles = {a["id"]: (a["role"], a["estimated"]) for a in m["assets"]}
     assert roles["trees"] == ("instances", True) and roles["hoarding"] == ("render", True), "trees and hoarding are flagged estimated"
@@ -146,8 +146,8 @@ def test_manifest_refuses_a_stale_or_failed_bake(baked, tmp_path):
     with pytest.raises(ValueError, match="stale.*bake_report.json.*trees"):
         manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
 
-    (k_cite / "buildings.glb").write_bytes((k_cite / "buildings.glb").read_bytes() + b"\0\0\0\0")
-    with pytest.raises(ValueError, match="stale.*bake_report.json.*buildings"):
+    (k_cite / "facades.glb").write_bytes((k_cite / "facades.glb").read_bytes() + b"\0\0\0\0")
+    with pytest.raises(ValueError, match="stale.*bake_report.json.*facades"):
         manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
 
 

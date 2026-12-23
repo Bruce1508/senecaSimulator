@@ -1,0 +1,1389 @@
+{
+ "703666023": {
+  "label": "D",
+  "volumes": [
+   {
+    "id": "main",
+    "plan": ["r38", "r39", "r7", "r8", "r20", "r21", [-56.0, 31.5], "r28", "r29", "r30", "r31", "r34", "r35", "r36", "r37"],
+    "top": 29.3,
+    "skin": {"m": "concrete", "c": "#f4ead4"},
+    "roof": {"m": "roof", "c": "#8f8b84"},
+    "confidence": "observed",
+    "basis": "lidar roof 29.3, cite_131/res_101zoom",
+    "walls": [
+     {
+      "from": 14,
+      "to": 0,
+      "confidence": "observed",
+      "basis": "cite_131/cite_118: entrance wall, glazed doors, two slot openings with deep spandrel and a dark vertical slot",
+      "parts": [
+       {"kind": "door", "s": [0.05, 2.35], "h": 2.7, "transom": 1.0, "leaves": 3, "frame": "#e6e8e6", "glass": "#2c3639", "reveal": 0.3},
+       {"kind": "windows", "rects": [[0.02, 2.6, 21.7, 24.0]], "glass": "#2c3639", "reveal": 0.6, "frame": {"c": "#23282a", "t": 0.06}, "v": {"pitch": 0.65}},
+       {"kind": "windows", "rects": [[0.02, 2.65, 26.3, 28.0]], "glass": "#2c3639", "reveal": 0.6, "frame": {"c": "#4a504e", "t": 0.06}, "v": {"pitch": 0.3}},
+       {"kind": "shape", "points": [[2.6, 23.3], [3.95, 24.0], [2.6, 24.0]], "skin": {"m": "paint", "c": "#2b2a27"}},
+       {"kind": "shape", "points": [[2.65, 27.4], [3.9, 28.0], [2.65, 28.0]], "skin": {"m": "paint", "c": "#2b2a27"}},
+       {"kind": "box", "s": [0.0, 3.75], "z": [25.3, 26.3], "d": [-0.35, 0.0], "skin": {"m": "concrete", "c": "#f4ead4"}},
+       {
+        "kind": "recess",
+        "s": [7.1, 8.4],
+        "z": ["ground", 29.2],
+        "depth": 0.35,
+        "back": {"m": "paint", "c": "#4b463d"},
+        "side": {"m": "concrete", "c": "#c9bea6"}
+       }
+      ]
+     },
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "cite_131: the glass strip returns round the block's west corner",
+      "parts": [
+       {"kind": "box", "s": [0, 12.109999999999998], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "windows", "rects": [[0.02, 12.089999999999998, 21.46, 28.99]], "glass": "#6c857c", "reveal": 0.08, "frame": {"c": "#8fa09e", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [0, 12.109999999999998],
+        "rows": [[21.45, 25.2], [25.35, 29.0]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[1.5, 3.9], [5.3, 7.7], [9.1, 11.5]], [[0.6, 3.0], [4.4, 6.8], [8.2, 10.6]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       }
+      ]
+     },
+     {
+      "from": 1,
+      "to": 3,
+      "confidence": "observed",
+      "basis": "cite_131_D_south and res_101zoom: two-row pale glass strip over board-marked concrete",
+      "parts": [
+       {"kind": "windows", "rects": [[7.0, 8.3, 17.2, 20.0]], "glass": "#2c3639", "reveal": 0.18, "frame": {"c": "#3a3f40", "t": 0.06}},
+       {"kind": "box", "s": [0, 42.6486534573883], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "windows", "rects": [[0.02, 42.628653457388296, 21.46, 28.99]], "glass": "#6c857c", "reveal": 0.08, "frame": {"c": "#8fa09e", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [0, 42.6486534573883],
+        "rows": [[21.45, 25.2], [25.35, 29.0]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[0.5, 3.0], [4.1, 5.3], [7.8, 10.3], [12.7, 14.2], [15.2, 18.8], [21.5, 25.2], [29.0, 30.9], [31.5, 34.0], [36.0, 38.0], [39.6, 41.8]], [[0, 2.0], [5.4, 8.0], [8.7, 9.1], [11.5, 12.7], [15.3, 16.4], [17.2, 20.2], [21.5, 24.5], [25.2, 26.4], [27.7, 28.0], [29.0, 33.0], [33.6, 34.0], [36.4, 38.6], [40.0, 41.6]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       }
+      ]
+     },
+     {
+      "from": 3,
+      "to": 5,
+      "confidence": "observed",
+      "basis": "res_101zoom_D_east rectified: glass strip window groups",
+      "parts": [
+       {"kind": "box", "s": [0, 46.080588606409826], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "windows", "rects": [[0.02, 46.06058860640982, 21.46, 28.99]], "glass": "#6c857c", "reveal": 0.08, "frame": {"c": "#8fa09e", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [0, 46.080588606409826],
+        "rows": [[21.45, 25.2], [25.35, 29.0]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[1.8, 3.9], [4.3, 5.4], [8.0, 10.3], [14.0, 15.4], [16.4, 17.4], [20.1, 22.3], [26.0, 27.6], [28.5, 30.8], [33.2, 35.4], [38.0, 43.5]], [[0, 0.6], [1.8, 4.0], [4.2, 5.4], [6.2, 6.6], [7.9, 9.2], [10.2, 12.7], [16.4, 18.7], [20.1, 24.8], [28.4, 29.1], [29.7, 30.9], [33.2, 36.8], [38.0, 41.0], [41.6, 44.5]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       }
+      ]
+     },
+     {"from": 5, "to": 6, "confidence": "inferred", "basis": "inside the north tower", "parts": [], "open": true},
+     {"from": 6, "to": 7, "confidence": "inferred", "basis": "inside the north tower", "parts": [], "open": true},
+     {
+      "from": 7,
+      "to": 9,
+      "confidence": "observed",
+      "basis": "tour panorama 'Aerial View of Building A' rectified (camera solved to about 0.5 m): concrete base with glazed entrance recess and red D cube, two glass storeys from 2.2 m east of the corner",
+      "parts": [
+       {"kind": "windows", "rects": [[2.22, 34.22149265293523, 21.42, 28.78]], "glass": "#73847c", "reveal": 0.08, "frame": {"c": "#c4cfca", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [2.2, 34.241492652935236],
+        "rows": [[21.4, 25.0], [25.1, 28.8]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[3.95, 4.9], [5.8, 6.3], [8.85, 9.25], [9.7, 9.95], [12.55, 12.75], [13.05, 13.5], [13.85, 14.9], [17.6, 18.0], [18.8, 20.0], [21.2, 21.85], [25.1, 25.5], [26.3, 27.3], [30.0, 30.5], [31.2, 32.3]], [[2.2, 3.6], [3.95, 4.9], [5.1, 5.35], [6.05, 6.35], [8.85, 9.9], [10.1, 11.2], [12.55, 13.6], [13.85, 14.7], [17.55, 18.0], [18.5, 19.95], [20.4, 22.35], [22.5, 23.6], [25.05, 26.0], [26.3, 27.0], [30.15, 30.8], [31.1, 32.25], [32.8, 33.75]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       },
+       {"kind": "box", "s": [2.2, 34.241492652935236], "z": [28.82, 29.3], "d": [-0.12, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "box", "s": [2.2, 34.241492652935236], "z": [20.9, 21.38], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {
+        "kind": "recess",
+        "s": [9.2, 11.98],
+        "z": ["ground", 19.7],
+        "depth": 0.35,
+        "back": {"m": "concrete", "c": "#6d6455"},
+        "side": {"m": "concrete", "c": "#c9bea6"}
+       },
+       {"kind": "door", "s": [12.0, 21.0], "h": 2.6, "transom": 0.6, "leaves": 8, "frame": "#c9cdcc", "glass": "#2c3639", "reveal": 0.3},
+       {"kind": "box", "s": [15.0, 16.0], "z": [19.93, 20.85], "d": [-0.55, 0.0], "skin": {"m": "paint", "c": "#c3262d"}},
+       {"kind": "text", "text": "D", "centre": 15.5, "z": 20.08, "h": 0.62, "weight": 0.2, "skin": {"m": "paint", "c": "#f2f2ee"}, "d": -0.58},
+       {"kind": "box", "s": [24.5, 24.57], "z": [16.0, 20.88], "d": [-0.04, 0.0], "skin": {"m": "concrete", "c": "#c9bea6"}},
+       {"kind": "box", "s": [30.6, 30.67], "z": [16.0, 20.88], "d": [-0.04, 0.0], "skin": {"m": "concrete", "c": "#c9bea6"}}
+      ]
+     },
+     {
+      "from": 9,
+      "to": 10,
+      "confidence": "observed",
+      "basis": "tour panorama 'Aerial View of Building A' rectified (camera solved to about 0.5 m): dark opening about 5 m wide under two glass storeys",
+      "parts": [
+       {"kind": "windows", "rects": [[0.02, 11.846591760063209, 21.42, 28.78]], "glass": "#73847c", "reveal": 0.08, "frame": {"c": "#c4cfca", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [0.0, 11.866591760063208],
+        "rows": [[21.4, 25.0], [25.1, 28.8]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[1.35, 2.4], [2.55, 3.6], [6.2, 7.3], [9.75, 10.5], [10.9, 11.866591760063208]], [[0.1, 0.95], [1.45, 2.8], [3.45, 3.6], [6.2, 7.3], [9.75, 10.85]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       },
+       {"kind": "box", "s": [0.0, 11.866591760063208], "z": [28.82, 29.3], "d": [-0.12, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "box", "s": [0.0, 11.866591760063208], "z": [20.9, 21.38], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {
+        "kind": "recess",
+        "s": [6.3, 11.4],
+        "z": ["ground", 19.65],
+        "depth": 0.35,
+        "back": {"m": "paint", "c": "#181a1a"},
+        "side": {"m": "concrete", "c": "#c9bea6"}
+       }
+      ]
+     },
+     {
+      "from": 10,
+      "to": 11,
+      "confidence": "observed",
+      "basis": "tour panorama 'Aerial View of Building A' rectified (camera solved to about 0.5 m): two glass storeys above the low west block",
+      "parts": [
+       {"kind": "windows", "rects": [[0.02, 19.025747556869486, 21.42, 28.78]], "glass": "#73847c", "reveal": 0.08, "frame": {"c": "#c4cfca", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [0.0, 19.045747556869486],
+        "rows": [[21.4, 25.0], [25.1, 28.8]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[0.05, 1.4], [3.9, 4.9], [5.0, 6.15], [8.7, 9.1], [9.9, 10.9], [15.8, 16.5], [17.4, 18.6]], [[0.05, 1.4], [2.45, 2.95], [3.9, 4.95], [9.65, 11.0], [11.2, 12.6], [12.8, 14.5], [17.2, 18.4]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       },
+       {"kind": "box", "s": [0.0, 19.045747556869486], "z": [28.82, 29.3], "d": [-0.12, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "box", "s": [0.0, 19.045747556869486], "z": [20.9, 21.38], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}}
+      ]
+     },
+     {
+      "from": 11,
+      "to": 12,
+      "confidence": "estimated",
+      "basis": "faces the neighbouring block, not photographed; City orthophoto shows the roof edge only; windows continue the building's language",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.2, 2.8, 17.6, 19.4], [1.2, 2.8, 13.6, 15.4]],
+        "glass": "#2c3639",
+        "reveal": 0.18,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": 2
+       },
+       {"kind": "box", "s": [0, 5.465601522248032], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "windows", "rects": [[0.02, 5.445601522248032, 21.46, 28.99]], "glass": "#6c857c", "reveal": 0.08, "frame": {"c": "#8fa09e", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [0, 5.465601522248032],
+        "rows": [[21.45, 25.2], [25.35, 29.0]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[1.8, 4.2]], [[0.6, 3.0]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       }
+      ]
+     },
+     {
+      "from": 12,
+      "to": 13,
+      "confidence": "estimated",
+      "basis": "faces the neighbouring block, not photographed; City orthophoto shows the roof edge only; windows continue the building's language",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.2, 2.8, 17.6, 19.4], [4.4, 6.0, 17.6, 19.4], [1.2, 2.8, 13.6, 15.4], [4.4, 6.0, 13.6, 15.4]],
+        "glass": "#2c3639",
+        "reveal": 0.18,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": 2
+       },
+       {"kind": "box", "s": [0, 8.640092592096451], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "windows", "rects": [[0.02, 8.620092592096452, 21.46, 28.99]], "glass": "#6c857c", "reveal": 0.08, "frame": {"c": "#8fa09e", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [0, 8.640092592096451],
+        "rows": [[21.45, 25.2], [25.35, 29.0]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[1.8, 4.2], [5.6, 8.0]], [[0.6, 3.0], [4.4, 6.8]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       }
+      ]
+     },
+     {
+      "from": 13,
+      "to": 14,
+      "confidence": "estimated",
+      "basis": "faces the neighbouring block, not photographed; City orthophoto shows the roof edge only; windows continue the building's language",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.2, 2.8, 17.6, 19.4], [4.4, 6.0, 17.6, 19.4], [7.6, 9.2, 17.6, 19.4], [10.8, 12.4, 17.6, 19.4], [14.0, 15.6, 17.6, 19.4], [1.2, 2.8, 13.6, 15.4], [4.4, 6.0, 13.6, 15.4], [7.6, 9.2, 13.6, 15.4], [10.8, 12.4, 13.6, 15.4], [14.0, 15.6, 13.6, 15.4]],
+        "glass": "#2c3639",
+        "reveal": 0.18,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": 2
+       },
+       {"kind": "box", "s": [0, 18.865251124753154], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
+       {"kind": "windows", "rects": [[0.02, 18.845251124753155, 21.46, 28.99]], "glass": "#6c857c", "reveal": 0.08, "frame": {"c": "#8fa09e", "t": 0.06}},
+       {
+        "kind": "glass_strip",
+        "s": [0, 18.865251124753154],
+        "rows": [[21.45, 25.2], [25.35, 29.0]],
+        "module": 0.64,
+        "glass": "#73876c",
+        "tints": ["#dcfbf5", "#e8fffb", "#d0eee9", "#f4ffff"],
+        "vision": [[[1.8, 4.2], [5.6, 8.0], [9.4, 11.8], [13.2, 15.6]], [[0.6, 3.0], [4.4, 6.8], [8.2, 10.6], [12.0, 14.4], [15.8, 18.2]]],
+        "blinds": 0.15,
+        "rail": "#cdd6d3",
+        "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
+       }
+      ]
+     }
+    ],
+    "parapet": {"h": 0.45, "t": 0.35, "skin": {"m": "paint", "c": "#dde1df"}}
+   },
+   {
+    "id": "tower",
+    "plan": ["r21", "r22", "r23", "r24", "r25", "r26", "r27", "r28", [-56.0, 31.5]],
+    "top": 34.5,
+    "skin": {"m": "concrete", "c": "#f4ead4"},
+    "roof": {"m": "roof", "c": "#8f8b84"},
+    "confidence": "observed",
+    "basis": "res_118/res_099/res_114: polygonal concrete tower, blue-grey metal top storey, lidar 34.5",
+    "walls": [
+     {
+      "from": 1,
+      "to": 3,
+      "confidence": "observed",
+      "basis": "res_118/res_099 rectified: dark door at the tower base",
+      "parts": [
+       {"kind": "door", "s": [4.35, 6.0], "h": 2.4, "transom": 0.9, "leaves": 2, "frame": "#55595b", "glass": "#2c3639"},
+       {"kind": "box", "s": [3.9, 6.3], "z": [15.55, 15.75], "d": [-0.3, 0.0], "skin": {"m": "concrete", "c": "#c9bea6"}}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 5,
+      "confidence": "inferred",
+      "basis": "unseen north face: the tower's board-marked concrete with narrow slot windows like the entrance slots",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[3.9000000000000004, 4.5, 18.0, 20.0], [3.9000000000000004, 4.5, 22.2, 24.2], [3.9000000000000004, 4.5, 26.2, 28.2], [10.2, 10.8, 18.0, 20.0], [10.2, 10.8, 22.2, 24.2], [10.2, 10.8, 26.2, 28.2]],
+        "glass": "#2c3639",
+        "reveal": 0.3,
+        "frame": {"c": "#3a3f40", "t": 0.06}
+       },
+       {"kind": "box", "s": [0.0, 14.694764373748905], "z": [29.3, 29.55], "d": [-0.12, 0.0], "skin": {"m": "concrete", "c": "#c9bea6"}},
+       {
+        "kind": "windows",
+        "rects": [[6.147382186874452, 8.547382186874453, 31.2, 32.8]],
+        "glass": "#2a2f31",
+        "reveal": 0.12,
+        "frame": {"c": "#6f767b", "t": 0.06},
+        "h": [0.4, 0.8, 1.2]
+       }
+      ]
+     },
+     {
+      "from": 5,
+      "to": 7,
+      "confidence": "inferred",
+      "basis": "unseen north face: the tower's board-marked concrete with narrow slot windows like the entrance slots",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[2.1150051759778896, 2.7150051759778893, 18.0, 20.0], [2.1150051759778896, 2.7150051759778893, 22.2, 24.2], [2.1150051759778896, 2.7150051759778893, 26.2, 28.2]],
+        "glass": "#2c3639",
+        "reveal": 0.3,
+        "frame": {"c": "#3a3f40", "t": 0.06}
+       },
+       {"kind": "box", "s": [0.0, 4.830010351955779], "z": [29.3, 29.55], "d": [-0.12, 0.0], "skin": {"m": "concrete", "c": "#c9bea6"}},
+       {
+        "kind": "windows",
+        "rects": [[1.2150051759778895, 3.615005175977889, 31.2, 32.8]],
+        "glass": "#2a2f31",
+        "reveal": 0.12,
+        "frame": {"c": "#6f767b", "t": 0.06},
+        "h": [0.4, 0.8, 1.2]
+       }
+      ]
+     },
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "inferred",
+      "basis": "board-marked concrete with the tower's narrow slots",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[2.4, 3.0, 18.0, 20.0], [2.4, 3.0, 22.2, 24.2], [2.4, 3.0, 26.2, 28.2]],
+        "glass": "#2c3639",
+        "reveal": 0.3,
+        "frame": {"c": "#3a3f40", "t": 0.06}
+       },
+       {"kind": "box", "s": [0.0, 5.907706830911631], "z": [29.3, 29.55], "d": [-0.12, 0.0], "skin": {"m": "concrete", "c": "#c9bea6"}}
+      ]
+     },
+     {
+      "from": 7,
+      "to": 8,
+      "confidence": "inferred",
+      "basis": "metal storey above the main roof",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[2.82990855491575, 5.02990855491575, 30.35, 32.15], [10.68972566474725, 12.88972566474725, 30.35, 32.15]],
+        "glass": "#2a2f31",
+        "reveal": 0.12,
+        "frame": {"c": "#6f767b", "t": 0.06},
+        "h": [0.45, 0.9, 1.35]
+       },
+       {"kind": "box", "s": [0.0, 15.719634219663], "z": [29.400000000000002, 29.700000000000003], "d": [-0.08, 0.0], "skin": {"m": "paint", "c": "#646b70"}}
+      ]
+     },
+     {
+      "from": 8,
+      "to": 0,
+      "confidence": "inferred",
+      "basis": "metal storey above the main roof",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[3.200035610317664, 5.400035610317664, 30.35, 32.15], [11.800106830952993, 14.000106830952992, 30.35, 32.15]],
+        "glass": "#2a2f31",
+        "reveal": 0.12,
+        "frame": {"c": "#6f767b", "t": 0.06},
+        "h": [0.45, 0.9, 1.35]
+       },
+       {
+        "kind": "box",
+        "s": [0.0, 17.200142441270657],
+        "z": [29.400000000000002, 29.700000000000003],
+        "d": [-0.08, 0.0],
+        "skin": {"m": "paint", "c": "#646b70"}
+       }
+      ]
+     }
+    ],
+    "bands": [{"z": [29.4, 40], "skin": {"m": "precast", "c": "#d4d8d8"}}],
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#8b949b"}}
+   },
+   {
+    "id": "west_low",
+    "plan": ["r31", "r32", "r33", "r34"],
+    "top": 21.5,
+    "skin": {"m": "concrete", "c": "#f4ead4"},
+    "roof": {"m": "roof", "c": "#8f8b84"},
+    "confidence": "estimated",
+    "basis": "lidar roof 21-22; no photo",
+    "walls": [
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "estimated",
+      "basis": "no photo: the pavilions' small square windows",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.0, 1.75, 17.8, 19.0], [3.75, 4.5, 17.8, 19.0]],
+        "glass": "#2c3639",
+        "reveal": 0.2,
+        "frame": {"c": "#cfd0ca", "t": 0.07}
+       }
+      ]
+     },
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "tour panorama rectified: plain board-marked concrete behind the flue",
+      "parts": [],
+      "plain": "seen in the tour panorama: no openings"
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "observed",
+      "basis": "tour panorama rectified: a dark doorway at the north end",
+      "parts": [
+       {
+        "kind": "recess",
+        "s": [0.2, 2.6],
+        "z": ["ground", 19.7],
+        "depth": 0.35,
+        "back": {"m": "paint", "c": "#1d1f1f"},
+        "side": {"m": "concrete", "c": "#c9bea6"}
+       }
+      ]
+     }
+    ],
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#dde1df"}},
+    "bands": [{"z": [0.0, 16.95], "skin": {"m": "concrete", "c": "#c9bea6"}}]
+   },
+   {
+    "id": "penthouse_big",
+    "plan": [[-79.0, 61.5], [-76.5, 81.0], [-54.5, 76.0], [-61.0, 55.5]],
+    "top": 34.5,
+    "skin": {"m": "precast", "c": "#d4d8d8"},
+    "roof": {"m": "roof", "c": "#8f8e89"},
+    "confidence": "observed",
+    "basis": "cite_131 penthouse band, orthophoto white roof, lidar 34.5",
+    "walls": [
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "observed",
+      "basis": "cite_131: blue-grey panels with a darker end bay and a small dark louvre",
+      "parts": [
+       {"kind": "box", "s": [18.3, 22.4], "z": [29.3, 34.6], "d": [-0.06, 0.0], "skin": {"m": "panel", "c": "#6c767d"}},
+       {"kind": "box", "s": [8.7, 10.0], "z": [30.0, 32.2], "d": [-0.08, 0.0], "skin": {"m": "paint", "c": "#4d565c"}}
+      ]
+     },
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "tour panorama rectified on this face: grey panels, a door and a full-height louvre strip",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[5.1, 6.2, 29.55, 31.4]],
+        "glass": "#2c3639",
+        "reveal": 0.1,
+        "frame": {"c": "#565c5e", "t": 0.06},
+        "h": [0.31, 0.62, 0.92, 1.23, 1.54]
+       },
+       {
+        "kind": "windows",
+        "rects": [[13.0, 14.4, 29.4, 34.2]],
+        "glass": "#2c3639",
+        "reveal": 0.1,
+        "frame": {"c": "#565c5e", "t": 0.06},
+        "h": [0.8, 1.6, 2.4, 3.2, 4.0]
+       },
+       {"kind": "box", "s": [7.5, 7.59], "z": [29.3, 34.3], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}},
+       {"kind": "box", "s": [15.8, 15.89], "z": [29.3, 34.3], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 0,
+      "confidence": "observed",
+      "basis": "tour panorama rectified on this face: grey panels with thin dark strips",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[2.55, 2.85, 29.8, 33.3]],
+        "glass": "#2c3639",
+        "reveal": 0.1,
+        "frame": {"c": "#565c5e", "t": 0.06},
+        "h": [0.58, 1.17, 1.75, 2.33, 2.92]
+       },
+       {"kind": "box", "s": [9.9, 9.99], "z": [29.3, 34.3], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}},
+       {"kind": "box", "s": [12.4, 12.49], "z": [29.3, 30.6], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}}
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "inferred",
+      "basis": "the same blue-grey plant room on a face no photo shows clearly: louvres and a base flashing",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[2.484302194601095, 4.684302194601095, 30.35, 32.15], [9.652906583803286, 11.852906583803286, 30.35, 32.15], [16.82151097300547, 19.021510973005473, 30.35, 32.15]],
+        "glass": "#2a2f31",
+        "reveal": 0.12,
+        "frame": {"c": "#6f767b", "t": 0.06},
+        "h": [0.45, 0.9, 1.35]
+       },
+       {
+        "kind": "box",
+        "s": [0.0, 21.50581316760657],
+        "z": [29.400000000000002, 29.700000000000003],
+        "d": [-0.08, 0.0],
+        "skin": {"m": "paint", "c": "#646b70"}
+       }
+      ]
+     }
+    ],
+    "bottom": 29.25,
+    "parapet": {"h": 0.25, "t": 0.25, "skin": {"m": "precast", "c": "#d4d8d8"}}
+   },
+   {
+    "id": "penthouse_small",
+    "plan": [[-62.0, 40.5], [-56.0, 56.6], [-45.3, 53.0], [-51.0, 36.0]],
+    "top": 33.2,
+    "skin": {"m": "precast", "c": "#d4d8d8"},
+    "roof": {"m": "roof", "c": "#8f8e89"},
+    "confidence": "observed",
+    "basis": "cite_158/res_118 and orthophoto, lidar 33.2",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "tour panorama rectified on this face: plain grey panels",
+      "parts": [
+       {"kind": "box", "s": [4.5, 4.59], "z": [29.3, 33.1], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}},
+       {"kind": "box", "s": [9.0, 9.09], "z": [29.3, 33.1], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}},
+       {"kind": "box", "s": [13.6, 13.69], "z": [29.3, 33.1], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 0,
+      "confidence": "observed",
+      "basis": "tour panorama rectified on this face: plain grey panels behind the cooling tower",
+      "parts": [
+       {"kind": "box", "s": [3.9, 3.9899999999999998], "z": [29.3, 33.1], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}},
+       {"kind": "box", "s": [7.8, 7.89], "z": [29.3, 33.1], "d": [-0.05, 0.0], "skin": {"m": "paint", "c": "#5f6464"}}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "inferred",
+      "basis": "the same blue-grey plant room on a face no photo shows clearly: louvres and a base flashing",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[4.544687768158662, 6.744687768158663, 30.35, 32.15]],
+        "glass": "#2a2f31",
+        "reveal": 0.12,
+        "frame": {"c": "#6f767b", "t": 0.06},
+        "h": [0.45, 0.9, 1.35]
+       },
+       {
+        "kind": "box",
+        "s": [0.0, 11.289375536317324],
+        "z": [29.400000000000002, 29.700000000000003],
+        "d": [-0.08, 0.0],
+        "skin": {"m": "paint", "c": "#646b70"}
+       }
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "inferred",
+      "basis": "the same blue-grey plant room on a face no photo shows clearly: louvres and a base flashing",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[3.382535554794853, 5.582535554794854, 30.35, 32.15], [12.347606664384559, 14.547606664384558, 30.35, 32.15]],
+        "glass": "#2a2f31",
+        "reveal": 0.12,
+        "frame": {"c": "#6f767b", "t": 0.06},
+        "h": [0.45, 0.9, 1.35]
+       },
+       {
+        "kind": "box",
+        "s": [0.0, 17.930142219179412],
+        "z": [29.400000000000002, 29.700000000000003],
+        "d": [-0.08, 0.0],
+        "skin": {"m": "paint", "c": "#646b70"}
+       }
+      ]
+     }
+    ],
+    "bottom": 29.25,
+    "parapet": {"h": 0.2, "t": 0.25, "skin": {"m": "precast", "c": "#d4d8d8"}}
+   },
+   {
+    "id": "pavilion",
+    "plan": [[-56.0, 87.26], "r1", "r2", "r3", "r4", "r5", "r6", "r7"],
+    "top": 21.0,
+    "skin": {"m": "concrete", "c": "#f4ead4"},
+    "roof": {"m": "roof", "c": "#77716a"},
+    "confidence": "observed",
+    "basis": "cite_131_D_south, lidar 21.1",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "estimated",
+      "basis": "no photo: small square windows as on the east face",
+      "parts": [{"kind": "windows", "rects": [[1.6, 2.35, 16.2, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#cfd0ca", "t": 0.07}}]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "observed",
+      "basis": "cite_131 rectified: tall niche with grey door, narrow window, blue sign plate",
+      "parts": [
+       {
+        "kind": "recess",
+        "s": [3.9, 9.6],
+        "z": ["ground", 20.0],
+        "depth": 0.35,
+        "back": {"m": "concrete", "c": "#c0b9a9"},
+        "side": {"m": "concrete", "c": "#c9bea6"},
+        "parts": [{"kind": "door", "s": [4.15, 5.3], "h": 2.5, "transom": 1.45, "leaves": 1, "solid": "#8f9698", "frame": "#6f7678", "glass": "#2c3639"}]
+       },
+       {"kind": "windows", "rects": [[1.2, 2.05, 12.9, 15.6]], "glass": "#1e302b", "reveal": 0.2, "frame": {"c": "#c5c9c6", "t": 0.06}},
+       {"kind": "box", "s": [0.08, 0.8], "z": [13.6, 14.3], "d": [-0.05, 0], "skin": {"m": "gloss", "c": "#2c4a9a"}},
+       {"kind": "windows", "rects": [[10.5, 11.0, 13.0, 15.6]], "glass": "#3a4f4a", "reveal": 0.12, "frame": {"c": "#c5c9c6", "t": 0.06}}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 6,
+      "confidence": "inferred",
+      "basis": "cite_131: board-marked concrete beside the bridge; windows as on the east face",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[8.2, 8.95, 16.2, 17.45], [10.9, 11.65, 16.2, 17.45]],
+        "glass": "#2c3639",
+        "reveal": 0.2,
+        "frame": {"c": "#cfd0ca", "t": 0.07}
+       }
+      ]
+     },
+     {
+      "from": 6,
+      "to": 7,
+      "confidence": "observed",
+      "basis": "res_101zoom rectified: row of small square windows",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.7, 2.45, 16.2, 17.45], [4.4, 5.15, 16.2, 17.45], [7.1, 7.85, 16.2, 17.45], [9.8, 10.55, 16.2, 17.45], [12.5, 13.25, 16.2, 17.45]],
+        "glass": "#2c3639",
+        "reveal": 0.2,
+        "frame": {"c": "#cfd0ca", "t": 0.07}
+       }
+      ]
+     },
+     {"from": 7, "to": 0, "confidence": "estimated", "basis": "against the main block", "parts": [], "open": true},
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "estimated",
+      "basis": "no photo: small square windows as on the east face",
+      "parts": [{"kind": "windows", "rects": [[1.7, 2.45, 16.2, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#cfd0ca", "t": 0.07}}]
+     }
+    ],
+    "parapet": {"h": 0.35, "t": 0.25, "skin": {"m": "paint", "c": "#d3d3cd"}},
+    "bands": [{"z": [0.0, 12.35], "skin": {"m": "concrete", "c": "#c9bea6"}}]
+   },
+   {
+    "id": "pavilion_low",
+    "plan": ["r39", "r40", "r0", "r1", [-56.0, 87.26]],
+    "top": 16.7,
+    "skin": {"m": "concrete", "c": "#f4ead4"},
+    "roof": {"m": "roof", "c": "#77716a"},
+    "confidence": "observed",
+    "basis": "cite_131_D_south, lidar 16.6",
+    "walls": [
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "observed",
+      "basis": "cite_131 rectified: brown door in a niche and a notice board",
+      "parts": [
+       {
+        "kind": "recess",
+        "s": [3.45, 5.3],
+        "z": ["ground", 15.6],
+        "depth": 0.3,
+        "back": {"m": "concrete", "c": "#c9bea6"},
+        "parts": [{"kind": "door", "s": [3.95, 5.0], "h": 2.4, "leaves": 1, "solid": "#4a2c26", "frame": "#3a2a26"}]
+       },
+       {"kind": "box", "s": [0.8, 2.6], "z": [13.0, 14.25], "d": [-0.07, 0], "skin": {"m": "wood", "c": "#c8a878"}}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "estimated",
+      "basis": "no photo: the pavilions' small square windows",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.5, 2.25, 13.6, 14.85], [4.25, 5.0, 13.6, 14.85], [7.0, 7.75, 13.6, 14.85], [9.75, 10.5, 13.6, 14.85], [12.5, 13.25, 13.6, 14.85]],
+        "glass": "#2c3639",
+        "reveal": 0.2,
+        "frame": {"c": "#cfd0ca", "t": 0.07}
+       }
+      ]
+     },
+     {"from": 3, "to": 4, "confidence": "estimated", "basis": "against the taller pavilion", "parts": [], "open": true},
+     {"from": 4, "to": 0, "confidence": "estimated", "basis": "against the main block", "parts": [], "open": true}
+    ],
+    "parapet": {"h": 0.35, "t": 0.25, "skin": {"m": "paint", "c": "#d3d3cd"}},
+    "bands": [{"z": [0.0, 12.399999999999999], "skin": {"m": "concrete", "c": "#c9bea6"}}]
+   },
+   {
+    "id": "wing21",
+    "plan": ["r8", "r9", [-15.5, 61.0], [-20.5, 44.0], "r18", "r19", "r20"],
+    "top": 20.9,
+    "skin": {"m": "concrete", "c": "#f4ead4"},
+    "roof": {"m": "roof", "c": "#8d877c"},
+    "confidence": "observed",
+    "basis": "res_101zoom_D_east, lidar 21.0",
+    "walls": [
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "observed",
+      "basis": "res_101zoom rectified: column-framed dark glazing under a concrete fascia",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 4.9, 16.7, 19.55], [5.6, 10.9, 16.7, 19.55], [11.6, 17.3, 16.7, 19.55]],
+        "glass": "#2c3639",
+        "reveal": 0.6,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": 4
+       },
+       {"kind": "columns", "at": [0.15, 5.25, 11.25, 17.55], "w": 0.4, "t": 0.4, "d": 0.12, "z": [16.55, 19.6], "skin": {"m": "precast", "c": "#cfc6b4"}}
+      ]
+     },
+     {
+      "from": 4,
+      "to": 5,
+      "confidence": "inferred",
+      "basis": "the same column-framed glazing continued on the face toward the route",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.6, 3.8, 12.3, 15.0], [4.4, 7.6, 12.3, 15.0], [8.2, 11.4, 12.3, 15.0], [0.6, 3.8, 16.6, 19.4], [4.4, 7.6, 16.6, 19.4], [8.2, 11.4, 16.6, 19.4]],
+        "glass": "#2c3639",
+        "reveal": 0.35,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": 3
+       },
+       {
+        "kind": "columns",
+        "at": [0.3, 4.1, 7.9, 11.914958043317215],
+        "w": 0.35,
+        "t": 0.3,
+        "d": 0.05,
+        "z": ["ground", 19.6],
+        "skin": {"m": "precast", "c": "#cfc6b4"}
+       }
+      ]
+     },
+     {
+      "from": 5,
+      "to": 6,
+      "confidence": "estimated",
+      "basis": "no photo",
+      "parts": [
+       {"kind": "windows", "rects": [[1.0, 6.237458117322681, 16.6, 19.4]], "glass": "#2c3639", "reveal": 0.35, "frame": {"c": "#3a3f40", "t": 0.06}, "v": 4},
+       {"kind": "windows", "rects": [[1.0, 6.237458117322681, 12.3, 15.0]], "glass": "#2c3639", "reveal": 0.35, "frame": {"c": "#3a3f40", "t": 0.06}, "v": 4}
+      ]
+     },
+     {"from": 6, "to": 0, "confidence": "estimated", "basis": "against the main block", "parts": [], "open": true},
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "estimated",
+      "basis": "no photo: one slot window",
+      "parts": [{"kind": "windows", "rects": [[1.4, 2.2, 16.8, 19.4]], "glass": "#2c3639", "reveal": 0.3, "frame": {"c": "#3a3f40", "t": 0.06}}]
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "confidence": "estimated",
+      "basis": "above the glass pavilion roof: the same column-framed glazing",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.4, 6.096676073193122, 17.3, 19.5]],
+        "glass": "#2c3639",
+        "reveal": 0.3,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": {"pitch": 1.4}
+       }
+      ]
+     }
+    ],
+    "parapet": {"h": 0.25, "t": 0.3, "skin": {"m": "paint", "c": "#d3d3cd"}},
+    "bands": [{"z": [0.0, 12.45], "skin": {"m": "concrete", "c": "#c9bea6"}}]
+   },
+   {
+    "id": "glass_pavilion",
+    "plan": ["r16", "r17", [-20.5, 44.0], [-15.5, 61.0]],
+    "top": 16.6,
+    "skin": {"m": "precast", "c": "#b9b6ab"},
+    "roof": {"m": "roof", "c": "#c9c8c2"},
+    "confidence": "observed",
+    "basis": "res_101zoom_D_east: low dark-green glass box, white flat roof, lidar 16.7",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "res_101zoom rectified",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 18.775088698873386, 12.4, 16.15]],
+        "glass": "#2b4a3e",
+        "reveal": 0.1,
+        "frame": {"c": "#56625f", "t": 0.07},
+        "v": {"pitch": 1.25},
+        "h": [2.7],
+        "vary": 0.5
+       }
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "inferred",
+      "basis": "the same glass carried round the north side",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 14.531082504336412, 12.4, 16.15]],
+        "glass": "#2b4a3e",
+        "reveal": 0.1,
+        "frame": {"c": "#56625f", "t": 0.07},
+        "v": {"pitch": 1.25},
+        "h": [2.7],
+        "vary": 0.5
+       }
+      ]
+     },
+     {"from": 2, "to": 3, "confidence": "estimated", "basis": "against the wing", "parts": [], "open": true},
+     {
+      "from": 3,
+      "to": 0,
+      "confidence": "inferred",
+      "basis": "glass continued",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 9.571649555955457, 12.4, 16.15]],
+        "glass": "#2b4a3e",
+        "reveal": 0.1,
+        "frame": {"c": "#56625f", "t": 0.07},
+        "v": {"pitch": 1.25},
+        "h": [2.7],
+        "vary": 0.5
+       }
+      ]
+     }
+    ],
+    "parapet": {"h": 0.3, "t": 0.45, "skin": {"m": "paint", "c": "#e2e4e1"}}
+   },
+   {
+    "id": "wing20",
+    "plan": ["r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", [-15.5, 61.0]],
+    "top": 19.9,
+    "skin": {"m": "concrete", "c": "#f4ead4"},
+    "roof": {"m": "roof", "c": "#c5c3bc"},
+    "confidence": "inferred",
+    "basis": "lidar 19.9 and orthophoto roof",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "estimated",
+      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.6, 2.35, 16.2, 17.45], [4.35, 5.1, 16.2, 17.45], [7.1, 7.85, 16.2, 17.45], [9.85, 10.6, 16.2, 17.45], [12.6, 13.35, 16.2, 17.45], [15.35, 16.1, 16.2, 17.45]],
+        "glass": "#2c3639",
+        "reveal": 0.2,
+        "frame": {"c": "#cfd0ca", "t": 0.07}
+       }
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "estimated",
+      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.6, 2.35, 16.2, 17.45], [4.35, 5.1, 16.2, 17.45], [7.1, 7.85, 16.2, 17.45], [9.85, 10.6, 16.2, 17.45], [12.6, 13.35, 16.2, 17.45], [15.35, 16.1, 16.2, 17.45], [18.1, 18.85, 16.2, 17.45]],
+        "glass": "#2c3639",
+        "reveal": 0.2,
+        "frame": {"c": "#cfd0ca", "t": 0.07}
+       },
+       {"kind": "windows", "rects": [[1.5, 18.5, 12.3, 14.9]], "glass": "#2c3639", "reveal": 0.3, "frame": {"c": "#3a3f40", "t": 0.06}, "v": {"pitch": 1.4}}
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "estimated",
+      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.6, 2.35, 16.2, 17.45], [4.35, 5.1, 16.2, 17.45], [7.1, 7.85, 16.2, 17.45], [9.85, 10.6, 16.2, 17.45], [12.6, 13.35, 16.2, 17.45], [15.35, 16.1, 16.2, 17.45], [18.1, 18.85, 16.2, 17.45]],
+        "glass": "#2c3639",
+        "reveal": 0.2,
+        "frame": {"c": "#cfd0ca", "t": 0.07}
+       },
+       {
+        "kind": "windows",
+        "rects": [[1.5, 9.5, 12.3, 14.9], [11.0, 19.0, 12.3, 14.9]],
+        "glass": "#2c3639",
+        "reveal": 0.3,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": {"pitch": 1.4}
+       }
+      ]
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "confidence": "estimated",
+      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
+      "parts": [{"kind": "windows", "rects": [[0.6, 1.532416469641893, 16.2, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#cfd0ca", "t": 0.07}}]
+     },
+     {
+      "from": 4,
+      "to": 5,
+      "confidence": "estimated",
+      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
+      "parts": [{"kind": "windows", "rects": [[1.4, 2.6, 12.3, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#3a3f40", "t": 0.06}, "v": 2, "h": [2.5]}]
+     },
+     {
+      "from": 5,
+      "to": 6,
+      "confidence": "estimated",
+      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
+      "parts": []
+     },
+     {
+      "from": 6,
+      "to": 7,
+      "confidence": "estimated",
+      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
+      "parts": [{"kind": "door", "s": [0.6, 1.9], "h": 2.4, "leaves": 1, "solid": "#6f7678"}]
+     },
+     {
+      "from": 7,
+      "to": 8,
+      "confidence": "estimated",
+      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
+      "parts": [{"kind": "windows", "rects": [[0.7, 1.45, 16.2, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#cfd0ca", "t": 0.07}}]
+     },
+     {"from": 8, "to": 0, "confidence": "estimated", "basis": "against the wing", "parts": [], "open": true}
+    ],
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#d3d3cd"}},
+    "bands": [{"z": [0.0, 12.5], "skin": {"m": "concrete", "c": "#c9bea6"}}]
+   }
+  ],
+  "items": [
+   {
+    "kind": "volume",
+    "id": "unit0",
+    "centre": [-13.6, 45.0],
+    "size": [2.4, 2.0],
+    "yaw": 17,
+    "top": 17.55,
+    "bottom": 16.55,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit1",
+    "centre": [-12.6, 50.0],
+    "size": [2.6, 2.2],
+    "yaw": 17,
+    "top": 17.6,
+    "bottom": 16.55,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit2",
+    "centre": [-11.4, 55.0],
+    "size": [2.4, 2.0],
+    "yaw": 17,
+    "top": 17.55,
+    "bottom": 16.55,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit3",
+    "centre": [-13.0, 68.2],
+    "size": [13.0, 2.6],
+    "yaw": 17,
+    "top": 21.0,
+    "bottom": 19.85,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit4",
+    "centre": [-46.0, 79.0],
+    "size": [0.7, 0.7],
+    "yaw": 17,
+    "top": 29.9,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit5",
+    "centre": [-32.5, 75.8],
+    "size": [0.9, 0.9],
+    "yaw": 17,
+    "top": 30.0,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit6",
+    "centre": [-47.6, 32.6],
+    "size": [0.7, 0.7],
+    "yaw": 17,
+    "top": 30.0,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit7",
+    "centre": [-44.0, 31.8],
+    "size": [0.7, 0.7],
+    "yaw": 17,
+    "top": 30.0,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit8",
+    "centre": [-59.8, 31.8],
+    "size": [3.2, 1.4],
+    "yaw": 17,
+    "top": 30.0,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit9",
+    "centre": [-59.1, 34.0],
+    "size": [3.2, 1.4],
+    "yaw": 17,
+    "top": 30.0,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit10",
+    "centre": [-58.4, 36.2],
+    "size": [3.2, 1.4],
+    "yaw": 17,
+    "top": 30.0,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit11",
+    "centre": [-64.0, 48.0],
+    "size": [2.6, 3.2],
+    "yaw": 17,
+    "top": 30.2,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit12",
+    "centre": [-70.0, 38.0],
+    "size": [0.5, 16.0],
+    "yaw": 17,
+    "top": 29.9,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit13",
+    "centre": [-41.0, 82.0],
+    "size": [1.0, 1.0],
+    "yaw": 17,
+    "top": 29.9,
+    "bottom": 29.25,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit14",
+    "centre": [-67.0, 68.0],
+    "size": [3.0, 2.0],
+    "yaw": 17,
+    "top": 35.5,
+    "bottom": 34.45,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit15",
+    "centre": [-55.0, 46.0],
+    "size": [2.4, 1.8],
+    "yaw": 17,
+    "top": 34.2,
+    "bottom": 33.15,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit16",
+    "centre": [-45.0, 22.0],
+    "size": [2.4, 2.0],
+    "yaw": 17,
+    "top": 35.5,
+    "bottom": 34.45,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit17",
+    "centre": [-45.0, 97.0],
+    "size": [1.6, 1.4],
+    "yaw": 17,
+    "top": 21.8,
+    "bottom": 20.95,
+    "skin": {"m": "panel", "c": "#d3d5d2"},
+    "roof": {"m": "panel", "c": "#dfe0dd"}
+   },
+   {
+    "kind": "volume",
+    "id": "leg0",
+    "centre": [-73.76, 30.24],
+    "size": [0.16, 0.16],
+    "yaw": 17,
+    "top": 31.35,
+    "bottom": 29.25,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "leg1",
+    "centre": [-72.59, 34.06],
+    "size": [0.16, 0.16],
+    "yaw": 17,
+    "top": 31.35,
+    "bottom": 29.25,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "leg2",
+    "centre": [-70.98, 29.39],
+    "size": [0.16, 0.16],
+    "yaw": 17,
+    "top": 31.35,
+    "bottom": 29.25,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "leg3",
+    "centre": [-69.82, 33.21],
+    "size": [0.16, 0.16],
+    "yaw": 17,
+    "top": 31.35,
+    "bottom": 29.25,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "leg4",
+    "centre": [-68.21, 28.54],
+    "size": [0.16, 0.16],
+    "yaw": 17,
+    "top": 31.35,
+    "bottom": 29.25,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "leg5",
+    "centre": [-67.04, 32.36],
+    "size": [0.16, 0.16],
+    "yaw": 17,
+    "top": 31.35,
+    "bottom": 29.25,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "beam0",
+    "centre": [-70.98, 29.39],
+    "size": [6.0, 0.14],
+    "yaw": 17,
+    "top": 30.62,
+    "bottom": 30.5,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "beam1",
+    "centre": [-69.82, 33.21],
+    "size": [6.0, 0.14],
+    "yaw": 17,
+    "top": 30.62,
+    "bottom": 30.5,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "deck",
+    "centre": [-70.4, 31.3],
+    "size": [6.0, 4.3],
+    "yaw": 17,
+    "top": 31.6,
+    "bottom": 31.35,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "casing",
+    "centre": [-70.11, 31.21],
+    "size": [3.6, 3.4],
+    "yaw": 17,
+    "top": 35.4,
+    "bottom": 31.6,
+    "skin": {"m": "precast", "c": "#dcdfde"},
+    "roof": {"m": "precast", "c": "#dcdfde"}
+   },
+   {
+    "kind": "volume",
+    "id": "fan0",
+    "centre": [-72.11, 30.93],
+    "size": [0.12, 1.45],
+    "yaw": 17,
+    "top": 33.9,
+    "bottom": 32.0,
+    "skin": {"m": "paint", "c": "#141617"},
+    "roof": {"m": "paint", "c": "#141617"}
+   },
+   {
+    "kind": "volume",
+    "id": "post0",
+    "centre": [-72.58, 30.15],
+    "size": [0.14, 0.14],
+    "yaw": 17,
+    "top": 35.4,
+    "bottom": 31.6,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "fan1",
+    "centre": [-71.61, 32.56],
+    "size": [0.12, 1.45],
+    "yaw": 17,
+    "top": 33.9,
+    "bottom": 32.0,
+    "skin": {"m": "paint", "c": "#141617"},
+    "roof": {"m": "paint", "c": "#141617"}
+   },
+   {
+    "kind": "volume",
+    "id": "post1",
+    "centre": [-71.56, 33.48],
+    "size": [0.14, 0.14],
+    "yaw": 17,
+    "top": 35.4,
+    "bottom": 31.6,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {
+    "kind": "volume",
+    "id": "post2",
+    "centre": [-72.07, 31.81],
+    "size": [0.14, 0.14],
+    "yaw": 17,
+    "top": 35.4,
+    "bottom": 31.6,
+    "skin": {"m": "paint", "c": "#dfe2e0"},
+    "roof": {"m": "paint", "c": "#dfe2e0"}
+   },
+   {"kind": "cylinder", "centre": [-87.6, 38.3], "r": 0.42, "z": [16.4, 30.3], "sides": 8, "skin": {"m": "paint", "c": "#2e2a26"}}
+  ]
+ }
+}

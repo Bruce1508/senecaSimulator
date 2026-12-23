@@ -1,5 +1,6 @@
 import {
   ACESFilmicToneMapping,
+  BackSide,
   BasicShadowMap,
   BufferGeometry,
   Color,
@@ -16,6 +17,7 @@ import {
   MathUtils,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   MeshStandardMaterial,
   type Object3D,
@@ -52,6 +54,12 @@ export const SHADOW_STEP_TEXELS = 160;
 const ANISOTROPY = 8;
 const SKY_FACE_PX = 256;
 const HORIZON = new Color(0xc4d3e2);
+/** Seen in glass: sunlit paving and grass, and trees and neighbouring buildings up to about 8° above the horizon. */
+const GROUND_MIRRORED = new Color(0.2, 0.2, 0.17);
+const TREES_MIRRORED = new Color(0.07, 0.085, 0.06);
+const TREELINE_M = 110;
+/** The sky model's radiance against the light the scene's lamps give, so mirrored sky is as bright as the scene. */
+const MIRROR_INTENSITY = 0.4;
 
 const across = new Vector3(0, 1, 0).cross(SUN).normalize();
 const along = SUN.clone().cross(across);
@@ -82,12 +90,31 @@ function skyCube(renderer: WebGLRenderer) {
   return target.texture;
 }
 
-/** The sky cube prefiltered for reflections (roughness-blurred), so glass and metal mirror the sky the scene draws. */
-function skyReflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
+/**
+ * What glass and metal mirror, prefiltered by roughness: the drawn sky above a treeline and the ground. The sky model is
+ * bright below its horizon too, and a wall seen from the ground mirrors mostly what stands near the horizon.
+ */
+function reflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
+  const scene = new SkyScene();
+  scene.background = sky;
+  const ground = new Mesh(
+    new CylinderGeometry(900, 0, 200, 32, 1, true),
+    new MeshBasicMaterial({ color: GROUND_MIRRORED, side: BackSide }),
+  );
+  ground.position.y = -100;
+  const trees = new Mesh(
+    new CylinderGeometry(800, 800, 2 * TREELINE_M, 48, 1, true),
+    new MeshBasicMaterial({ color: TREES_MIRRORED, side: BackSide }),
+  );
+  scene.add(ground, trees);
   const pmrem = new PMREMGenerator(renderer);
-  const reflections = pmrem.fromCubemap(sky).texture;
+  const target = pmrem.fromScene(scene, 0, 1, 20_000);
   pmrem.dispose();
-  return reflections;
+  for (const mesh of [ground, trees]) {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+  return target.texture;
 }
 
 /**
@@ -106,7 +133,10 @@ export function prepareMeshes(render: Object3D, sky?: Texture): void {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
       if (!(material instanceof MeshStandardMaterial)) continue;
-      if (material.metalness > 0 && sky !== undefined) material.envMap = sky;
+      if (material.metalness > 0 && sky !== undefined) {
+        material.envMap = sky;
+        material.envMapIntensity = MIRROR_INTENSITY;
+      }
       if (material.map !== null) material.map.anisotropy = ANISOTROPY;
     }
   });
@@ -343,7 +373,7 @@ export function environment(
   scene.background = sky;
   scene.fog = new Fog(HORIZON, 120, 900);
 
-  const sun = new DirectionalLight(0xfff1dc, 3.2);
+  const sun = new DirectionalLight(0xfff1dc, 2.9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP_PX, SHADOW_MAP_PX);
   const half = SHADOW_BOX_M / 2;
@@ -359,8 +389,8 @@ export function environment(
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
 
-  prepareMeshes(render, skyReflections(renderer, sky));
-  scene.add(new HemisphereLight(0xdbe7f5, 0x7a6e58, 1.6), sun, sun.target);
+  prepareMeshes(render, reflections(renderer, sky));
+  scene.add(new HemisphereLight(0xe4eaf0, 0x9a8f7c, 2.5), sun, sun.target);
   if (trees !== undefined) scene.add(forest(trees));
   if (shrubs !== undefined) scene.add(shrubbery(shrubs));
   return { follow: shadowFollower(sun, renderer.shadowMap) };
