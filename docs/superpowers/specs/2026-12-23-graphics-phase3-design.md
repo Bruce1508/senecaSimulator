@@ -135,9 +135,9 @@ The scene is static and plants cast shadows without wind, so the far shadow need
 | Shade has direction | in shade, at equal albedo, a surface facing up is brighter than one facing down, and a wall facing the sun's side of the sky is brighter than one facing away | E2E pixel test on a small test page |
 | Sky clipping | ≤ 1 % of sky pixels with all channels ≥ 250, sun disc excluded | E2E test page, eight views of the sky alone |
 | Fog meets sky | a surface beyond the fog's end (900 m) and the sky 2–4° above the horizon behind it differ by ≤ 8 of 255 per channel, towards and away from the sun | E2E pixel test with a wall at 1,000 m on the test page |
-| GPU cost | p50 at each stop ≤ 3.0 baseline + 1.5 ms (target) | `npm run perf`, M4 Pro |
+| GPU cost | p50 at each stop ≤ 3.0 baseline + 1.5 ms (target), old and new timed back to back | `npm run perf`, M4 Pro |
 | Calls, triangles | ≤ 150, ≤ 60 shadow, ≤ 1.5 M | same; the load frame draws both maps and is reported apart |
-| GPU memory | ≤ 256 MiB, full sum | same; computed ≈ 260 MB ([plan](../plans/2026-12-23-graphics-3.0-3A.md), Task 14) |
+| GPU memory | ≤ 256 MiB, full sum | same; computed ≈ 258 MB ([plan](../plans/2026-12-23-graphics-3.0-3A.md), Task 14) |
 | Time to playable | ≤ 3.0 result + 0.3 s, and ≤ 5 s | existing throttled test |
 | Look | approved | owner, before/after shots |
 

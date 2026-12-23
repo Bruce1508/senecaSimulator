@@ -183,8 +183,8 @@ function view(
       console.warn("pointer lock refused:", error),
     );
   canvas.addEventListener("click", (e) => {
-    // A replay walks only from the spawn: a click must neither take the lock nor restart it elsewhere.
-    if (recording !== undefined) return;
+    // A replay walks only from the spawn, and a measured camera stays put: a click must neither take the lock nor move them.
+    if (recording !== undefined || perf !== undefined) return;
     if (walk !== undefined) {
       if (document.pointerLockElement !== canvas) lock();
       return;
