@@ -1,4 +1,5 @@
 import { Group } from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshBVH, StaticGeometryGenerator } from "three-mesh-bvh";
 import { type Asset, INSTANCE_FIELDS, isManifest, type Manifest } from "./contracts";
@@ -60,7 +61,7 @@ export async function loadWorld(base: URL): Promise<World> {
     }
     return data;
   };
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const load = (assets: readonly Asset[]) =>
     Promise.all(
       assets.map(

@@ -28,7 +28,7 @@ See [DATA_PIPELINE.md](DATA_PIPELINE.md). It promotes the validated research cod
 See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per world version, with semver `schema`. The loader refuses an unknown major version.
 
 ## 4. Scene management and loading
-- One `World` module (`web/src/world.ts`, M6): it fetches the manifest, refuses one `isManifest` rejects, checks each GLB's size and sha256 against it, and loads them with `GLTFLoader`. It refuses a manifest with no render or no collision asset. `MeshoptDecoder` (it ships with three) joins when stage 11 compresses the GLBs (D-17). It builds one `MeshBVH` over the collision GLB (`StaticGeometryGenerator`, positions only; timed as the `bvh` measure, M8).
+- One `World` module (`web/src/world.ts`, M6): it fetches the manifest, refuses one `isManifest` rejects, checks each GLB's size and sha256 against it, and loads them with `GLTFLoader`. It refuses a manifest with no render or no collision asset. Its `MeshoptDecoder` (it ships with three) decodes the packed render GLBs (stage 11, D-32). It builds one `MeshBVH` over the collision GLB (`StaticGeometryGenerator`, positions only; timed as the `bvh` measure, M8).
 - Scenes are plain functions (`loadSlice()`), not a scene graph framework. There are two states, `loading` and `playing`; the completion card is an overlay.
 - No streaming in milestone 1: the slice is one load, under 15 MB compressed.
 
@@ -108,7 +108,7 @@ What was removed or deferred, and why:
 - **Streaming and tiling:** the slice is a single load. The contract reserves `tiles[]`; no loader code until needed.
 - **KTX2/Basis textures:** textures are small PNGs generated at bake or load time, plus the surroundings' photo. Add KTX2 when texture memory passes 50 % of budget.
 - **Codegen for contracts:** a hand-written TS type plus a JSON Schema are tested against the same fixture.
-- **A separate Node bake service:** the pipeline writes GLB from Python, and `gltf-transform meshopt` is the only Node step.
+- **A separate Node bake service:** the pipeline writes GLB from Python, and packing them (`experiments/pack.mjs`, glTF-Transform) is the only Node step that changes a shipped file.
 
 Unsupported assumptions to watch:
 - Passage clearance is 3.0 m (E): lidar can't see under roofs.
