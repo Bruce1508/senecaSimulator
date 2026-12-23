@@ -365,12 +365,14 @@ def door(b, path, p, jamb):
 
 
 def recess(b, path, p, jamb):
-    """A niche: the wall set back `depth` between s and z, its own skin and parts on the back wall (same s and z as the wall)."""
+    """A niche: the wall set back `depth` between s and z, its own skin and parts on the back wall (same s and z as the wall). sides: which ends are
+    closed ("lr"); one that runs on round the joint with the next wall leaves that end out."""
     (s0, s1), depth = p["s"], p["depth"]
     z0, z1 = b.level(p["z"][0], path, s0, s1) - (0.5 if p["z"][0] == "ground" else 0.0), b.level(p["z"][1], path, s0, s1)
     side = skin_of(p.get("side"), jamb)
-    b.cheek(path, s0, 0, depth, z0, z1, 1, side, 0.8)
-    b.cheek(path, s1, 0, depth, z0, z1, -1, side, 0.8)
+    for end, s, facing in (("l", s0, 1), ("r", s1, -1)):
+        if end in p.get("sides", "lr"):
+            b.cheek(path, s, 0, depth, z0, z1, facing, side, 0.8)
     b.shelf(path, s0, s1, 0, depth, z1, False, side, 0.6)
     b.shelf(path, s0, s1, 0, depth, z0, True, side, 0.9)
     ends = [path.at(s0, depth, path.segment(s0 + 1e-6)), path.at(s1, depth, path.segment(s1 - 1e-6))]

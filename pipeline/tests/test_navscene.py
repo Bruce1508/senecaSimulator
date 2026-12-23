@@ -90,3 +90,10 @@ def test_passages_closed_to_the_public_are_never_carved():
     assert navscene.carves("2", {"highway": "footway"}, "tagged+inferred", {"2"})
     assert not navscene.carves("2", {"highway": "footway"}, "tagged", {"2"}), "inferred passages need the tagged+inferred variant"
     assert not navscene.carves("1", tunnel, "none", set())
+
+
+def test_a_passage_drawn_from_wall_to_wall_opens_a_slanted_wall_for_its_full_width():
+    """OSM ends a building_passage way on the wall: a corridor ending there too left a wedge of a slanted wall standing across the mouth."""
+    slanted = Polygon([(0, 0), (10, 5), (10, 15), (0, 10)])
+    corridor = navscene.corridors(slanted, [(LineString([(4, 2), (4, 12)]), {"width": "2"})], 3.0)
+    assert slanted.intersection(corridor).area == pytest.approx(20), "2 m wide from wall to wall"

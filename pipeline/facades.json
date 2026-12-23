@@ -147,8 +147,26 @@
         "basis": "The CITE tour panorama shows open paving under the first 21 m from D and two posts; the last 13 m and the third post are inferred from the spacing. Underside about +-0.3 m."
       }
     },
+    "662498842": {
+      "label": "B, the canopy to its north door",
+      "raised": {
+        "underside_y": 19.3,
+        "post_m": 0.25,
+        "plan": [[-111.2, 27.47], [-117.0, 9.0], [-123.6, 11.2], [-118.2, 27.47]],
+        "posts": [[-117.72, 12.17], [-116.34, 16.56], [-114.97, 20.95], [-113.6, 25.34], [-121.76, 12.99], [-120.44, 17.19], [-119.13, 21.39], [-117.82, 25.59]],
+        "estimated": true,
+        "basis": "Slim posts in the tour panorama Aerial View of Building A; their number and spacing about +-1 m. Roof at the lidar's 19.9, underside about +-0.2 m."
+      }
+    },
+    "703666023": {
+      "label": "D, black chimney beside its west side",
+      "stacks": [{"at": [-87.6, 38.3], "width_m": 0.76, "top_y": 30.3}],
+      "estimated": true,
+      "basis": "Black stack standing in the court between B and D in the tour panoramas; position and width about +-0.5 m."
+    },
     "703666020": {
-      "label": "CITE (K), covered walkway along the south wall",
+      "label": "CITE (K), covered walkway along the south wall and the red K pylon in the plaza",
+      "stacks": [{"at": [-20.5, 188.5], "width_m": 1.1, "top_y": 21.2}],
       "wall": {
         "vertices": [
           8,

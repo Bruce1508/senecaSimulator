@@ -455,7 +455,7 @@
     "plan": [[-26.638, 146.59], [-18.98, 171.261], [81.81, 140.546], [74.152, 115.875]],
     "top": 44.3,
     "bottom": 37.25,
-    "skin": {"m": "seam", "c": "#d2d6d8"},
+    "skin": {"m": "panel", "c": "#b9c0c5"},
     "roof": {"m": "roof", "c": "#f4f4f1"},
     "parapet": {"h": 0.2, "t": 0.3, "skin": {"m": "paint", "c": "#eceeed"}},
     "confidence": "observed",
@@ -669,25 +669,25 @@
     "kind": "decal",
     "plan": [[54.999, 121.098], [51.995, 111.455], [72.547, 105.143], [75.551, 114.786]],
     "z": 37.34,
-    "skin": {"m": "sedum", "c": "#f0c8b4"}
+    "skin": {"m": "sedum", "c": "#b89a8a"}
    },
    {
     "kind": "decal",
     "plan": [[17.526, 132.605], [14.521, 122.962], [33.832, 117.032], [36.836, 126.675]],
     "z": 37.34,
-    "skin": {"m": "sedum", "c": "#f0c8b4"}
+    "skin": {"m": "sedum", "c": "#b89a8a"}
    },
    {
     "kind": "decal",
     "plan": [[-28.468, 146.728], [-31.472, 137.085], [-3.928, 128.627], [-0.924, 138.27]],
     "z": 37.34,
-    "skin": {"m": "sedum", "c": "#f0c8b4"}
+    "skin": {"m": "sedum", "c": "#b89a8a"}
    },
    {
     "kind": "decal",
     "plan": [[45.247, 164.651], [87.112, 151.893], [83.525, 140.337], [41.66, 153.095]],
     "z": 37.34,
-    "skin": {"m": "sedum", "c": "#f0c8b4"}
+    "skin": {"m": "sedum", "c": "#b89a8a"}
    },
    {
     "kind": "decal",
@@ -751,7 +751,28 @@
    {"kind": "cylinder", "centre": [19.617, 139.427], "r": 0.22, "z": [44.25, 46.0], "sides": 7, "skin": {"m": "paint", "c": "#c5c9ca"}},
    {"kind": "cylinder", "centre": [6.077, 143.031], "r": 0.22, "z": [44.25, 46.0], "sides": 7, "skin": {"m": "paint", "c": "#c5c9ca"}},
    {"kind": "cylinder", "centre": [31.608, 134.205], "r": 0.22, "z": [44.25, 46.0], "sides": 7, "skin": {"m": "paint", "c": "#c5c9ca"}},
-   {"kind": "cylinder", "centre": [38.992, 144.499], "r": 0.22, "z": [44.25, 46.0], "sides": 7, "skin": {"m": "paint", "c": "#c5c9ca"}}
+   {"kind": "cylinder", "centre": [38.992, 144.499], "r": 0.22, "z": [44.25, 46.0], "sides": 7, "skin": {"m": "paint", "c": "#c5c9ca"}},
+   {
+    "kind": "volume",
+    "id": "pylon",
+    "centre": [-20.5, 188.5],
+    "size": [1.2, 1.2],
+    "yaw": 17,
+    "bottom": 16.4,
+    "top": 19.9,
+    "skin": {"m": "panel", "c": "#9a9fa2"},
+    "roof": {"m": "paint", "c": "#9a9fa2"}
+   },
+   {
+    "kind": "cube",
+    "centre": [-20.5, 188.5],
+    "size": 1.4,
+    "z": 19.85,
+    "yaw": 17,
+    "letter": "K",
+    "skin": {"m": "paint", "c": "#d22b25"},
+    "ink": {"m": "paint", "c": "#ffffff"}
+   }
   ]
  }
 }

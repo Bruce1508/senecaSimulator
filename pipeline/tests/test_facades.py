@@ -164,9 +164,7 @@ def baked(tmp_path, entry):
 
 def checks_of(tmp_path, entry, *, footprints=("1",), solid=None, roof=20.0):
     ring = shapely.Polygon(entry[1])
-    return facades.check(
-        baked(tmp_path, entry), {"1": entry}, [], dict.fromkeys(footprints), solid or ring, shapely.box(-50, -50, 90, 80), flat(0.0), flat(roof)
-    )
+    return facades.check(baked(tmp_path, entry), {"1": entry}, dict.fromkeys(footprints), solid or ring, shapely.box(-50, -50, 90, 80), flat(0.0), flat(roof))
 
 
 def failing(checks):
@@ -193,6 +191,23 @@ def test_a_blank_wall_fails_unless_its_spec_says_it_is_plain(tmp_path):
     entry, ring = block()
     entry["volumes"][0]["walls"].pop()
     assert [r["wall"] for r in checks_of(tmp_path, (entry, ring))["surfaces"]["rows"]] == ["3-0"], "a side nobody described counts too"
+
+
+def test_a_wall_that_is_not_in_the_written_file_fails_whatever_its_spec_says(tmp_path):
+    """Every check passed with all walls marked open, because none looked at the triangles: a player would stand before an invisible wall."""
+    entry, ring = block()
+    entry["volumes"][0]["walls"] = [{"from": 0, "to": 0, "open": True, "confidence": "observed", "basis": "test"}]
+    checks = checks_of(tmp_path, (entry, ring))
+    assert failing(checks) == ["surfaces", "walls"]
+    assert {r["what"] for r in checks["walls"]["rows"]} == {"solid, not drawn"} and all("undrawn_m2" in r for r in checks["surfaces"]["rows"])
+
+
+def test_a_post_that_is_solid_but_not_drawn_or_drawn_but_not_solid_fails(tmp_path):
+    entry, ring = block()
+    post = shapely.box(-5.2, 9.8, -4.8, 10.2)
+    assert failing(checks_of(tmp_path, block(), solid=shapely.union(shapely.Polygon(ring), post))) == ["walls"], "an invisible post"
+    entry["items"] = [{"kind": "cylinder", "centre": [-3.0, 10.0], "r": 0.2, "z": [-1.0, 3.0], "skin": {"m": "paint"}}]
+    assert failing(checks_of(tmp_path, (entry, ring))) == ["walls"], "a post one walks through"
 
 
 def test_the_repository_describes_every_building_of_the_slice_once():
@@ -281,13 +296,18 @@ def test_a_raised_bridge_is_open_underneath_and_its_posts_are_solid():
     s = {"raised": {"underside_y": 180.0 - frame.ORIGIN_H, "post_m": 0.45, "posts": [[float(x), float(z)]]}}
     rows = [("bld:1", buildings.raised(FOOT, s))]
     b = buildings.building(FOOT, dtm, dsm, T, spec=s)
-    check = collision.check_raised(b["pos"], b["tri"], rows, ground, AGENT["player"])
+    posts = shapely.union_all(rows[0][1]["posts"])
+    check = collision.check_raised(b["pos"], b["tri"], rows, posts, ground, AGENT["player"])
     assert check["pass"] and check["rows"][0]["samples"] > 100, check
     solid = buildings.building(FOOT, dtm, dsm, T)
-    assert not collision.check_raised(solid["pos"], solid["tri"], rows, ground, AGENT["player"])["pass"], "a footprint solid to the ground fails"
+    assert not collision.check_raised(solid["pos"], solid["tri"], rows, posts, ground, AGENT["player"])["pass"], "a footprint solid to the ground fails"
+    for x in (4.1, 0.0):
+        block = buildings.prism(shapely.box(E0 + x, N0 - 9.0, E0 + x + 0.6, N0 - 7.0), 170.0, 180.0)
+        pos, tri = buildings.merge([(b["pos"], b["tri"]), block])
+        assert collision.check_raised(pos, tri, rows, posts, ground, AGENT["player"])["rows"][0]["beside_blocked"], f"a wall under the bridge at {x} m"
     bare = {"raised": {**s["raised"], "posts": []}}
     empty = buildings.building(FOOT, dtm, dsm, T, spec=bare)
-    assert not collision.check_raised(empty["pos"], empty["tri"], rows, ground, AGENT["player"])["pass"], "a drawn post one can walk through fails"
+    assert not collision.check_raised(empty["pos"], empty["tri"], rows, posts, ground, AGENT["player"])["pass"], "a drawn post one can walk through fails"
     with pytest.raises(ValueError, match="footprint changed"):
         buildings.raised(FOOT, {"raised": {**s["raised"], "posts": [[999.0, 999.0]]}})
 

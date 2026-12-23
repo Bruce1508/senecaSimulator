@@ -6,8 +6,9 @@ Reads terrain.glb and buildings.glb from out_dir (both must record the bake inpu
 massing) and one exteriors/<building>.json per building, written in the grammar of exterior.py. facades.glb takes the place of buildings.glb on screen;
 buildings.glb stays the source of collision.glb and of the lidar checks. The exteriors cover each building's whole OSM footprint, also where it leaves
 the slice, so no cut face shows. One node per material holds every building; textures are generated here, deterministically, and embedded.
-The checks tie the drawing to what is measured: every footprint in the slice has an exterior, what stands at a walker's height is what collision.glb
-blocks, every flat roof is at the lidar's height, nothing reaches further than an eave outside its footprint, and the budgets hold.
+The checks tie the drawing to what is measured: every footprint in the slice has an exterior, what the written file shows at a walker's height is what
+collision.glb blocks, no exposed wall is blank or missing, every flat roof is at the lidar's height, nothing reaches further than an eave outside its
+footprint, and the budgets hold.
 The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
 """
 
@@ -40,7 +41,11 @@ GRID_M = np.array([0.01, 0.01, 0.01])
 BUDGET = {"nodes": 16, "triangles": 120_000, "bytes": 4_500_000}
 # A wall at a walker's height may differ from the collision wall by this much, a flat roof from the lidar as in buildings.G2, an eave from the footprint.
 WALK_TOL_M = 0.35
-WALK_BAND_M = (0.5, 1.75)
+# A door may stand this far back in a wall that is solid at its face; the heights are a walker's shins and chest (a low eave may pass over the head).
+NICHE_M = 0.6
+WALK_M = (0.6, 1.0)
+# How deep an opening in a wall may go before something must be drawn behind it: CITE's walkway and terraces.
+DEEP_M = 8.0
 # Plain wall one glance takes for a placeholder.
 BLANK_M2 = 25.0
 EAVE_M = 4.0
@@ -146,26 +151,46 @@ def nodes_of(b, materials, textures, inputs):
     return out
 
 
-def check_walls(entries, columns, solids, area, ground):
-    """What the exteriors draw at a walker's height inside the slice, against what collision.glb blocks (both world x, z): the pieces that differ by more
-    than WALK_TOL_M."""
-    lo, hi = WALK_BAND_M
-    drawn = list(columns)
-    for spec, ring in entries.values():
-        for v, plan in plans(spec, ring):
-            c = np.asarray(plan.exterior.coords)
-            y = float(np.median(ground(c[:, 0], c[:, 1])))
-            if v["top"] > y + lo and (v.get("bottom", "ground") == "ground" or v["bottom"] < y + hi):
-                drawn.append(plan)
+def soup(data):
+    """All triangles of the nodes glb.read gives, (n, 3, 3) world."""
+    return np.concatenate([p[t].astype("float64") for _, p, t, _ in data])
+
+
+def strikes(v, p0, p1):
+    """For each world segment p0[i] -> p1[i] whether it crosses one of the triangles v."""
+    return collision.hits(v.reshape(-1, 3), np.arange(3 * len(v)).reshape(-1, 3), p0, p1)
+
+
+def level(xz, y):
+    return np.stack([xz[:, 0], y, xz[:, 1]], 1)
+
+
+def check_walls(v, solids, area, ground):
+    """The triangles v of facades.glb at a walker's body heights inside the slice, against the plan collision.glb blocks (world x, z). Every 0.5 m along a
+    solid's edge something must be drawn from WALK_TOL_M in front of it to NICHE_M behind, and nothing may be drawn more than WALK_TOL_M in front."""
     inner = area.buffer(-1.0)
-    drawn = shapely.union_all(drawn).intersection(inner)
-    solids = solids.intersection(inner)
+    grown = solids.buffer(WALK_TOL_M, join_style="mitre")
+    edge, out = collision.across(solids.boundary.intersection(inner), 0.5)
+    clear = (
+        shapely.distance(shapely.points(edge), shapely.multipoints(shapely.get_coordinates(solids))) > 0.1
+    )  # a corner faces two ways, and is drawn to the dm
+    edge, out = edge[clear], out[clear]
+    out = np.where(shapely.contains_xy(solids, *(edge + 0.02 * out).T)[:, None], -out, out)
+    y = ground(*edge.T)
+    normal = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
+    middle = v.mean(1)
+    rise = ground(middle[:, 0], middle[:, 2])
     rows = []
-    for kind, g in (("drawn, not solid", drawn.difference(solids)), ("solid, not drawn", solids.difference(drawn))):
-        for p in shapely.get_parts(g.buffer(-WALK_TOL_M / 2, join_style="mitre")):
-            if p.area > 0.02:
-                rows.append({"what": kind, "at": [round(p.centroid.x, 1), round(p.centroid.y, 1)], "area_m2": round(p.area, 1)})
-    return {"tolerance_m": WALK_TOL_M, "rows": rows, "pass": bool(entries) and not rows}
+    for h in WALK_M:
+        bare = ~strikes(v, level(edge + WALK_TOL_M * out, y + h), level(edge - NICHE_M * out, y + h))
+        rows += [{"what": "solid, not drawn", "at": np.round(p, 1).tolist(), "height_m": h} for p in edge[bare]]
+        r = v[:, :, 1] - (rise + h)[:, None]
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            cut = (r[:, a] * r[:, b] < 0) & (np.abs(normal).sum(1) > 0)
+            q = v[cut, a] + (v[cut, b] - v[cut, a]) * (r[cut, a] / (r[cut, a] - r[cut, b]))[:, None]
+            stray = shapely.contains_xy(inner, q[:, 0], q[:, 2]) & ~shapely.contains_xy(grown, q[:, 0], q[:, 2])
+            rows += [{"what": "drawn, not solid", "at": np.round(p[[0, 2]], 1).tolist(), "height_m": h} for p in q[stray]]
+    return {"tolerance_m": WALK_TOL_M, "samples": len(edge), "rows": rows, "pass": len(edge) > 0 and not rows}
 
 
 def check_roofs(entries, dsm_at, area):
@@ -203,45 +228,52 @@ def check_roofs(entries, dsm_at, area):
     return {"flat_roofs": len(flat), "max_abs_error_m": max(flat, default=None), "threshold_m": limit, "rows": rows, "pass": bool(flat) and max(flat) <= limit}
 
 
-def check_surfaces(entries, area, ground):
+def check_surfaces(entries, v, area, ground):
     """The exposed walls inside the slice (world x, z) that nothing is drawn on: over BLANK_M2 of plain skin fails unless the wall's `plain` says what shows
-    that it really is plain. Exposed is above the ground and above any volume that stands against the wall."""
+    that it really is plain. So does as much wall behind which facades.glb (its triangles v) shows no front face within DEEP_M: a hole, whatever the spec
+    says. Exposed is above the ground and above any volume that stands against the wall."""
+    faces = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])[:, [0, 2]]
     solid = [(v, plan) for spec, ring in entries.values() for v, plan in plans(spec, ring)]
     rows = []
     for key, (spec, ring) in entries.items():
-        for v in spec["volumes"]:
-            pts = exterior.plan_of(v["plan"], ring) if "plan" in v else exterior.rectangle(v)
+        for volume in spec["volumes"]:
+            pts = exterior.plan_of(volume["plan"], ring) if "plan" in volume else exterior.rectangle(volume)
             n = len(pts)
-            walls = v.get("walls", [])
-            edges = {(w["from"] + k) % n: w for w in walls for k in range((w["to"] - w["from"]) % n or n)}
-            bare = collections.defaultdict(float)
+            edges = {(w["from"] + k) % n: w for w in volume.get("walls", []) for k in range((w["to"] - w["from"]) % n or n)}
+            bare, holes = collections.Counter(), collections.Counter()
             for i in range(n):
                 w = edges.get(i, {})
-                if w.get("parts") or w.get("open") or w.get("plain"):
-                    continue
+                name = f"{w['from']}-{w['to']}" if w else f"{i}-{(i + 1) % n}"
                 path = exterior.Path([pts[i], pts[(i + 1) % n]])
+                rays = []
                 for s in np.arange(0.25, path.length, 0.5):
                     q = shapely.Point(*path.at(s, -0.3))
                     if area.contains(q):
-                        low = max([float(ground(q.x, q.y)[0]), *(o["top"] for o, plan in solid if o is not v and plan.contains(q))])
-                        low = max(low, v["bottom"]) if v.get("bottom", "ground") != "ground" else low
-                        bare[f"{w['from']}-{w['to']}" if w else f"{i}-{(i + 1) % n}"] += 0.5 * max(0.0, v["top"] - low)
-            rows += [{"building": key, "volume": v["id"], "wall": k, "blank_m2": round(m2, 1)} for k, m2 in bare.items() if m2 > BLANK_M2]
+                        low = max([float(ground(q.x, q.y)[0]), *(o["top"] for o, plan in solid if o is not volume and plan.contains(q))])
+                        low = max(low, volume["bottom"]) if volume.get("bottom", "ground") != "ground" else low
+                        if not (w.get("parts") or w.get("open") or w.get("plain")):
+                            bare[name] += 0.5 * max(0.0, volume["top"] - low)
+                        rays += [(q.x, y, q.y) for y in np.arange(low + 0.25, volume["top"], 0.5)]
+                if rays:
+                    front, inward = np.array(rays), np.array([-path.n[0][0], 0.0, -path.n[0][1]]) * DEEP_M
+                    holes[name] += 0.25 * int((~strikes(v[faces @ path.n[0] > 0], front, front + inward)).sum())
+            for what, found in (("blank_m2", bare), ("undrawn_m2", holes)):
+                rows += [{"building": key, "volume": volume["id"], "wall": k, what: round(m2, 1)} for k, m2 in found.items() if m2 > BLANK_M2]
     return {"limit_m2": BLANK_M2, "rows": rows, "pass": bool(entries) and not rows}
 
 
-def check(path, entries, columns, footprints, solids, area, ground, dsm_at):
+def check(path, entries, footprints, solids, area, ground, dsm_at):
     """facades.glb read back and its specs, against the footprints {id: EPSG:2952 polygon} in the slice, the collision solids and the lidar."""
     data = glb.read(path)
-    pos = np.concatenate([p for _, p, _, _ in data]).astype("float64")
-    allowed = shapely.union_all([shapely.Polygon(ring) for _, ring in entries.values()]).buffer(EAVE_M)
+    pos, v = np.concatenate([p for _, p, _, _ in data]).astype("float64"), soup(data)
+    allowed = shapely.union_all([solids, *(shapely.Polygon(ring) for _, ring in entries.values())]).buffer(EAVE_M)
     outside = int((~shapely.contains_xy(allowed, pos[:, 0], pos[:, 2])).sum())
     triangles, size = sum(len(t) for _, _, t, _ in data), os.path.getsize(path)
     missing = sorted(k for k in footprints if k not in entries)
     return {
         "complete": {"buildings": len(entries), "without_exterior": missing, "pass": not missing},
-        "walls": check_walls(entries, [plan for plan, _, _ in columns], solids, area, ground),
-        "surfaces": check_surfaces(entries, area, ground),
+        "walls": check_walls(v, solids, area, ground),
+        "surfaces": check_surfaces(entries, v, area, ground),
         "roofs": check_roofs(entries, dsm_at, area),
         "eaves": {"outside_vertices": outside, "limit_m": EAVE_M, "pass": outside == 0},
         "budget": {
@@ -294,7 +326,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     path = f"{out_dir}/facades.glb"
     glb.write(path, nodes_of(b, config["materials"], config["textures"], inputs), GENERATOR, textures=pngs, quantize=True, grid_m=GRID_M)
     solids = collision.walls(osm, area, json.load(open(agent_path))["passage"])[0]
-    checks = check(path, entries, columns, footprints, to_plan(solids), to_plan(area), ground, sampler(dsm, T))
+    checks = check(path, entries, footprints, to_plan(solids), to_plan(area), ground, sampler(dsm, T))
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     report_path = f"{out_dir}/bake_report.json"

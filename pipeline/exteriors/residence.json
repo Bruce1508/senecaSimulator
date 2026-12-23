@@ -3301,41 +3301,29 @@
       "from": 0,
       "to": 1,
       "confidence": "estimated",
-      "basis": "no photo of this side: the building's own window rhythm continued",
-      "parts": [
-       {"kind": "box", "s": [1.2, 4.4], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"},
-       {"kind": "box", "s": [5.6, 8.8], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"}
-      ]
+      "basis": "res_150wide, res_118_Dtower_E: plain pale panels on the sides seen; the others alike",
+      "plain": "smooth pale metal panels, as in res_150wide and res_118"
      },
      {
       "from": 1,
       "to": 2,
       "confidence": "estimated",
-      "basis": "no photo of this side: the building's own window rhythm continued",
-      "parts": [
-       {"kind": "box", "s": [1.2, 4.4], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"},
-       {"kind": "box", "s": [5.6, 8.8], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"}
-      ]
+      "basis": "res_150wide, res_118_Dtower_E: plain pale panels on the sides seen; the others alike",
+      "plain": "smooth pale metal panels, as in res_150wide and res_118"
      },
      {
       "from": 2,
       "to": 3,
       "confidence": "estimated",
-      "basis": "no photo of this side: the building's own window rhythm continued",
-      "parts": [
-       {"kind": "box", "s": [1.2, 4.4], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"},
-       {"kind": "box", "s": [5.6, 8.8], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"}
-      ]
+      "basis": "res_150wide, res_118_Dtower_E: plain pale panels on the sides seen; the others alike",
+      "plain": "smooth pale metal panels, as in res_150wide and res_118"
      },
      {
       "from": 3,
       "to": 0,
       "confidence": "estimated",
-      "basis": "no photo of this side: the building's own window rhythm continued",
-      "parts": [
-       {"kind": "box", "s": [1.2, 4.4], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"},
-       {"kind": "box", "s": [5.6, 8.8], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"}
-      ]
+      "basis": "res_150wide, res_118_Dtower_E: plain pale panels on the sides seen; the others alike",
+      "plain": "smooth pale metal panels, as in res_150wide and res_118"
      }
     ]
    },
@@ -3355,41 +3343,29 @@
       "from": 0,
       "to": 1,
       "confidence": "estimated",
-      "basis": "no photo of this side: the building's own window rhythm continued",
-      "parts": [
-       {"kind": "box", "s": [1.2, 4.4], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"},
-       {"kind": "box", "s": [5.6, 8.8], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"}
-      ]
+      "basis": "res_150wide, res_118_Dtower_E: plain pale panels on the sides seen; the others alike",
+      "plain": "smooth pale metal panels, as in res_150wide and res_118"
      },
      {
       "from": 1,
       "to": 2,
       "confidence": "estimated",
-      "basis": "no photo of this side: the building's own window rhythm continued",
-      "parts": [
-       {"kind": "box", "s": [1.2, 4.4], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"},
-       {"kind": "box", "s": [5.6, 8.8], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"}
-      ]
+      "basis": "res_150wide, res_118_Dtower_E: plain pale panels on the sides seen; the others alike",
+      "plain": "smooth pale metal panels, as in res_150wide and res_118"
      },
      {
       "from": 2,
       "to": 3,
       "confidence": "estimated",
-      "basis": "no photo of this side: the building's own window rhythm continued",
-      "parts": [
-       {"kind": "box", "s": [1.2, 4.4], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"},
-       {"kind": "box", "s": [5.6, 8.8], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"}
-      ]
+      "basis": "res_150wide, res_118_Dtower_E: plain pale panels on the sides seen; the others alike",
+      "plain": "smooth pale metal panels, as in res_150wide and res_118"
      },
      {
       "from": 3,
       "to": 0,
       "confidence": "estimated",
-      "basis": "no photo of this side: the building's own window rhythm continued",
-      "parts": [
-       {"kind": "box", "s": [1.2, 4.4], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"},
-       {"kind": "box", "s": [5.6, 8.8], "d": [-0.05, 0.0], "z": [55.0, 56.8], "skin": {"m": "corrugated", "c": "#3a424c"}, "faces": "f"}
-      ]
+      "basis": "res_150wide, res_118_Dtower_E: plain pale panels on the sides seen; the others alike",
+      "plain": "smooth pale metal panels, as in res_150wide and res_118"
      }
     ]
    },
@@ -3410,7 +3386,7 @@
        {
         "kind": "windows",
         "v": 3,
-        "glass": "#3a4a58",
+        "glass": "#2b343c",
         "reveal": 0.06,
         "vary": 0.15,
         "frame": {"c": "#d9dcde", "t": 0.09},
@@ -3429,7 +3405,7 @@
        {
         "kind": "windows",
         "v": 3,
-        "glass": "#3a4a58",
+        "glass": "#2b343c",
         "reveal": 0.06,
         "vary": 0.15,
         "frame": {"c": "#d9dcde", "t": 0.09},
@@ -3446,19 +3422,49 @@
    },
    {
     "id": "central lantern",
-    "plan": [[125.5, -4.2], [135.8, -9.5], [130.5, -19.8], [120.2, -14.5]],
-    "top": 58.6,
+    "plan": [[127.06, -4.87], [135.95, -9.45], [131.37, -18.34], [122.48, -13.77]],
+    "top": 61.3,
     "bottom": 52.9,
-    "skin": {"m": "corrugated", "c": "#3a424c"},
+    "skin": {"m": "panel", "c": "#c6c8d4"},
     "roof": {"m": "roof", "c": "#8f908c"},
-    "bands": [{"z": [57.8, 99], "skin": {"m": "paint", "c": "#d9dcde"}}],
+    "bands": [{"z": [60.4, 99], "skin": {"m": "paint", "c": "#d3d6de"}}],
     "confidence": "observed",
-    "basis": "res_150wide: dark louvred box with a white head under the pyramid"
+    "basis": "res_150wide, res_120down: dark panelled head as wide as the glass bay with pale flanks, eave about 8 m above the bay by its floor heights; lidar crown 66",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "res_150wide, res_120down: dark blue-grey ribbed panels over the glass bay, pale lilac panels beside them",
+      "parts": [{"kind": "box", "s": [3.8, 10.0], "d": [-0.06, 0], "z": [52.9, 60.4], "skin": {"m": "seam", "c": "#5b6877"}}]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "observed",
+      "basis": "res_150wide, res_120down: dark blue-grey ribbed panels over the glass bay, pale lilac panels beside them",
+      "parts": [{"kind": "box", "s": [0, 6.2], "d": [-0.06, 0], "z": [52.9, 60.4], "skin": {"m": "seam", "c": "#5b6877"}}]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "estimated",
+      "basis": "no photo of this side: the pale panels continued",
+      "plain": "pale metal panels, as on the sides seen in res_150wide"
+     },
+     {
+      "from": 3,
+      "to": 0,
+      "confidence": "estimated",
+      "basis": "no photo of this side: the pale panels continued",
+      "plain": "pale metal panels, as on the sides seen in res_150wide"
+     }
+    ]
    },
    {
     "id": "south wing bay",
-    "plan": [[132.26, 39.21], [135.03, 35.33], [130.66, 33.43], [130.3, 36.64]],
-    "top": 40.6,
+    "plan": [[135.57, 39.06], [137.17, 35.83], [133.95, 34.24], [132.34, 37.47]],
+    "top": 39.7,
     "bottom": 18.4,
     "skin": {"m": "paint", "c": "#d9dcde"},
     "roof": {"m": "roof", "c": "#8f908c"},
@@ -3467,17 +3473,17 @@
       "from": 0,
       "to": 1,
       "confidence": "observed",
-      "basis": "res_105 and res_150wide: pointed glazed stair bay with white frames",
+      "basis": "res_120down and res_150wide: the wing stair is a glazed corner bay of dark panes and white floor bands; plan from the OSM outline",
       "parts": [
        {
         "kind": "windows",
         "v": 3,
-        "glass": "#3a4a58",
+        "glass": "#2b343c",
         "reveal": 0.06,
         "vary": 0.15,
         "frame": {"c": "#d9dcde", "t": 0.09},
-        "w": 4.37,
-        "s": [0.2],
+        "w": 3.3,
+        "s": [0.15],
         "z": [[18.9, 20.75], [21.5, 23.35], [24.1, 25.95], [26.7, 28.55], [29.3, 31.15], [31.9, 33.75], [34.5, 36.35], [37.1, 38.95]]
        }
       ]
@@ -3486,40 +3492,40 @@
       "from": 1,
       "to": 2,
       "confidence": "observed",
-      "basis": "res_105 and res_150wide: pointed glazed stair bay with white frames",
+      "basis": "res_120down and res_150wide: the wing stair is a glazed corner bay of dark panes and white floor bands; plan from the OSM outline",
       "parts": [
        {
         "kind": "windows",
         "v": 3,
-        "glass": "#3a4a58",
+        "glass": "#2b343c",
         "reveal": 0.06,
         "vary": 0.15,
         "frame": {"c": "#d9dcde", "t": 0.09},
-        "w": 4.37,
-        "s": [0.2],
+        "w": 3.3,
+        "s": [0.15],
         "z": [[18.9, 20.75], [21.5, 23.35], [24.1, 25.95], [26.7, 28.55], [29.3, 31.15], [31.9, 33.75], [34.5, 36.35], [37.1, 38.95]]
        }
       ]
      }
     ],
-    "bands": [{"z": [39.9, 99], "skin": {"m": "precast", "c": "#d8cfbd"}}],
     "confidence": "observed",
     "basis": "res_105 and res_150wide: pointed glazed stair bay with white frames"
    },
    {
     "id": "south wing bay head",
-    "plan": [[132.83, 38.64], [134.64, 35.44], [131.44, 33.63], [129.63, 36.83]],
+    "plan": [[135.29, 39.9], [137.34, 35.78], [133.21, 33.74], [131.16, 37.86]],
     "top": 43.3,
-    "bottom": 40.55,
-    "skin": {"m": "paint", "c": "#d9dcde"},
+    "bottom": 39.6,
+    "skin": {"m": "paint", "c": "#d3d6de"},
     "roof": {"m": "roof", "c": "#8f908c"},
     "confidence": "observed",
-    "basis": "res_105: white head over the bay"
+    "basis": "res_105: white head over the bay",
+    "soffit": {"m": "paint", "c": "#d3d6de"}
    },
    {
     "id": "north-east wing bay",
-    "plan": [[167.82, -35.93], [171.82, -33.35], [173.52, -37.8], [170.3, -38.01]],
-    "top": 45.8,
+    "plan": [[168.96, -34.87], [172.13, -33.15], [173.64, -36.42], [170.47, -38.13]],
+    "top": 44.9,
     "bottom": 18.4,
     "skin": {"m": "paint", "c": "#d9dcde"},
     "roof": {"m": "roof", "c": "#8f908c"},
@@ -3528,17 +3534,17 @@
       "from": 0,
       "to": 1,
       "confidence": "observed",
-      "basis": "res_105 and res_150wide: pointed glazed stair bay with white frames",
+      "basis": "res_120down and res_150wide: the wing stair is a glazed corner bay of dark panes and white floor bands; plan from the OSM outline",
       "parts": [
        {
         "kind": "windows",
         "v": 3,
-        "glass": "#3a4a58",
+        "glass": "#2b343c",
         "reveal": 0.06,
         "vary": 0.15,
         "frame": {"c": "#d9dcde", "t": 0.09},
-        "w": 4.36,
-        "s": [0.2],
+        "w": 3.3,
+        "s": [0.15],
         "z": [[18.9, 20.88], [21.63, 23.61], [24.36, 26.34], [27.09, 29.07], [29.82, 31.8], [32.55, 34.53], [35.28, 37.26], [38.01, 39.99], [40.74, 42.72]]
        }
       ]
@@ -3547,58 +3553,58 @@
       "from": 1,
       "to": 2,
       "confidence": "observed",
-      "basis": "res_105 and res_150wide: pointed glazed stair bay with white frames",
+      "basis": "res_120down and res_150wide: the wing stair is a glazed corner bay of dark panes and white floor bands; plan from the OSM outline",
       "parts": [
        {
         "kind": "windows",
         "v": 3,
-        "glass": "#3a4a58",
+        "glass": "#2b343c",
         "reveal": 0.06,
         "vary": 0.15,
         "frame": {"c": "#d9dcde", "t": 0.09},
-        "w": 4.36,
-        "s": [0.2],
+        "w": 3.3,
+        "s": [0.15],
         "z": [[18.9, 20.88], [21.63, 23.61], [24.36, 26.34], [27.09, 29.07], [29.82, 31.8], [32.55, 34.53], [35.28, 37.26], [38.01, 39.99], [40.74, 42.72]]
        }
       ]
      }
     ],
-    "bands": [{"z": [45.1, 99], "skin": {"m": "precast", "c": "#d8cfbd"}}],
     "confidence": "observed",
     "basis": "res_105 and res_150wide: pointed glazed stair bay with white frames"
    },
    {
     "id": "north-east wing bay head",
-    "plan": [[168.42, -35.39], [171.7, -33.73], [173.36, -37.01], [170.08, -38.67]],
+    "plan": [[168.14, -35.18], [172.18, -32.99], [174.11, -37.16], [170.07, -39.35]],
     "top": 48.5,
-    "bottom": 45.75,
-    "skin": {"m": "paint", "c": "#d9dcde"},
+    "bottom": 44.8,
+    "skin": {"m": "paint", "c": "#d3d6de"},
     "roof": {"m": "roof", "c": "#8f908c"},
     "confidence": "observed",
-    "basis": "res_105: white head over the bay"
+    "basis": "res_105: white head over the bay",
+    "soffit": {"m": "paint", "c": "#d3d6de"}
    }
   ],
   "items": [
    {
     "kind": "pyramid",
-    "plan": [[125.3, -3.6], [136.4, -9.3], [130.7, -20.4], [119.6, -14.7]],
-    "z": 58.62,
-    "top": 65.4,
-    "skin": {"m": "seam", "c": "#3f5068"}
+    "plan": [[126.93, -4.47], [136.35, -9.32], [131.5, -18.75], [122.08, -13.9]],
+    "z": 61.32,
+    "top": 66.2,
+    "skin": {"m": "seam", "c": "#7f91a5"}
    },
    {
     "kind": "pyramid",
-    "plan": [[132.83, 38.64], [134.64, 35.44], [131.44, 33.63], [129.63, 36.83]],
+    "plan": [[135.38, 40.17], [137.6, 35.69], [133.12, 33.48], [130.9, 37.95]],
     "z": 43.32,
     "top": 46.8,
-    "skin": {"m": "seam", "c": "#3f5068"}
+    "skin": {"m": "seam", "c": "#7f91a5"}
    },
    {
     "kind": "pyramid",
-    "plan": [[168.42, -35.39], [171.7, -33.73], [173.36, -37.01], [170.08, -38.67]],
+    "plan": [[167.88, -35.09], [172.27, -32.71], [174.37, -37.25], [169.98, -39.63]],
     "z": 48.52,
     "top": 50.2,
-    "skin": {"m": "seam", "c": "#3f5068"}
+    "skin": {"m": "seam", "c": "#7f91a5"}
    },
    {
     "kind": "volume",

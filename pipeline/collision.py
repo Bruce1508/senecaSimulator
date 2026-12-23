@@ -235,10 +235,12 @@ def check_recess(pos, tri, recs, ground, agent):
     return {"covered": len(rows), "pass": all(ok), "rows": rows}
 
 
-def check_raised(pos, tri, rows, ground, player):
+def check_raised(pos, tri, rows, solids, ground, player):
     """rows: [(building node, buildings.raised)]. Everywhere under a bridge, at least a player's radius from its edge and posts, the space is open from
-    SEAM_M to head height + 0.5 m; a segment through each post at 1 m is blocked."""
+    SEAM_M to head height + 0.5 m and sideways at step, 1 m and head heights; so is its edge, except where another of the solids stands against it. A
+    segment through each post at 1 m is blocked."""
     out = []
+    heights = (player["step_height_m"] + 0.05, 1.0, player["height_m"])
     for node, r in rows:
         free = r["cut"].buffer(-player["radius_m"])
         x0, y0, x1, y1 = free.bounds
@@ -247,11 +249,29 @@ def check_raised(pos, tri, rows, ground, player):
         pts = np.stack([e[inside], n[inside]], 1)
         g = ground(*pts.T)
         blocked = hits(pos, tri, *segment(pts, pts, g + SEAM_M, g + player["height_m"] + 0.5))
+        rays = [(pts, pts + step) for step in ([PASSAGE_SAMPLE_M, 0.0], [0.0, PASSAGE_SAMPLE_M])]
+        edge, nrm = across(shapely.union_all([shapely.Polygon(p.exterior) for p in shapely.get_parts(r["cut"])]).boundary, PASSAGE_SAMPLE_M)
+        rays.append((edge - player["radius_m"] * nrm, edge + player["radius_m"] * nrm))
+        lines = [shapely.linestrings(np.stack(ends, 1)) for ends in rays]
+        clear = [shapely.covered_by(lines[0], free), shapely.covered_by(lines[1], free), ~shapely.intersects(lines[2], solids)]
+        a, b = (np.concatenate([ends[k][keep] for ends, keep in zip(rays, clear, strict=True)]) for k in (0, 1))
+        beside = np.any([hits(pos, tri, *segment(a, b, ground(*a.T) + h, ground(*a.T) + h)) for h in heights], 0)
         c = np.array([shapely.get_coordinates(p.centroid)[0] for p in r["posts"]])
         h = ground(*c.T) + 1.0
-        stops = hits(pos, tri, *segment(c - [1.0, 0.0], c + [1.0, 0.0], h, h))
-        out.append({"building": node, "samples": len(pts), "blocked": int(blocked.sum()), "posts": len(c), "posts_open": int((~stops).sum())})
-    return {"raised": len(out), "pass": all(r["samples"] > 0 and r["blocked"] == r["posts_open"] == 0 for r in out), "rows": out}
+        reach = np.array([[(p.bounds[2] - p.bounds[0]) / 2 + 0.1, 0.0] for p in r["posts"]])
+        stops = hits(pos, tri, *segment(c - reach, c + reach, h, h))
+        out.append(
+            {
+                "building": node,
+                "samples": len(pts),
+                "blocked": int(blocked.sum()),
+                "rays": len(a),
+                "beside_blocked": int(beside.sum()),
+                "posts": len(c),
+                "posts_open": int((~stops).sum()),
+            }
+        )
+    return {"raised": len(out), "pass": all(r["samples"] > 0 and r["blocked"] == r["beside_blocked"] == r["posts_open"] == 0 for r in out), "rows": out}
 
 
 def standing(layout, area, pick):
@@ -329,22 +349,22 @@ def check_hoarding(hpos, htri, fence_triangles):
 
 def walls(osm, area, passage, specs=None):
     """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors, covered walkways and raised bridges
-    (facades.json), plus the columns and posts standing in those; and, per carved passage, (way id, building node, centreline inside the footprint).
-    navcheck scores paths against the same solids."""
+    (facades.json), plus the columns and posts standing in those and the free-standing stacks; and, per carved passage, (way id, building node,
+    centreline inside the footprint). navcheck scores paths against the same solids."""
     specs = buildings.massing() if specs is None else specs
     ways = buildings.passage_ways(osm, area)
     out, carved = [], []
     for i, poly, _, _ in buildings.footprints(osm, area):
         cut = buildings.corridor(poly, ways, passage)
-        solid = poly if cut is None else poly.difference(cut)
+        solid = poly if cut is None else buildings.less(poly, cut)
         if "massing" in specs.get(str(i), {}):
             rec = buildings.recess(poly, specs[str(i)])
-            solid = shapely.union_all([solid.difference(rec["cut"]), *rec["columns"]])
+            solid = shapely.union_all([buildings.less(solid, rec["cut"]), *rec["columns"]])
         if "raised" in specs.get(str(i), {}):
-            solid = shapely.union_all(buildings.raised(poly, specs[str(i)])["posts"])
+            solid = buildings.less(solid, buildings.raised(poly, specs[str(i)])["cut"])
         out.append(solid)
         carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in buildings.through(poly, ways)] if cut is not None else []
-    return shapely.union_all(out), carved
+    return shapely.union_all([*out, *(g for g, _ in buildings.stacks(osm, area, specs))]), carved
 
 
 def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
@@ -361,7 +381,11 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     lines, fpos, ftri = fence(buildings.construction(osm), area, ground, agent["fence_height_m"])
     layout, slice_area = json.load(open(ground_stage.LAYOUT)), ground_stage.to_plan(area)
     gpos, gtri, flights, curbs = ground_stage.solids(layout, slice_area, tpos, ttri, osm)
-    pos, tri = buildings.merge([(tpos, ttri)] + [(p, t) for _, p, t, _ in nodes] + [(gpos, gtri), (fpos, ftri)])
+    stacks = [
+        buildings.prism(g, float(ground(*shapely.get_coordinates(g).T).min()) - buildings.SKIRT_M, top)
+        for g, top in buildings.stacks(osm, area, buildings.massing())
+    ]
+    pos, tri = buildings.merge([(tpos, ttri)] + [(p, t) for _, p, t, _ in nodes] + stacks + [(gpos, gtri), (fpos, ftri)])
     path = f"{out_dir}/collision.glb"
     origin = [frame.ORIGIN_E, frame.ORIGIN_N, frame.ORIGIN_H]
     glb.write(
@@ -394,7 +418,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
             pos, np.concatenate([tri[: len(ttri)], ground_solids]), flights, agent["player"]["max_slope_deg"], count(lambda f: f["kind"] == "steps")
         ),
         "recess": check_recess(pos, solid, buildings.recesses(osm, area, buildings.massing()), ground, agent),
-        "raised": check_raised(pos, solid, buildings.bridges(osm, area, buildings.massing()), ground, agent["player"]),
+        "raised": check_raised(pos, solid, buildings.bridges(osm, area, buildings.massing()), solids, ground, agent["player"]),
     }
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()

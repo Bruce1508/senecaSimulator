@@ -1021,7 +1021,7 @@
     "size": [2.2, 2.0],
     "yaw": 16
    },
-   {"kind": "pyramid", "centre": [7.0, -21.5], "size": [3.8, 3.8], "yaw": 18, "z": 19.87, "top": 21.3, "skin": {"m": "glass", "c": "#5a6a74"}},
+   {"kind": "pyramid", "centre": [7.0, -21.5], "size": [3.8, 3.8], "yaw": 18, "z": 19.87, "top": 21.3, "skin": {"m": "seam", "c": "#5c666c"}},
    {"kind": "cylinder", "centre": [-2.88, -12.18], "r": 0.42, "z": [22.28, 22.42], "sides": 8, "skin": {"m": "paint", "c": "#3b3e40"}},
    {"kind": "cylinder", "centre": [-2.52, -10.98], "r": 0.42, "z": [22.28, 22.42], "sides": 8, "skin": {"m": "paint", "c": "#3b3e40"}},
    {"kind": "cylinder", "centre": [-1.88, -12.5], "r": 0.42, "z": [22.28, 22.42], "sides": 8, "skin": {"m": "paint", "c": "#3b3e40"}},

@@ -133,8 +133,8 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     if not terrain.same_inputs(textras, inputs):
         raise ValueError(f"stale {out_dir}/terrain.glb: baked from other inputs than this run; re-run make bake")
     dtm, dsm, T = buildings.load_lidar(hrdem_dir)
-    footprints = terrain.footprints_2952(osm_path)
     osm = osmgeom.load(osm_path)
+    footprints = shapely.union_all([g for _, g, _ in buildings.outlines(osm)])
     site = buildings.construction(osm)
     e, n, height, radius = detect(dtm, dsm, T, area, footprints, site)
     x, _, z = frame.to_world(e, n, 0.0)

@@ -2,7 +2,7 @@
 
 Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules specific to `pipeline/`.
 
-**State (M11):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), buildings (4), conflicts (5), passages, fence and hoarding (6), collision (7), façades (7b, `facades.py`, data in `facades.json`), the ground from the spawn to CITE (7c, `ground.py`, layout in `ground.json`, its solid parts also in stage 7), navcheck on `collision.glb` (8), trees (9) and `manifest.json` with gameplay (10; schema in `../contracts/`). Pack (11) is deferred (D-17). `glb.py` writes and reads every GLB. The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
+**State (M11):** fetch (stage 0), frame (1), terrain (2), OSM geometry (3), buildings (4), conflicts (5), passages, fence and hoarding (6), collision (7), exteriors of every building (7b, `facades.py` + `exterior.py`, one spec per building in `exteriors/`, materials and massing in `facades.json`), the ground from the spawn to CITE (7c, `ground.py`, layout in `ground.json`, its solid parts also in stage 7), navcheck on `collision.glb` (8), trees (9) and `manifest.json` with gameplay (10; schema in `../contracts/`). Pack (11) is deferred (D-17). `glb.py` writes and reads every GLB. The modules are flat scripts with path arguments; `analyze.py`, `crossval.py` and `massing_clip.py` are validation reports, not bake stages.
 
 ## Commands (from `pipeline/`)
 

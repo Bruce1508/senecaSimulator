@@ -92,6 +92,34 @@ def test_bake_carves_the_passage_and_every_collision_check_passes(scene):
     assert name == "hoarding" and extras["estimated"] is True, "the hoarding follows the OSM site boundary, not a surveyed line"
 
 
+def test_no_opening_has_an_invisible_wall_across_it():
+    """The cut was clipped to its footprint, so subtracting it left zero-width walls across the mouths of the D-E passage and of CITE's walkway."""
+    fixture = "tests/fixtures/navslice"
+    osm = osmgeom.load(f"{fixture}/campus_slice.osm")
+    area = shapely.Polygon(json.load(open(f"{fixture}/crossval.json"))["slice"]["geometry_2952"]["envelope"])
+    solids, carved = collision.walls(osm, area, AGENT["passage"], json.load(open(terrain.FACADES))["buildings"])
+    opened = solids.buffer(-0.01, join_style="mitre").buffer(0.01, join_style="mitre")
+    assert carved and solids.boundary.length == pytest.approx(opened.boundary.length, abs=3.0), "only the 2 m tip of the wedge beside D is that thin"
+
+
+def test_only_the_raised_part_of_a_building_stops_being_solid(scene):
+    """A canopy on posts is part of a building's footprint: taking the whole footprint for posts left the rest of building B out of the solids."""
+    spec = {"raised": {"underside_y": 12.0, "post_m": 0.5, "posts": [[-7.0, 10.0]], "plan": [[-20.0, -20.0], [-4.0, -20.0], [-4.0, 40.0], [-20.0, 40.0]]}}
+    whole, _ = collision.walls(osmgeom.load(scene["osm"]), AREA, AGENT["passage"], {})
+    solids, _ = collision.walls(osmgeom.load(scene["osm"]), AREA, AGENT["passage"], {"7": spec})
+    strip = shapely.box(E0 - 20, N0 - 15, E0 - 14, N0 + 15)
+    assert solids.area == pytest.approx(whole.area - whole.intersection(strip).area + 0.25, abs=0.05), "the building beside the canopy, and the post"
+
+
+def test_an_edge_split_by_a_roof_tier_leaves_no_sliver_when_it_is_opened():
+    """A roof tier has vertices along the outline that the opened plan lacks: rounded, they stand off the line, and the bridge kept a wall along its edge."""
+    corners = np.array([[E0, N0], [E0 + 30.1, N0 + 9.7], [E0 + 27.3, N0 + 18.9], [E0 - 2.9, N0 + 9.1]])
+    on_edge = corners[0] + (corners[1] - corners[0]) * np.array([[0.13], [0.37], [0.71]]) + [[2e-5, -2e-5]]
+    tier = shapely.Polygon(np.vstack([corners[:1], on_edge, corners[1:]]))
+    assert not tier.difference(shapely.Polygon(corners)).is_empty, "the case has slivers"
+    assert buildings.less(tier, shapely.Polygon(corners)).is_empty
+
+
 def test_hoarding_check_fails_when_the_hoarding_is_not_the_collision_fence(scene):
     _, pos, tri = collision.fence(SITE, AREA, scene["ground"], AGENT["fence_height_m"])
     wall = pos[tri]
