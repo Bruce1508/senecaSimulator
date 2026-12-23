@@ -2,6 +2,10 @@ import { expect, type Page, test } from "@playwright/test";
 import type { Manifest } from "../src/contracts";
 import { AA, contrast, tabKey } from "./a11y";
 
+/** Waits for the world: a CI runner draws in software and can need longer for it than the 5 s an assertion waits. */
+const loaded = (page: Page) =>
+  expect(page.locator("body")).toHaveAttribute("data-state", "playing", { timeout: 30_000 });
+
 const BUDGET_MS = 5000;
 
 declare global {
@@ -44,7 +48,7 @@ test("loads the manifest and its GLBs, playable within 5 s on 50 Mbit/s", async 
 
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle("Seneca Simulator");
-  await expect(page.locator("body")).toHaveAttribute("data-state", "playing", { timeout: 30_000 });
+  await loaded(page);
   const playable = await page.evaluate(
     () => performance.getEntriesByName("playable")[0]?.startTime ?? -1,
   );
@@ -195,7 +199,7 @@ test("a click on the ground walks from there, W walks the view, Escape returns t
   };
 
   await page.goto("/");
-  await expect(body).toHaveAttribute("data-state", "playing");
+  await loaded(page);
   await expect(body).toHaveAttribute("data-mode", "orbit");
   const orbit = await settled();
   await canvas.click();
@@ -230,7 +234,7 @@ test("the plants sway while the walker stands still, unless the visitor prefers 
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.emulateMedia({ reducedMotion });
     await page.goto("/");
-    await expect(body).toHaveAttribute("data-state", "playing");
+    await loaded(page);
     await canvas.click();
     await expect(body).toHaveAttribute("data-mode", "walk");
     const drawn = () =>
@@ -251,7 +255,7 @@ test("walk mode is drawn when it is announced, before the loop's next frame", as
   const body = page.locator("body");
   const canvas = page.locator("canvas");
   await page.goto("/");
-  await expect(body).toHaveAttribute("data-state", "playing");
+  await loaded(page);
   const orbit = await canvas.screenshot();
   // No frame callback runs from here, so only the click's own draw can change the canvas.
   await page.evaluate(() => {
@@ -267,7 +271,7 @@ test("a key that lands on a closed dialog's button still reaches the player", as
   const seen = record(page);
   const body = page.locator("body");
   await page.goto("/");
-  await expect(body).toHaveAttribute("data-state", "playing");
+  await loaded(page);
   await page.locator("canvas").click();
   await expect(body).toHaveAttribute("data-mode", "walk");
   // WebKit can leave focus on a closed dialog's button, so the next key has it as its target.
@@ -280,7 +284,7 @@ test("a click on the sky stays in orbit mode", async ({ page }) => {
   const seen = record(page);
   const body = page.locator("body");
   await page.goto("/");
-  await expect(body).toHaveAttribute("data-state", "playing");
+  await loaded(page);
   await page.locator("canvas").click({ position: { x: 400, y: 5 } });
   await expect(body).toHaveAttribute("data-mode", "orbit");
   expect(seen.errors).toEqual([]);
@@ -290,7 +294,7 @@ test("an orbit drag stays in orbit mode", async ({ page }) => {
   const seen = record(page);
   const body = page.locator("body");
   await page.goto("/");
-  await expect(body).toHaveAttribute("data-state", "playing");
+  await loaded(page);
   await page.mouse.move(400, 300);
   await page.mouse.down();
   await page.mouse.move(520, 340, { steps: 8 });
@@ -318,7 +322,7 @@ test("Credits are reachable by keyboard and list every manifest source; no objec
 }) => {
   const seen = record(page);
   await page.goto("/");
-  await expect(page.locator("body")).toHaveAttribute("data-state", "playing");
+  await loaded(page);
   const manifest = (await (await page.request.get("/manifest.json")).json()) as Manifest;
   await expect(page.locator("#objective")).toBeHidden();
   const open = page.getByRole("button", { name: "Credits" });
