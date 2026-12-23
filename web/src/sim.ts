@@ -34,7 +34,7 @@ export interface SimWorld {
 
 /** Walk and run speeds and gravity, docs/ARCHITECTURE.md §6. */
 export const WALK_MPS = 1.4;
-export const RUN_MPS = 3.0;
+export const RUN_MPS = 6.0;
 export const GRAVITY_MPS2 = 9.81;
 /** How far a grounded capsule follows the ground down, so slopes and kerbs do not leave it floating (§7). */
 export const SNAP_M = 0.4;

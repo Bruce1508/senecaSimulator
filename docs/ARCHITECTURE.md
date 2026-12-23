@@ -43,7 +43,7 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 
 ## 6. First-person controller
 - A custom capsule: radius 0.30 m, height 1.75 m, eye 1.62 m (from `agent.json`).
-- Walk 1.4 m/s, run 3.0 m/s, gravity 9.81 m/s².
+- Walk 1.4 m/s, run 6.0 m/s, gravity 9.81 m/s².
 - Speeds apply at once, with no acceleration or friction; the constants live in `web/src/sim.ts`. Fall speed is capped at 55 m/s.
 - Mouse look via Pointer Lock. Escape pauses.
 - No physics engine. The reference studied in research shipped without one, and three-mesh-bvh `shapecast` already gives capsule–triangle contacts. Revisit only if rigid-body props become a requirement ([DECISIONS.md](DECISIONS.md) D-04).
