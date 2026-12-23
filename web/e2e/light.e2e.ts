@@ -28,3 +28,13 @@ test("a post shades the ground as much in the near map, across the join and in t
   for (const value of shade) expect(value).toBeLessThan(0.75 * luminance(lit));
   expect(Math.max(...shade) - Math.min(...shade)).toBeLessThan(6);
 });
+
+test("the near map shades what is near the view and follows it, and the far map is drawn once", async ({
+  page,
+}) => {
+  const { lit, late_shadows } = await readings(page);
+  expect(luminance(late_shadows.near), "the near map is not used, or not redrawn").toBeLessThan(
+    0.75 * luminance(lit),
+  );
+  expect(luminance(late_shadows.far), "the far map was drawn again").toBeCloseTo(luminance(lit), 0);
+});
