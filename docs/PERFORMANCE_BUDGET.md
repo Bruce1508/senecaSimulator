@@ -74,7 +74,7 @@ Perf replay with an exterior on every building (D-24), measured 2026-12-22 (unco
 - GPU memory as `gpuBytes` counts it: 25,738,980 bytes against 23,525,574;
 - world: 12,612,407 bytes uncompressed against 10,254,537 (+23 %), 84 % of the 15 MB budget; JS 194,548 bytes gzipped; JS heap 26.0 MB.
 
-The budgets of the table above are unchanged. The façade stage's own limits, which D-21 set for one wall, are now 16 nodes, 120,000 triangles and 4,500,000 bytes (8 nodes and 30,000 triangles before), and its position grid is 10 mm (5 mm before): **raised for ten buildings and waiting for the owner's approval.**
+The budgets of the table above are unchanged. The façade stage's own limits, which D-21 set for one wall, are now 16 nodes, 120,000 triangles and 4,500,000 bytes (8 nodes and 30,000 triangles before), and its position grid is 10 mm (5 mm before): raised for ten buildings, approved by the owner on 2026-12-22.
 
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
