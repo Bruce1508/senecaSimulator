@@ -185,11 +185,18 @@ def check_walls(v, solids, area, ground):
         bare = ~strikes(v, level(edge + WALK_TOL_M * out, y + h), level(edge - NICHE_M * out, y + h))
         rows += [{"what": "solid, not drawn", "at": np.round(p, 1).tolist(), "height_m": h} for p in edge[bare]]
         r = v[:, :, 1] - (rise + h)[:, None]
+        ends, of = [], []
         for a, b in ((0, 1), (1, 2), (2, 0)):
-            cut = (r[:, a] * r[:, b] < 0) & (np.abs(normal).sum(1) > 0)
-            q = v[cut, a] + (v[cut, b] - v[cut, a]) * (r[cut, a] / (r[cut, a] - r[cut, b]))[:, None]
-            stray = shapely.contains_xy(inner, q[:, 0], q[:, 2]) & ~shapely.contains_xy(grown, q[:, 0], q[:, 2])
-            rows += [{"what": "drawn, not solid", "at": np.round(p[[0, 2]], 1).tolist(), "height_m": h} for p in q[stray]]
+            cut = np.flatnonzero((r[:, a] * r[:, b] < 0) & (np.abs(normal).sum(1) > 0))
+            ends.append((v[cut, a] + (v[cut, b] - v[cut, a]) * (r[cut, a] / (r[cut, a] - r[cut, b]))[:, None])[:, [0, 2]])
+            of.append(cut)
+        ends, of = np.concatenate(ends), np.concatenate(of)
+        pairs = ends[np.argsort(of, kind="stable")]  # a plane that misses the corners cuts two edges of a triangle
+        across = shapely.linestrings(pairs.reshape(-1, 2, 2))
+        across = across[shapely.intersects(across, inner) & ~shapely.covers(grown, across)]
+        stray = shapely.difference(shapely.intersection(across, inner), grown)
+        stray = stray[shapely.length(stray) > 0.01]
+        rows += [{"what": "drawn, not solid", "at": np.round(shapely.get_coordinates(p).mean(0), 1).tolist(), "height_m": h} for p in stray]
     return {"tolerance_m": WALK_TOL_M, "samples": len(edge), "rows": rows, "pass": len(edge) > 0 and not rows}
 
 

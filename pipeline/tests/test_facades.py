@@ -210,6 +210,17 @@ def test_a_post_that_is_solid_but_not_drawn_or_drawn_but_not_solid_fails(tmp_pat
     assert failing(checks_of(tmp_path, (entry, ring))) == ["walls"], "a post one walks through"
 
 
+def test_a_wall_drawn_across_an_opening_fails_though_both_its_ends_stand_on_solids():
+    """Only the ends of what a walker's height cuts were looked at, and a wall across a passage has both of them on solids."""
+    a, b, c, d = [0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 20.0, 0.0], [0.0, 20.0, 0.0]
+    wall = np.array([[a, b, c], [a, c, d]])
+    whole = shapely.box(0, -5, 10, 0)
+    area = shapely.box(-20, -20, 20, 20)
+    stray = lambda solids: [r for r in facades.check_walls(wall, solids, area, flat(0.0))["rows"] if r["what"] == "drawn, not solid"]
+    assert not stray(whole)
+    assert stray(whole.difference(shapely.box(3, -6, 7, 1))), "a wall one walks through, in the mouth of a passage"
+
+
 def test_the_repository_describes_every_building_of_the_slice_once():
     osm = osmgeom.load(f"{SLICE}/campus_slice.osm")
     area = shapely.Polygon(json.load(open(f"{SLICE}/crossval.json"))["slice"]["geometry_2952"]["envelope"])

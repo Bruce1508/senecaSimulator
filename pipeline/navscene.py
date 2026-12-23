@@ -60,7 +60,7 @@ def corridors(building, ways, width_default):
             c = shapely.get_coordinates(part)
             # OSM ends a passage way on the wall itself: carried on 1 m, or a slanted wall keeps a wedge across the mouth.
             for end, before in ((0, 1), (-1, -2)):
-                if building.exterior.distance(shapely.Point(c[end])) < 0.1:
+                if building.boundary.distance(shapely.Point(c[end])) < 0.1:
                     c[end] += (c[end] - c[before]) / np.hypot(*(c[end] - c[before]))
             out.append(shapely.LineString(c).buffer(passage_width(tags, width_default) / 2, cap_style="flat"))
     return unary_union(out) if out else None

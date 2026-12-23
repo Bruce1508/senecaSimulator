@@ -97,3 +97,6 @@ def test_a_passage_drawn_from_wall_to_wall_opens_a_slanted_wall_for_its_full_wid
     slanted = Polygon([(0, 0), (10, 5), (10, 15), (0, 10)])
     corridor = navscene.corridors(slanted, [(LineString([(4, 2), (4, 12)]), {"width": "2"})], 3.0)
     assert slanted.intersection(corridor).area == pytest.approx(20), "2 m wide from wall to wall"
+    court = Polygon([(-20, -20), (30, -20), (30, 40), (-20, 40)], [slanted.exterior.coords])
+    corridor = navscene.corridors(court, [(LineString([(4, 12), (4, 40)]), {"width": "2"})], 3.0)
+    assert court.intersection(corridor).area == pytest.approx(56), "from a courtyard's slanted wall to the outer wall"
