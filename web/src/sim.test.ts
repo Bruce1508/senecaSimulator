@@ -45,7 +45,7 @@ test("the cases below are written for agent.json's player", () => {
   });
 });
 
-test("walks north (−Z) at 1.4 m/s and runs at 3.0 m/s, grounded", () => {
+test("walks north (−Z) at 1.4 m/s and runs at 6.0 m/s, grounded", () => {
   const walked = hold(FLAT, WALK, 60);
   expectFeet(walked, [0, 0, -WALK_MPS]);
   expect(walked.grounded).toBe(true);
@@ -181,7 +181,8 @@ test("slab at 1.70 m: blocked", () => {
 });
 
 test("fence 2.5 m: never crossed by a 10 s push at run speed, head-on or slanted", () => {
-  const world = syntheticWorld(FLOOR, wall(-50, -1, 50, -1, 0, 2.5));
+  // Long enough that the slanted push, which slides along the fence, does not run past its end.
+  const world = syntheticWorld(level(0, -100, 100, -50, 50), wall(-100, -1, 100, -1, 0, 2.5));
   for (const yaw of [0, 0.6, -1.2]) {
     hold(world, RUN, seconds(10), { ...standing([0, 0, 0]), yaw }, (s) => {
       expect(feetOf(s)[2]).toBeGreaterThan(-1 + AGENT.radius_m - 1e-3);
