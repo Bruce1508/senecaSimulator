@@ -1,38 +1,10 @@
 import { BoxGeometry, DirectionalLight, Mesh, MeshStandardMaterial, Texture, Vector3 } from "three";
 import { expect, test } from "vitest";
-import {
-  prepareMeshes,
-  SHADOW_BOX_M,
-  SHADOW_MAP_PX,
-  SHADOW_STEP_TEXELS,
-  SUN,
-  shadowCentre,
-  shadowFollower,
-} from "./environment";
+import { prepareMeshes, shadowFollower } from "./environment";
 import { parseStop, percentile } from "./perf";
+import { NEAR_BOX_M, NEAR_MAP_PX, NEAR_STEP_TEXELS, SUN, shadowCentre } from "./sun";
 
-const STEP = (SHADOW_STEP_TEXELS * SHADOW_BOX_M) / SHADOW_MAP_PX;
-
-test("the shadow box moves along the light's axes in whole steps of whole texels, staying within a step of the view", () => {
-  const across = new Vector3(0, 1, 0).cross(SUN).normalize();
-  const along = SUN.clone().cross(across);
-  expect(SHADOW_STEP_TEXELS).toBe(Math.round(SHADOW_STEP_TEXELS));
-  for (const at of [
-    new Vector3(0, 0, 0),
-    new Vector3(12.345, 3.2, -98.76),
-    new Vector3(-61.3, 11, 140.02),
-  ]) {
-    const centre = shadowCentre(at);
-    for (const axis of [across, along, SUN]) {
-      const steps = centre.dot(axis) / STEP;
-      expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-6);
-      expect(Math.abs(centre.dot(axis) - at.dot(axis))).toBeLessThanOrEqual(STEP / 2 + 1e-9);
-    }
-  }
-  const a = shadowCentre(new Vector3(5, 0, 5));
-  expect(shadowCentre(new Vector3(5.5, 0.2, 4.6)).equals(a)).toBe(true);
-  expect(shadowCentre(new Vector3(5, 0, 5).addScaledVector(across, STEP)).equals(a)).toBe(false);
-});
+const STEP = (NEAR_STEP_TEXELS * NEAR_BOX_M) / NEAR_MAP_PX;
 
 test("the shadow map is marked for one re-render when the box moves a cell, not while the view stays in it", () => {
   const sun = new DirectionalLight();
@@ -41,15 +13,21 @@ test("the shadow map is marked for one re-render when the box moves a cell, not 
   const at = new Vector3(5, 0, 5);
   follow(at);
   expect(shadowMap.needsUpdate).toBe(true);
+  expect(sun.shadow.needsUpdate).toBe(shadowMap.needsUpdate);
   expect(sun.target.position.equals(shadowCentre(at))).toBe(true);
-  expect(sun.position.clone().sub(sun.target.position).normalize().dot(SUN)).toBeCloseTo(1, 9);
+  expect(sun.position.clone().sub(sun.target.position).normalize().dot(SUN.direction)).toBeCloseTo(
+    1,
+    9,
+  );
   shadowMap.needsUpdate = false;
+  sun.shadow.needsUpdate = false;
   follow(at.clone());
   follow(new Vector3(5.5, 0.2, 4.6));
   expect(shadowMap.needsUpdate).toBe(false);
-  const across = new Vector3(0, 1, 0).cross(SUN).normalize();
-  follow(at.clone().addScaledVector(across, STEP));
+  expect(sun.shadow.needsUpdate).toBe(shadowMap.needsUpdate);
+  follow(at.clone().addScaledVector(SUN.across, STEP));
   expect(shadowMap.needsUpdate).toBe(true);
+  expect(sun.shadow.needsUpdate).toBe(shadowMap.needsUpdate);
 });
 
 test("percentile is the nearest rank", () => {

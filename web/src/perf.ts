@@ -9,9 +9,11 @@ import {
   type InterleavedBufferAttribute,
   Mesh,
   type Object3D,
+  RedFormat,
   type RenderTarget,
   Scene,
   Texture,
+  UnsignedShortType,
   type WebGLRenderer,
 } from "three";
 
@@ -24,6 +26,8 @@ export interface PerfRun {
   /** `renderer.info.render` per frame: every draw call, the shadow pass's, and triangles. */
   readonly calls: number[];
   readonly shadow_calls: number[];
+  /** Shadow draw calls of the first frame, which draws both sun maps; no sampled frame holds it. */
+  readonly load_shadow_calls: number;
   readonly triangles: number[];
   /** GPU time of each frame, the shadow pass included, in ms; null where it was not measured. */
   readonly gpu_ms: (number | null)[];
@@ -183,8 +187,12 @@ export function gpuBytes(root: Object3D): Omit<PerfRun["gpu_bytes"], "canvas"> {
       for (const material of [object.material].flat()) Object.values(material).forEach(texture);
     }
     const map = object instanceof DirectionalLight ? object.shadow.map : null;
-    if (map !== null)
-      bytes.shadow_maps += map.width * map.height * (4 + (map.depthBuffer ? DEPTH_BYTES : 0));
+    if (map !== null) {
+      // The page's maps are a red byte beside 16-bit depth; three's own are RGBA beside 32-bit depth.
+      const colour = map.texture.format === RedFormat ? 1 : 4;
+      const depth = map.depthTexture?.type === UnsignedShortType ? 2 : DEPTH_BYTES;
+      bytes.shadow_maps += map.width * map.height * (colour + (map.depthBuffer ? depth : 0));
+    }
   });
   return bytes;
 }
@@ -210,26 +218,37 @@ export const emptySamples = (): PerfSamples => ({
   gpu: [],
 });
 
-/** Counts the draw calls of the renderer's shadow pass: returns the count of the last frame rendered. */
-export function shadowPassCalls(renderer: WebGLRenderer): () => number {
+/** Counts the draw calls of the renderer's shadow pass: of the last frame rendered, and of the first that had any. */
+export function shadowPassCalls(renderer: WebGLRenderer): {
+  frame: () => number;
+  load: () => number;
+} {
   const pass = renderer.shadowMap.render.bind(renderer.shadowMap);
   let calls = 0;
+  let load = 0;
   renderer.shadowMap.render = (...args: Parameters<typeof pass>) => {
     const before = renderer.info.render.calls;
     pass(...args);
     calls = renderer.info.render.calls - before;
+    load ||= calls;
   };
-  return () => calls;
+  return { frame: () => calls, load: () => load };
 }
 
 /** The samples with the scene's GPU buffers, the renderer's counts, the JS heap and the GPU's name. */
-export function perfRun(samples: PerfSamples, scene: Object3D, renderer: WebGLRenderer): PerfRun {
+export function perfRun(
+  samples: PerfSamples,
+  scene: Object3D,
+  renderer: WebGLRenderer,
+  loadShadowCalls: number,
+): PerfRun {
   const gl = renderer.getContext();
   const debug = gl.getExtension("WEBGL_debug_renderer_info");
   const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
   const { gpu, ...counts } = samples;
   return {
     ...counts,
+    load_shadow_calls: loadShadowCalls,
     gpu_ms: gpu.map(({ ms }) => ms),
     gpu_bytes: { ...gpuBytes(scene), canvas: canvasBytes(gl) },
     textures: renderer.info.memory.textures,

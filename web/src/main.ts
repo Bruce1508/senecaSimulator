@@ -12,7 +12,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Vec3 } from "./contracts";
-import { environment, SHADOW_BOX_M } from "./environment";
+import { environment } from "./environment";
 import { hud } from "./hud";
 import { Input } from "./input";
 import { DT, FixedStep, start } from "./loop";
@@ -28,6 +28,7 @@ import {
 } from "./perf";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
 import { groundCos, type InputFrame, interpolate, type SimWorld, type State } from "./sim";
+import { NEAR_BOX_M } from "./sun";
 import { loadWorld, type World } from "./world";
 
 /** A press that moves further than this before release is an orbit drag, not a click into walk mode. */
@@ -64,16 +65,18 @@ function view(
   // three.js uploads its meshes again after a lost context, but not what was drawn once at load (sky light, far trees).
   canvas.addEventListener("webglcontextrestored", () => window.location.reload());
 
+  const params = new URLSearchParams(window.location.search);
+  // Wrapped before the first frame, which draws both sun maps.
+  const shadowPass = params.has("perf") ? shadowPassCalls(renderer) : undefined;
   const scene = new Scene();
   scene.add(render);
-  const params = new URLSearchParams(window.location.search);
   // A replay for the tests is watched by nobody, so its plants stand still; `?perf` measures them moving.
   const wind =
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
     (recording === undefined || params.has("perf"));
-  const { follow, plants } = environment(scene, renderer, render, records, wind);
-
   const bounds = new Box3(new Vector3(...manifest.bounds.min), new Vector3(...manifest.bounds.max));
+  const { follow, plants } = environment(scene, renderer, render, records, wind, bounds);
+
   const centre = bounds.getCenter(new Vector3());
   const size = bounds.getSize(new Vector3()).length();
   const orbitNear = size / 1000;
@@ -100,7 +103,7 @@ function view(
     if (walk === undefined) follow(controls.target);
     else {
       camera.getWorldDirection(ahead).setY(0).normalize();
-      follow(ahead.multiplyScalar(SHADOW_BOX_M / 3).add(camera.position));
+      follow(ahead.multiplyScalar(NEAR_BOX_M / 3).add(camera.position));
     }
     plants.update(camera, time);
     renderer.render(scene, camera);
@@ -218,36 +221,36 @@ function view(
     controls.enabled = false;
     controls.target
       .copy(camera.position)
-      .addScaledVector(camera.getWorldDirection(ahead), SHADOW_BOX_M / 3);
+      .addScaledVector(camera.getWorldDirection(ahead), NEAR_BOX_M / 3);
     document.body.dataset.mode = "stop";
   } else if (gameplay !== undefined) enterWalk(spawnState(gameplay, manifest.agent));
 
   let next = 0;
   const walked: Vec3[] = [];
   const perf =
-    params.has("perf") && (recording !== undefined || stop !== undefined)
+    shadowPass !== undefined && (recording !== undefined || stop !== undefined)
       ? {
           samples: emptySamples(),
-          shadowCalls: shadowPassCalls(renderer),
+          shadows: shadowPass,
           timed: gpuTimer(renderer.getContext() as WebGL2RenderingContext),
         }
       : undefined;
   let stopSamples = perf !== undefined && recording === undefined ? emptySamples() : undefined;
   let stopFrames = 0;
   type Perf = NonNullable<typeof perf>;
-  const sampleStop = (elapsed: number, samples: PerfSamples, { shadowCalls, timed }: Perf) => {
+  const sampleStop = (elapsed: number, samples: PerfSamples, { shadows, timed }: Perf) => {
     if (document.body.dataset.stop === "done") return;
     const gpu = timed(draw);
     stopFrames++;
     if (elapsed > 0 && stopFrames > STOP_WARMUP_FRAMES) {
       samples.frame_ms.push(elapsed * 1000);
       samples.calls.push(renderer.info.render.calls);
-      samples.shadow_calls.push(shadowCalls());
+      samples.shadow_calls.push(shadows.frame());
       samples.triangles.push(renderer.info.render.triangles);
       samples.gpu.push(gpu);
     }
     if (stopFrames === STOP_WARMUP_FRAMES + STOP_FRAMES) {
-      window.perfStop = perfRun(samples, scene, renderer);
+      window.perfStop = perfRun(samples, scene, renderer, shadows.load());
       document.body.dataset.stop = "done";
     }
   };
@@ -285,10 +288,10 @@ function view(
     if (gpu === undefined && (plants.moves || !camera.matrixWorld.equals(drawnFrom))) draw();
     update(walk.current);
     if (perf !== undefined && elapsed > 0) {
-      const { samples, shadowCalls } = perf;
+      const { samples, shadows } = perf;
       samples.frame_ms.push(elapsed * 1000);
       samples.calls.push(renderer.info.render.calls);
-      samples.shadow_calls.push(shadowCalls());
+      samples.shadow_calls.push(shadows.frame());
       samples.triangles.push(renderer.info.render.triangles);
       if (gpu !== undefined) samples.gpu.push(gpu);
     }
@@ -299,7 +302,8 @@ function view(
         score: scoreRoute(walked, sim, manifest.fences, gameplay),
         checkpoints: checkpoints(walked),
       };
-      if (perf !== undefined) window.perf = perfRun(perf.samples, scene, renderer);
+      if (perf !== undefined)
+        window.perf = perfRun(perf.samples, scene, renderer, perf.shadows.load());
       if (perf !== undefined && stop !== undefined) {
         aim(stop);
         stopSamples = emptySamples();

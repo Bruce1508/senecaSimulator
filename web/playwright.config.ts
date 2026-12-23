@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const url = "http://127.0.0.1:4317";
 const slice = "http://127.0.0.1:4318";
+const light = "http://127.0.0.1:4316";
 
 // The synthetic fixture world (npm run build) for the world tests; the navslice fixture bake of `make slice`, or the
 // bake in SLICE_WORLD, built here with --mode slice, for the route test (M9).
@@ -18,7 +19,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: "route.e2e.ts",
+      testIgnore: ["route.e2e.ts", "light.e2e.ts"],
       use: { ...devices["Desktop Chrome"], baseURL: url },
     },
     {
@@ -26,10 +27,16 @@ export default defineConfig({
       testMatch: "route.e2e.ts",
       use: { ...devices["Desktop Chrome"], baseURL: slice },
     },
+    // A small scene lit by `environment`, served from source: the product carries no test hook.
+    {
+      name: "light",
+      testMatch: "light.e2e.ts",
+      use: { ...devices["Desktop Chrome"], baseURL: light },
+    },
     // WebKit runs locally before a release (`npm run e2e:webkit`), not in CI (docs/TEST_STRATEGY.md).
     {
       name: "webkit",
-      testIgnore: "route.e2e.ts",
+      testIgnore: ["route.e2e.ts", "light.e2e.ts"],
       use: { ...devices["Desktop Safari"], baseURL: url },
     },
     {
@@ -39,6 +46,11 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command: "npx vite --host 127.0.0.1 --port 4316 --strictPort",
+      url: `${light}/e2e/light/index.html`,
+      reuseExistingServer: false,
+    },
     {
       command: "npm run preview -- --host 127.0.0.1 --port 4317 --strictPort",
       url,
