@@ -54,7 +54,12 @@ export function weather(material: MeshStandardMaterial): void {
       .replace("#include <common>", "#include <common>\nvarying vec3 vWorn;")
       .replace(
         "#include <project_vertex>",
-        "#include <project_vertex>\nvWorn = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+        `#include <project_vertex>
+        vec4 wornAtVertex = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+        wornAtVertex = instanceMatrix * wornAtVertex;
+        #endif
+        vWorn = (modelMatrix * wornAtVertex).xyz;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\n${NOISE}`)

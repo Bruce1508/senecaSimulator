@@ -26,6 +26,14 @@ test("every place the wear goes into exists in this three.js: a renamed chunk wo
   expect(fragmentShader).toContain("bool lies");
 });
 
+test("the copies of an instanced model wear by where each one stands, not all alike", () => {
+  const { vertexShader } = shaders("concrete", false);
+  const wear = vertexShader.slice(vertexShader.indexOf("#include <project_vertex>"));
+  expect(wear).toMatch(
+    /#ifdef USE_INSTANCING\s+\w+ = instanceMatrix \* \w+;\s+#endif\s+vWorn = \(modelMatrix/,
+  );
+});
+
 test("only the ground around the slice, with its mask, is drawn from the mask, as a program of its own", () => {
   const near = shaders("context_ground_near", true);
   expect(near.fragmentShader).toContain("texture2D(aoMap, vAoMapUv)");

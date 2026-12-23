@@ -247,9 +247,14 @@ def retaining_edges(f):
     return p, p + mitre * f["width"]
 
 
-def footing(layout):
+def replaces(f, area):
+    """Whether f is built in place of the terrain under it: one that crosses the edge of the area is not built, and the terrain stays."""
+    return f["kind"] in BUILT and shapely.covers(area, shape(f))
+
+
+def footing(layout, area):
     """The plan under the structures that replace the terrain: no ground is drawn or walked there."""
-    return shapely.union_all([shape(f) for f in layout["features"] if f["kind"] in BUILT])
+    return shapely.union_all([shape(f) for f in layout["features"] if replaces(f, area)])
 
 
 def cut(pos, tri, hole):
@@ -555,7 +560,7 @@ def curb_strip(layout, area, asphalt, crossings):
     crossings = shapely.union(crossings.buffer(CROSSING_M / 2, cap_style="flat"), shapely.union_all(dropped).buffer(TACTILE_M))
     # A curb stands beside the road, never on it, and not where an outline is only the end of the modelled area.
     edge = shapely.union_all(curbs).buffer(CURB_W_M, join_style="mitre")
-    strip = shapely.difference(edge, asphalt).intersection(area.buffer(-0.3)).difference(shapely.union(crossings, footing(layout)))
+    strip = shapely.difference(edge, asphalt).intersection(area.buffer(-0.3)).difference(shapely.union(crossings, footing(layout, area)))
     return buildings.polygons(strip)
 
 
@@ -648,7 +653,7 @@ def structures(layout, area, ground, asphalt, crossings):
     for f in features:
         if f["kind"] == "wall":
             wall(works, ground, f, area)
-        elif f["kind"] in BUILT and shapely.covers(area, shape(f)):
+        elif replaces(f, area):
             if f["kind"] == "retaining":
                 retaining(works, ground, f)
             elif f["kind"] == "slab":
@@ -771,7 +776,7 @@ def build(layout, area, ground, ndsm, footprints=NOWHERE, crossings=NOWHERE, rad
     """{material: Mesh}, the painted [(feature, region)], {flight id: Flight} and the plants (x, z, height, radius, index in PLANTS), which keep the
     player's radius off the crossings, the walkways. inside is the plan no one can see, inside the buildings."""
     features, meshes = layout["features"], {name: Mesh() for name in MATERIALS}
-    hole = shapely.union(footing(layout), inside)
+    hole = shapely.union(footing(layout, area), inside)
     painted = [(f, buildings.polygons(shapely.difference(g, hole))) for f, g in paint(features, area)]
     region = {kind: shapely.union_all([g for f, g in painted if f["kind"] == kind]) for kind in KINDS}
     for kind, g in region.items():
@@ -865,7 +870,7 @@ def check(path, layout, area, ground, flights, osm_plan, inside=NOWHERE):
     faces = np.concatenate([np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])[:, 1] / 2 for p, t in flat.values()])
     outlines = [iou(shape(f), osm_plan(f["osm"])) for f in layout["features"] if "osm" in f]
     worst = float(min(outlines, default=1.0))
-    covered = shapely.difference(area, shapely.union(footing(layout), inside)).area
+    covered = shapely.difference(area, shapely.union(footing(layout, area), inside)).area
     triangles, size = sum(len(t) for _, t in data.values()), os.path.getsize(path)
     return {
         "on_terrain": {"max_off_m": round(off, 6), "tolerance_m": HEIGHT_TOL_M, "pass": off <= HEIGHT_TOL_M},
