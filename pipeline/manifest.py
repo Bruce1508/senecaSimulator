@@ -3,7 +3,8 @@
 python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <navcheck.json> <out_dir>
 
 Lists hoarding.glb, facades.glb, ground.glb, props.glb, collision.glb and, when the bake has the surroundings, context.glb, with the trees.bin, shrubs.bin and
-context_trees.bin instances (estimated; schema 1.3 names their fields and plant kinds), from out_dir with their size, sha256 and source ids, the
+context_trees.bin instances (estimated; schema 1.3 names their fields and plant kinds), from out_dir with their size, sha256 and source ids (a render GLB
+is checked as baked and listed as its meshopt copy of pack_report.json), the
 construction fence line, the player from agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each
 cited source (sources.json). The gameplay block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route
 acceptance of agent.json, and since schema 1.2 the arrival radius of the objective. It refuses a GLB node that records other bake inputs than this
@@ -50,6 +51,17 @@ ASSETS = (
 CONTEXT = (("context", "render", "context.glb", "context"), ("context_trees", "instances", "context_trees.bin", "context"))
 
 
+def packed(out_dir, uri, sha):
+    """The meshopt copy of a render GLB (pack.mjs) as the manifest lists it; refuses a copy of another file, or one changed since."""
+    p = json.load(open(f"{out_dir}/pack_report.json")).get(uri)
+    if p is None or p["source_sha256"] != sha:
+        raise ValueError(f"stale {out_dir}/pack_report.json: it does not describe this {uri}; re-run make navcheck")
+    with open(f"{out_dir}/{p['file']}", "rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != p["sha256"]:
+            raise ValueError(f"stale {out_dir}/{p['file']}: not the file pack_report.json lists; re-run make navcheck")
+    return {"uri": p["file"], "bytes": p["bytes"], "sha256": p["sha256"]}
+
+
 def asset(out_dir, name, role, uri, stage, inputs):
     """The manifest entry of one baked file, and the world points it spans (for bounds): GLB vertices, or each plant's base and top."""
     path = f"{out_dir}/{uri}"
@@ -75,6 +87,8 @@ def asset(out_dir, name, role, uri, stage, inputs):
     if stale:
         raise ValueError(f"stale {path}: nodes {stale[:3]} baked from other inputs than this run; re-run make bake")
     entry |= {"sources": stage["sources"], "estimated": any(extras.get("estimated", False) for *_, extras in nodes)}
+    if role == "render":
+        entry |= packed(out_dir, uri, sha)
     return entry, np.concatenate([pos for _, pos, _, _ in nodes])
 
 

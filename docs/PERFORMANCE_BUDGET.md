@@ -116,6 +116,47 @@ While walking (run 3, three replays): p50 5.2 to 5.9 ms and p95 8.9 to 10.4 ms o
 
 Cross-check, one-off and not committed: the same page's WebGL allocation calls, hooked, summed to within 0.03 % of everything but the canvas (the far-tree sheet's mips computed, since `generateMipmap` does not report them). The canvas figure is computed only; the browser does not report it.
 
+### Packed render GLBs (stage 11, D-32)
+Measured 2026-12-23 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the reference M1**, Chromium 161 headless with ANGLE Metal, 1440×900 at DPR 2. World `416c61115416842b` (packed) against `b0354ef09475e4cf` (the baseline above); the source GLBs, `collision.glb` and the instance files are byte-identical between the two.
+
+**Size**, `make -C pipeline bake navcheck`:
+
+| File | Baked, B | Packed, B |
+|---|---|---|
+| `facades.glb` | 2,736,232 | 1,006,292 |
+| `ground.glb` | 4,730,880 | 2,085,324 |
+| `context.glb` | 2,140,204 | 1,099,340 |
+| `props.glb` | 699,196 | 268,500 |
+| `hoarding.glb` | 96,236 | 44,464 |
+| World (manifest and its assets) | 14,407,952 | 8,509,164 |
+
+World is 57 % of the 15,000,000 B budget, against 96 %. JS is 227,244 B gzipped against 219,641 (+7,603, the decoder).
+
+**Time to playable** at 50 Mbit/s and 20 ms (`npm run build -- --mode bake && npx playwright test --project chromium --repeat-each=5 --workers=1 -g loads`), five loads each, on the same machine: 3,493–3,610 ms (median 3,500) before, 2,235–2,398 ms (median 2,242) packed. Budget 5,000 ms.
+
+**GPU memory:** 245,582,999 B against 245,603,237 (geometry 25,084,788 against 25,105,026; the rest unchanged), of 268,435,456.
+
+**GPU time**, `cd web && SHOTS=<name> npm run perf`, p50 / p95 ms. "Baseline" is the report committed with the eight stops; the other three were run back to back (old world, then packed twice; the old world by putting its manifest back).
+
+| Camera | Baseline | Old world, rerun | Packed, run 1 | Packed, run 2 |
+|---|---|---|---|---|
+| `spawn` | 7.7 / 8.6 | 4.1 / 8.7 | 7.6 / 8.6 | 7.7 / 9.0 |
+| `south-wall` | 9.5 / 12.3 | 8.1 / 10.5 | 8.5 / 13.9 | 10.5 / 13.9 |
+| `goal` | 7.2 / 8.6 | 4.2 / 8.9 | 7.6 / 8.3 | 7.5 / 8.7 |
+| `north-west` | 7.0 / 8.0 | 3.8 / 8.4 | 6.7 / 7.5 | 6.9 / 8.2 |
+| `mid-route` | 5.6 / 6.0 | 5.5 / 6.5 | 5.5 / 5.8 | 5.5 / 6.3 |
+| `canopy` | 11.0 / 13.1 | 9.3 / 11.2 | 5.8 / 10.9 | 10.4 / 14.2 |
+| `into-sun` | 9.5 / 12.3 | 9.3 / 12.5 | 5.6 / 12.0 | 5.6 / 12.5 |
+| `glass` | 5.8 / 6.1 | 6.0 / 7.4 | 5.0 / 5.7 | 5.6 / 6.2 |
+| walk, shadow map kept (3 replays) | 5.2–5.9 / 8.9–10.4 | 4.5–5.1 / 9.0–9.8 | 6.7–7.1 / 11.4–11.7 | 6.7–7.1 / 11.2–12.1 |
+| walk, shadow map redrawn | 5.9–7.7 / 9.4–12.4 | 5.6–7.2 / 11.0–11.8 | 8.1–8.6 / 13.3–13.6 | 7.9–8.4 / 12.6–13.3 |
+
+The walk and `south-wall` read higher on the two packed runs than on the two unpacked ones. A controlled comparison found no regression: one build, one browser, the old and packed manifests in turn, 10 interleaved rounds (a one-off script, not committed). Median of the paired differences, packed minus old, in GPU p50: walk −0.02 ms (packed slower in 4 of 10 rounds), `south-wall` +0.40 ms (6 of 10), `canopy` +0.52 ms (5 of 10). Single rounds ran from 3.5 to 12 ms for the same scene, one round 33 ms, so this cannot exclude a difference under about 1 ms.
+
+**Frame time:** packed run 2 passed every budget. Two runs missed p99 ≤ 25 ms in one 300-frame stop each with p95 at 16.67 ms: packed run 1 at `canopy` (50.00 ms) and the old world's rerun at a `south-wall` stop (33.33 ms), so late frames occur with and without packing; their cause is not established (load average 3 to 6).
+
+The eight shots match the baseline: above 16 of 255 levels only the world-version label differs, and 3 pixels in `north-west`.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.

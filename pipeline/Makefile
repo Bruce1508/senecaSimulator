@@ -31,6 +31,7 @@ navcheck: $(EXP)/node_modules
 	$(PY) navcheck.py build $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json agent.json $(RAW)/hrdem $(OUT)/k_cite/collision.glb $(OUT)/navscene.json
 	cd $(EXP) && node navmesh_check.mjs $(abspath $(OUT))/navscene.json $(abspath $(OUT))/k_cite/collision.glb $(abspath $(OUT))/navpaths.json
 	$(PY) navcheck.py check $(OUT)/navscene.json $(OUT)/navpaths.json $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/k_cite/collision.glb agent.json $(OUT)/navcheck.json
+	cd $(EXP) && node pack.mjs $(abspath $(OUT))/k_cite hoarding.glb facades.glb ground.glb props.glb $$(cd $(abspath $(OUT))/k_cite && ls context.glb 2>/dev/null)
 	$(PY) manifest.py sources.json agent.json $(RAW)/osm/campus_bbox.osm $(OUT)/crossval.json $(RAW)/hrdem $(OUT)/navcheck.json $(OUT)/k_cite
 
 navfixture:

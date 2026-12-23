@@ -54,7 +54,7 @@ def test_bake_writes_a_manifest_of_its_own_glbs(baked):
     assert m == manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite), "a re-run on the same bake must give the same manifest and world_version"
     assert {a["uri"]: (a["bytes"], a["sha256"]) for a in m["assets"]} == {
         n: (os.path.getsize(k_cite / n), fetch.sha256([k_cite / n]))
-        for n in ("hoarding.glb", "facades.glb", "ground.glb", "props.glb", "collision.glb", "trees.bin", "shrubs.bin")
+        for n in ("hoarding.meshopt.glb", "facades.meshopt.glb", "ground.meshopt.glb", "props.meshopt.glb", "collision.glb", "trees.bin", "shrubs.bin")
     }
     roles = {a["id"]: (a["role"], a["estimated"]) for a in m["assets"]}
     assert roles["trees"] == ("instances", True) and roles["hoarding"] == ("render", True), "trees and hoarding are flagged estimated"
@@ -192,3 +192,19 @@ def test_a_failed_bake_or_navcheck_leaves_no_manifest(tmp_path, target):
     run = subprocess.run(["make", target, f"DATA={tmp_path}"], cwd=PIPE, capture_output=True, text=True)
     assert run.returncode != 0, f"make {target} without raw inputs must fail"
     assert not old.exists(), f"make {target} must delete the previous manifest.json before its first step"
+
+
+def test_manifest_refuses_a_packed_file_of_another_bake(baked, tmp_path):
+    sources, agent, osm, cv, hrdem, nav = inputs_of(baked)
+    k_cite = tmp_path / "k_cite"
+    shutil.copytree(baked / "processed" / "k_cite", k_cite)
+    report = json.load(open(k_cite / "pack_report.json"))
+    other = copy.deepcopy(report)
+    other["ground.glb"]["source_sha256"] = "0" * 64
+    json.dump(other, open(k_cite / "pack_report.json", "w"))
+    with pytest.raises(ValueError, match="stale.*pack_report.json.*ground.glb"):
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
+    json.dump(report, open(k_cite / "pack_report.json", "w"))
+    (k_cite / "ground.meshopt.glb").write_bytes((k_cite / "ground.meshopt.glb").read_bytes() + b"\0\0\0\0")
+    with pytest.raises(ValueError, match="stale.*ground.meshopt.glb"):
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
