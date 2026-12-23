@@ -6,12 +6,12 @@ import {
   CubeCamera,
   type CubeTexture,
   CylinderGeometry,
+  DataUtils,
   DepthFormat,
   DepthTexture,
   DirectionalLight,
   Fog,
   HalfFloatType,
-  HemisphereLight,
   LessEqualCompare,
   LinearFilter,
   Mesh,
@@ -19,6 +19,7 @@ import {
   MeshStandardMaterial,
   type Object3D,
   PCFShadowMap,
+  PerspectiveCamera,
   PMREMGenerator,
   RedFormat,
   type Scene,
@@ -31,7 +32,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { Sky } from "three/addons/objects/Sky.js";
-import { joinSunShadows } from "./chunks";
+import { hazeTowardsHorizon, joinSunShadows } from "./chunks";
 import {
   FAR_MAP_PX,
   farBox,
@@ -45,27 +46,40 @@ import { type Vegetation, vegetation } from "./vegetation";
 import { weather } from "./wear";
 import type { PlantRecords } from "./world";
 
-const SUN_COLOUR = 0xffe2b8;
-const SUN_INTENSITY = 3.2;
+const SUN_COLOUR = 0xffdc70;
+const SUN_INTENSITY = 4.2;
 /** Room towards the sun, so trees and buildings just outside a box still shade it. */
 const CLEARANCE_M = 100;
 /** Texture samples along the view, so paving joints stay sharp at the flat angle a walker sees them from. */
 const ANISOTROPY = 8;
-const SKY_FACE_PX = 256;
-const HORIZON = new Color(0xc4d3e2);
-/** Seen in glass: sunlit paving and grass, and trees and neighbouring buildings up to about 8° above the horizon. */
-const GROUND_MIRRORED = new Color(0.2, 0.2, 0.17);
-const TREES_MIRRORED = new Color(0.07, 0.085, 0.06);
+const SKY_FACE_PX = 512;
+/** The drawn sky's radiance: brings it within the display's range without changing the light it gives. */
+const SKY_DRAWN = 0.45;
+/** The capture that lights the scene is blurred anyway, so it stays this small. */
+const CAPTURE_PX = 256;
+/** A haze mixed in linear light covers far more than one mixed after tone mapping, so it starts this far out. */
+const FOG_START_M = 300;
+const FOG_END_M = 1000;
+/**
+ * Seen in glass and lighting from below: sunlit paving and grass, and trees and neighbouring buildings up to about 8°
+ * above the horizon. Bright enough that walls, leaves and glass turned from the sun do not fall to black; the trees lean
+ * blue-green so that the tinted glass still reads teal. Past 1 they are radiance, not reflectance.
+ */
+const GROUND_MIRRORED = new Color(1.2, 1.05, 0.72);
+const TREES_MIRRORED = new Color(0.6, 1.0, 0.85);
 const TREELINE_M = 110;
-/** The sky model's radiance against the light the scene's lamps give, so mirrored sky is as bright as the scene. */
-const MIRROR_INTENSITY = 0.4;
+/** The sky model's radiance against the sun lamp's: scales the light the sky, treeline and ground give and mirror. */
+const SKY_LIGHT = 0.55;
 
 /** The sky drawn once into a cube map: its scattering and cloud shader is too costly to run for every pixel each frame. */
-function skyCube(renderer: WebGLRenderer) {
+function skyCube(renderer: WebGLRenderer, face_px: number, disc: boolean) {
   const sky = new Sky();
   sky.scale.setScalar(10_000);
   sky.material.uniforms.sunPosition = { value: SUN.direction };
-  const target = new WebGLCubeRenderTarget(SKY_FACE_PX, { type: HalfFloatType });
+  sky.material.uniforms.showSunDisc = { value: disc ? 1 : 0 };
+  sky.material.uniforms.cloudCoverage = { value: 0.45 };
+  sky.material.uniforms.cloudDensity = { value: 0.6 };
+  const target = new WebGLCubeRenderTarget(face_px, { type: HalfFloatType, depthBuffer: false });
   new CubeCamera(1, 20_000, target).update(renderer, new SkyScene().add(sky));
   sky.dispose();
   // three leaves a cube target's texture unlinked, and the memory count reads the target's depth buffer from it.
@@ -74,8 +88,9 @@ function skyCube(renderer: WebGLRenderer) {
 }
 
 /**
- * What glass and metal mirror, prefiltered by roughness: the drawn sky above a treeline and the ground. The sky model is
- * bright below its horizon too, and a wall seen from the ground mirrors mostly what stands near the horizon.
+ * What lights the scene and what glass and metal mirror, prefiltered by roughness: the sky above a treeline and the
+ * ground. The sky model is bright below its horizon too, and a wall seen from the ground mirrors mostly what stands near
+ * the horizon.
  */
 function reflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
   const scene = new SkyScene();
@@ -101,12 +116,39 @@ function reflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
   return target.texture;
 }
 
+/** The drawn sky's mean colour 2–4° above the horizon in a compass direction, in linear light: what fog fades into. */
+function horizon(renderer: WebGLRenderer, scene: Scene, towards: Vector3): Color {
+  const PX = 8;
+  const only = new SkyScene();
+  only.background = scene.background;
+  only.backgroundIntensity = scene.backgroundIntensity;
+  const camera = new PerspectiveCamera(2, 1, 0.1, 10);
+  camera.lookAt(
+    towards
+      .clone()
+      .setY(0)
+      .normalize()
+      .setY(Math.tan(3 * (Math.PI / 180))),
+  );
+  // Half floats, as the sky itself: a GPU that draws those may not draw full ones, which would read as black.
+  const target = new WebGLRenderTarget(PX, PX, { type: HalfFloatType });
+  renderer.setRenderTarget(target);
+  renderer.render(only, camera);
+  renderer.setRenderTarget(null);
+  const texels = new Uint16Array(4 * PX * PX);
+  renderer.readRenderTargetPixels(target, 0, 0, PX, PX, texels);
+  target.dispose();
+  const mean = (c: number) =>
+    texels.reduce((sum, half, i) => (i % 4 === c ? sum + DataUtils.fromHalfFloat(half) : sum), 0) /
+    (PX * PX);
+  return new Color(mean(0), mean(1), mean(2));
+}
+
 /**
- * Shadows and reflections for the render meshes: everything receives shadows; terrain casts none, and nor does a node
- * whose glTF extras say `shadow: false` (thin louvres, glass: the façade's decoration). Metallic materials reflect `sky`:
- * the scene has no `environment`, so the rest keeps the light it had. Textures are filtered along the view.
+ * Shadows for the render meshes: everything receives them; terrain casts none, and nor does a node whose glTF extras say
+ * `shadow: false` (thin louvres, glass: the façade's decoration). Textures are filtered along the view.
  */
-export function prepareMeshes(render: Object3D, sky?: Texture): void {
+export function prepareMeshes(render: Object3D): void {
   render.traverse((object) => {
     if (!(object instanceof Mesh)) return;
     const terrain = object.name === "terrain";
@@ -117,10 +159,6 @@ export function prepareMeshes(render: Object3D, sky?: Texture): void {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
       if (!(material instanceof MeshStandardMaterial)) continue;
-      if (material.metalness > 0 && sky !== undefined) {
-        material.envMap = sky;
-        material.envMapIntensity = MIRROR_INTENSITY;
-      }
       if (material.map !== null) material.map.anisotropy = ANISOTROPY;
       if (material.metalness === 0) weather(material);
     }
@@ -168,8 +206,8 @@ function aim(light: DirectionalLight, centre: Vector3): void {
 }
 
 /**
- * Lights the scene with a hemisphere light and one sun, shaded by a near shadow map that follows the view and a far
- * one of the whole of `bounds` drawn once; draws the sky and the fog, and adds the plants, which `wind` moves.
+ * Lights the scene with the sky and one sun, shaded by a near shadow map that follows the view and a far one of the
+ * whole of `bounds` drawn once; draws the sky and the fog, and adds the plants, which `wind` moves.
  * Rendering only: nothing here reads or writes the simulation.
  */
 export function environment(
@@ -187,9 +225,21 @@ export function environment(
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
-  const sky = skyCube(renderer);
-  scene.background = sky;
-  scene.fog = new Fog(HORIZON, 120, 900);
+  scene.background = skyCube(renderer, SKY_FACE_PX, true);
+  scene.backgroundIntensity = SKY_DRAWN;
+  // Without the disc: the directional light already carries the sun, which would otherwise light everything twice.
+  const undimmed = skyCube(renderer, CAPTURE_PX, false);
+  scene.environment = reflections(renderer, undimmed);
+  scene.environmentIntensity = SKY_LIGHT;
+  // The target, not its texture: three frees a drawn texture only with its target.
+  undimmed.renderTarget?.dispose();
+  // Before the first draw of anything fogged: this changes shader source.
+  hazeTowardsHorizon(
+    horizon(renderer, scene, SUN.direction),
+    horizon(renderer, scene, SUN.direction.clone().negate()),
+  );
+  // The colour is unused: the fog's presence turns USE_FOG on.
+  scene.fog = new Fog(0xffffff, FOG_START_M, FOG_END_M);
 
   // Its depth spans the slice, so whatever stands towards the sun shades the near box too.
   const whole = farBox(bounds);
@@ -202,9 +252,9 @@ export function environment(
   Object.assign(far.shadow, { bias: -0.0001, normalBias: 0.08, radius: 1 });
   aim(far, whole.centre);
 
-  prepareMeshes(render, reflections(renderer, sky));
+  prepareMeshes(render);
   // three numbers the lights in this order, and the joined shader shades the first with both maps.
-  scene.add(new HemisphereLight(0xe4eaf0, 0x9a8f7c, 2.5), near, near.target, far, far.target);
+  scene.add(near, near.target, far, far.target);
   const plants = vegetation(renderer, render, SUN.direction, records, wind);
   scene.add(plants.group);
   return { follow: shadowFollower(near, renderer.shadowMap), plants };

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-23T19:14:12.148Z",
+  "date": "2026-12-23T21:08:25.183Z",
   "command": "npm run perf",
   "device": {
     "cpu": "Apple M4 Pro",
@@ -28,101 +28,23 @@
         "p50": 16.665000000000873,
         "p95": 16.67000000000189,
         "p99": 16.67000000000553,
-        "max": 3566.529
+        "max": 683.305
       },
       "gpu_ms": {
         "shadows_kept": {
           "frames": 2146,
-          "p50": 4.057624,
-          "p95": 7.285708
+          "p50": 4.145833,
+          "p95": 8.019833
         },
         "shadows_redrawn": {
           "frames": 146,
-          "p50": 4.780333,
-          "p95": 8.113666
+          "p50": 4.822375,
+          "p95": 8.027083
         }
       },
       "step_ms": {
-        "p95": 0.30500006675720215,
-        "max": 1.2899999618530273
-      },
-      "draw_calls_max": 90,
-      "shadow_calls_max": 29,
-      "load_shadow_calls": 56,
-      "triangles_max": 889775,
-      "gpu_bytes": {
-        "geometry": 25084788,
-        "shadow_maps": 37748736,
-        "textures": 56834723,
-        "render_targets": 25133056,
-        "canvas": 104976000
-      },
-      "textures": 40,
-      "geometries": 67,
-      "js_heap_bytes": 97400000
-    },
-    {
-      "frames": 2294,
-      "frame_ms": {
-        "p50": 16.665000000000873,
-        "p95": 16.67000000000189,
-        "p99": 16.67000000000553,
-        "max": 533.31
-      },
-      "gpu_ms": {
-        "shadows_kept": {
-          "frames": 2147,
-          "p50": 4.105499,
-          "p95": 7.396624
-        },
-        "shadows_redrawn": {
-          "frames": 146,
-          "p50": 4.555375,
-          "p95": 8.526625
-        }
-      },
-      "step_ms": {
-        "p95": 0.2999999523162842,
-        "max": 1.0449998378753662
-      },
-      "draw_calls_max": 90,
-      "shadow_calls_max": 29,
-      "load_shadow_calls": 56,
-      "triangles_max": 889513,
-      "gpu_bytes": {
-        "geometry": 25084788,
-        "shadow_maps": 37748736,
-        "textures": 56834723,
-        "render_targets": 25133056,
-        "canvas": 104976000
-      },
-      "textures": 40,
-      "geometries": 67,
-      "js_heap_bytes": 97400000
-    },
-    {
-      "frames": 2294,
-      "frame_ms": {
-        "p50": 16.665000000000873,
-        "p95": 16.67000000000189,
-        "p99": 16.67000000000553,
-        "max": 533.3109999999999
-      },
-      "gpu_ms": {
-        "shadows_kept": {
-          "frames": 2147,
-          "p50": 4.996208,
-          "p95": 7.179374
-        },
-        "shadows_redrawn": {
-          "frames": 146,
-          "p50": 5.504,
-          "p95": 7.489416
-        }
-      },
-      "step_ms": {
-        "p95": 0.2999999523162842,
-        "max": 1.1749999523162842
+        "p95": 0.28999996185302734,
+        "max": 2.5450000762939453
       },
       "draw_calls_max": 90,
       "shadow_calls_max": 29,
@@ -132,12 +54,90 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 40,
+      "textures": 41,
       "geometries": 67,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
+    },
+    {
+      "frames": 2294,
+      "frame_ms": {
+        "p50": 16.665000000000873,
+        "p95": 16.67000000000189,
+        "p99": 16.67000000000189,
+        "max": 583.3050000000001
+      },
+      "gpu_ms": {
+        "shadows_kept": {
+          "frames": 2147,
+          "p50": 3.635916,
+          "p95": 8.337874
+        },
+        "shadows_redrawn": {
+          "frames": 146,
+          "p50": 4.206249,
+          "p95": 9.954999
+        }
+      },
+      "step_ms": {
+        "p95": 0.309999942779541,
+        "max": 2.7149999141693115
+      },
+      "draw_calls_max": 90,
+      "shadow_calls_max": 29,
+      "load_shadow_calls": 56,
+      "triangles_max": 889513,
+      "gpu_bytes": {
+        "geometry": 25084788,
+        "shadow_maps": 37748736,
+        "textures": 56834723,
+        "render_targets": 32997376,
+        "canvas": 104976000
+      },
+      "textures": 41,
+      "geometries": 67,
+      "js_heap_bytes": 91700000
+    },
+    {
+      "frames": 2269,
+      "frame_ms": {
+        "p50": 16.665000000000873,
+        "p95": 16.67000000000189,
+        "p99": 16.67000000000553,
+        "max": 566.64
+      },
+      "gpu_ms": {
+        "shadows_kept": {
+          "frames": 2128,
+          "p50": 3.687291,
+          "p95": 7.804749
+        },
+        "shadows_redrawn": {
+          "frames": 140,
+          "p50": 4.005625,
+          "p95": 8.741916
+        }
+      },
+      "step_ms": {
+        "p95": 0.27500009536743164,
+        "max": 1.6949999332427979
+      },
+      "draw_calls_max": 90,
+      "shadow_calls_max": 29,
+      "load_shadow_calls": 56,
+      "triangles_max": 889787,
+      "gpu_bytes": {
+        "geometry": 25084788,
+        "shadow_maps": 37748736,
+        "textures": 56834723,
+        "render_targets": 32997376,
+        "canvas": 104976000
+      },
+      "textures": 41,
+      "geometries": 67,
+      "js_heap_bytes": 91700000
     }
   ],
   "south_wall_stop": {
@@ -154,8 +154,8 @@
         "gpu_ms": {
           "shadows_kept": {
             "frames": 299,
-            "p50": 3.937208,
-            "p95": 6.377208
+            "p50": 6.565999,
+            "p95": 10.307583
           },
           "shadows_redrawn": {
             "frames": 0,
@@ -175,12 +175,12 @@
           "geometry": 25084788,
           "shadow_maps": 37748736,
           "textures": 56834723,
-          "render_targets": 25133056,
+          "render_targets": 32997376,
           "canvas": 104976000
         },
-        "textures": 40,
+        "textures": 41,
         "geometries": 67,
-        "js_heap_bytes": 97400000
+        "js_heap_bytes": 91700000
       },
       {
         "frames": 300,
@@ -193,8 +193,8 @@
         "gpu_ms": {
           "shadows_kept": {
             "frames": 299,
-            "p50": 4.449249,
-            "p95": 6.244708
+            "p50": 4.441791,
+            "p95": 10.67125
           },
           "shadows_redrawn": {
             "frames": 0,
@@ -214,12 +214,12 @@
           "geometry": 25084788,
           "shadow_maps": 37748736,
           "textures": 56834723,
-          "render_targets": 25133056,
+          "render_targets": 32997376,
           "canvas": 104976000
         },
-        "textures": 40,
+        "textures": 41,
         "geometries": 67,
-        "js_heap_bytes": 97400000
+        "js_heap_bytes": 91700000
       },
       {
         "frames": 300,
@@ -232,8 +232,8 @@
         "gpu_ms": {
           "shadows_kept": {
             "frames": 299,
-            "p50": 5.837625,
-            "p95": 7.278583
+            "p50": 5.983708,
+            "p95": 8.966833
           },
           "shadows_redrawn": {
             "frames": 0,
@@ -253,12 +253,12 @@
           "geometry": 25084788,
           "shadow_maps": 37748736,
           "textures": 56834723,
-          "render_targets": 25133056,
+          "render_targets": 32997376,
           "canvas": 104976000
         },
-        "textures": 40,
+        "textures": 41,
         "geometries": 67,
-        "js_heap_bytes": 97400000
+        "js_heap_bytes": 91700000
       }
     ]
   },
@@ -270,13 +270,13 @@
         "p50": 16.664999999999964,
         "p95": 16.670000000000073,
         "p99": 16.670000000000073,
-        "max": 16.6700000000003
+        "max": 16.670000000000073
       },
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 5.263249,
-          "p95": 7.459499
+          "p50": 3.68225,
+          "p95": 8.615541
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -296,12 +296,12 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 40,
+      "textures": 41,
       "geometries": 67,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
     },
     "south-wall": {
       "camera": "62.87,15.85,191.59,0.2958,0.08",
@@ -315,8 +315,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 6.108041,
-          "p95": 7.364749
+          "p50": 4.134208,
+          "p95": 8.924208
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -336,12 +336,12 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 40,
+      "textures": 41,
       "geometries": 65,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
     },
     "goal": {
       "camera": "75.8,13.7,125,3.14,0.05",
@@ -355,8 +355,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 4.510374,
-          "p95": 8.221833
+          "p50": 3.234374,
+          "p95": 8.727708
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -376,12 +376,12 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 38,
+      "textures": 39,
       "geometries": 59,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
     },
     "north-west": {
       "camera": "-120,16.37,-20,-2.3,0.03",
@@ -395,8 +395,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 4.087375,
-          "p95": 7.358125
+          "p50": 3.338125,
+          "p95": 8.039833
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -416,12 +416,12 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 40,
+      "textures": 41,
       "geometries": 67,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
     },
     "mid-route": {
       "camera": "20,13.5,30,2.4,0.02",
@@ -435,8 +435,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 5.747458,
-          "p95": 6.022125
+          "p50": 2.8435,
+          "p95": 6.199124
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -456,12 +456,12 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 38,
+      "textures": 39,
       "geometries": 64,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
     },
     "canopy": {
       "camera": "-60,19.76,195,1.57,0.3",
@@ -475,8 +475,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 5.053375,
-          "p95": 9.438458
+          "p50": 5.05775,
+          "p95": 6.13025
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -496,12 +496,12 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 36,
+      "textures": 37,
       "geometries": 61,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
     },
     "into-sun": {
       "camera": "50,16.28,195,2.25,0.12",
@@ -515,8 +515,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 5.072041,
-          "p95": 7.112291
+          "p50": 5.035583,
+          "p95": 7.368333
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -536,12 +536,12 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 38,
+      "textures": 39,
       "geometries": 63,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
     },
     "glass": {
       "camera": "16.2,18.59,171.2,1.43,0",
@@ -555,8 +555,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 5.836124,
-          "p95": 5.990583
+          "p50": 4.358625,
+          "p95": 6.326375
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -576,12 +576,12 @@
         "geometry": 25084788,
         "shadow_maps": 37748736,
         "textures": 56834723,
-        "render_targets": 25133056,
+        "render_targets": 32997376,
         "canvas": 104976000
       },
-      "textures": 38,
+      "textures": 39,
       "geometries": 63,
-      "js_heap_bytes": 97400000
+      "js_heap_bytes": 91700000
     }
   },
   "results": {
@@ -596,7 +596,7 @@
       "pass": true
     },
     "step_p95_ms": {
-      "measured": 0.30500006675720215,
+      "measured": 0.309999942779541,
       "budget": 1,
       "pass": true
     },
@@ -616,17 +616,17 @@
       "pass": true
     },
     "gpu_bytes": {
-      "measured": 249777303,
+      "measured": 257641623,
       "budget": 268435456,
       "pass": true
     },
     "js_heap_bytes": {
-      "measured": 97400000,
+      "measured": 91700000,
       "budget": 314572800,
       "pass": true
     },
     "js_gz_bytes": {
-      "measured": 228318,
+      "measured": 228875,
       "budget": 1000000,
       "pass": true
     },

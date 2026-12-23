@@ -183,6 +183,35 @@ While walking (three replays of the run above): p50 / p95 4.1–5.0 / 7.2–7.4 
 
 **Frame time was not clean at every sun.** Two other angles were replayed for comparison. 216°, 35° passed. 244°, 19° failed twice, at a different place each time: frame p95 66.66 ms at the `goal` camera (its GPU p95 was 7.1 ms), then p99 50 ms in one replay. Late frames of this kind also occur on older builds; their cause is not established.
 
+### Light from the sky, sharper sky, fog (D-34)
+Measured 2026-12-23 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the reference M1**, Chromium 161 headless with ANGLE Metal, 1440×900 at DPR 2, world `416c61115416842b`. "Old" is a build of `3886097`, "main" of `d96d80b` (D-33), "new" this change. `web/perf_report.json` is the new build's `cd web && SHOTS=3a npm run perf`, which passed every budget.
+
+**Counts**, `npm run perf`: draw calls 90 at most; shadow pass 29 at most after the first frame, 54 to 60 on the first; triangles 889,787; JS 228,875 B gzipped; JS heap 92 MB; step p95 0.31 ms; frame p95 and p99 16.67 ms; longest frame of the three replays 683 ms.
+
+**GPU memory:** 257,641,623 B of 268,435,456 (main 249,777,303): render targets 32,997,376 (25,133,056: the 512² sky cube without depth), the rest unchanged.
+
+**GPU time**, p50 ms at each camera of `web/e2e/stops.json`, the three builds loaded in turn at each stop, the order rotating, 5 rounds (a one-off Playwright script, not committed; 299 timed frames a load; load average 9 to 15, other programs busy). Target: at most 1.5 ms over old. New was timed before the last change of light and fog constants, which changed no shader work.
+
+| Camera | Old, rounds 1 to 5 | New, rounds 1 to 5 | Median of new − old | Median of new − main |
+|---|---|---|---|---|
+| `spawn` | 4.6 / 4.0 / 4.4 / 3.6 / 3.7 | 4.6 / 5.0 / 5.0 / 3.5 / 4.1 | +0.36 | +0.12 |
+| `south-wall` | 4.9 / 5.9 / 5.8 / 5.0 / 6.0 | 5.6 / 5.7 / 6.1 / 4.9 / 4.0 | −0.02 | 0.00 |
+| `goal` | 4.6 / 3.7 / 2.7 / 5.6 / 4.7 | 5.4 / 3.6 / 3.3 / 4.2 / 5.2 | +0.55 | −0.04 |
+| `north-west` | 5.0 / 2.9 / 3.1 / 4.9 / 4.5 | 4.3 / 3.7 / 3.1 / 5.0 / 5.5 | +0.14 | +0.15 |
+| `mid-route` | 3.3 / 3.1 / 2.6 / 5.6 / 5.5 | 3.0 / 4.0 / 2.9 / 3.9 / 4.2 | −0.32 | −0.76 |
+| `canopy` | 5.6 / 4.6 / 7.1 / 4.7 / 4.8 | 5.3 / 5.1 / 5.1 / 5.1 / 5.1 | +0.32 | −0.32 |
+| `into-sun` | 4.5 / 3.4 / 6.9 / 4.4 / 3.0 | 6.0 / 3.6 / 7.3 / 4.2 / 5.6 | +0.38 | +0.66 |
+| `glass` | 5.5 / 5.0 / 5.5 / 2.4 / 5.5 | 4.1 / 3.1 / 2.9 / 3.4 / 5.8 | −1.43 | −0.25 |
+
+**Time to playable** at 50 Mbit/s and 20 ms, ten loads each, old, main and new in turn (the method of the `loads` test, in a one-off script). **The target of at most 0.3 s over old is missed in a software renderer**, which the test and CI use:
+
+| Renderer | Old, median | Main, median | New, median |
+|---|---|---|---|
+| SwiftShader (headless default) | 1,979 ms | 1,981 ms | 2,574 ms (+595) |
+| Apple M4 Pro GPU | 2,113 ms | 2,114 ms | 2,135 ms (+22) |
+
+The difference is in drawing the sky at load: the 512² cube has four times the pixels of the former 256², and a second 256² capture is drawn without the sun disc. Budget 5,000 ms.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.

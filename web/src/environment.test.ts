@@ -40,7 +40,7 @@ test("percentile is the nearest rank", () => {
   expect(percentile([], 95)).toBeNaN();
 });
 
-test("render meshes receive shadows; terrain and nodes with extras.shadow false cast none; only metallic materials get the sky; textures are filtered along the view", () => {
+test("render meshes receive shadows; terrain and nodes with extras.shadow false cast none; textures are filtered along the view", () => {
   const box = new BoxGeometry();
   const mesh = (
     name: string,
@@ -60,8 +60,7 @@ test("render meshes receive shadows; terrain and nodes with extras.shadow false 
   const column = mesh("column", wall, { shadow: true });
   const plain = mesh("building", wall);
   const root = new Mesh().add(terrain, louvre, column, plain);
-  const sky = new Texture();
-  prepareMeshes(root, sky);
+  prepareMeshes(root);
   expect([terrain, louvre, column, plain].map((m) => m.receiveShadow)).toEqual([
     true,
     true,
@@ -74,8 +73,6 @@ test("render meshes receive shadows; terrain and nodes with extras.shadow false 
     true,
     true,
   ]);
-  expect(metal.envMap).toBe(sky);
-  expect(wall.envMap).toBeNull();
   expect(paving.anisotropy).toBeGreaterThan(1);
 });
 
