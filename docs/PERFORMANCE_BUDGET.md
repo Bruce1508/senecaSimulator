@@ -76,6 +76,16 @@ Perf replay with an exterior on every building (D-24), measured 2026-12-22 (unco
 
 The budgets of the table above are unchanged. The façade stage's own limits, which D-21 set for one wall, are now 16 nodes, 120,000 triangles and 4,500,000 bytes (8 nodes and 30,000 triangles before), and its position grid is 10 mm (5 mm before): raised for ten buildings, approved by the owner on 2026-12-22.
 
+Perf replay with the whole environment (D-25 to D-31), measured 2026-12-23 (uncommitted work on top of `66b9934`), the same Apple M4 Pro, Chromium 161, `npm run perf`, world `b0354ef09475e4cf`, against the D-24 world replayed the same day. The M1 check is still open. A run ten minutes earlier on the same world missed one budget: p99 33.33 ms in the first of its three 300-frame stops at the south wall, with other programs holding the Mac at a load average of 41 to 68; its three walks had p99 16.67 ms. The run below passes everything, at a load average of 40.
+- frame time: p95 16.67 ms, p99 16.67 ms (vsync-locked, a ceiling reading), as before; longest frame of the three runs 850, 750, 750 ms (517 to 600 ms on a quieter machine), cause not established; step p95 0.16 ms;
+- draw calls: 95 against 53; shadow pass 31 against 17;
+- triangles: 1,034,144 against 590,061 (+75 %);
+- GPU memory as `gpuBytes` counts it: 41,882,242 bytes against 25,738,980;
+- world: 14,407,952 bytes uncompressed against 12,612,407, 96 % of the 15 MB budget, so little can be added without packing (stage 11); JS 218,942 bytes gzipped against 194,548; JS heap 123 MB against 26 MB, 39 % of its budget (grown plants, painted leaves and the ground cover grid);
+- time to playable 3.27, 3.37 and 3.46 s at 50 Mbit/s and 20 ms (budget 5 s), BVH build 58 to 61 ms (budget 100 ms), both on the world before (`cbba507159250fbb`, 8 kB smaller), 1440 × 900.
+
+No budget of the table was raised. New stage limits: ground 16 nodes, 200,000 triangles, 5 MB; objects 32 nodes, 700,000 bytes, 14 shadow casters; surroundings 6 nodes, 180,000 triangles, 2,200,000 bytes with their trees.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.

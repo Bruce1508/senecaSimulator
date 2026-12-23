@@ -67,16 +67,20 @@ def test_check_fails_for_a_tree_in_a_footprint_the_site_outside_or_off_the_terra
     tpos, ttri = terrain.lattice_mesh(dtm, T, None, AREA)
     e, n, h, radius = trees.detect(dtm, dsm, T, AREA, FOOT, SITE)
     x, _, z = frame.to_world(e, n, 0.0)
-    instances.write(tmp_path / "trees.bin", x, terrain.surface(tpos, ttri, x, z)[1], z, h, radius)
+    instances.write(tmp_path / "trees.bin", x, terrain.surface(tpos, ttri, x, z)[1], z, h, radius, np.zeros(len(x)))
     t = instances.read(tmp_path / "trees.bin")
     ok = trees.check(t, AREA, FOOT, SITE, tpos, ttri)
     assert ok["placement"]["pass"] and ok["ground"]["pass"], ok
-    for (e, n), key in (((E0, N0 + 10), "in_footprints"), (IN_SITE, "in_construction"), ((E0 + 80, N0), "outside_slice")):
+    for (e, n), key in (((E0, N0 + 10), "in_footprints"), (IN_SITE, "in_site"), ((E0 + 80, N0), "outside_slice")):
         moved = t.copy()
         x, _, z = frame.to_world(e, n, 0.0)
         moved[0, [0, 2]] = x, z
         r = trees.check(moved, AREA, FOOT, SITE, tpos, ttri)
         assert r["placement"][key] == 1 and not r["placement"]["pass"], key
+    moved = t.copy()
+    x, _, z = frame.to_world(*IN_SITE, 0.0)
+    moved[0, [0, 2]] = x, z
+    assert trees.check(moved, AREA, FOOT, SITE, tpos, ttri, kept=shapely.MultiPoint([(x, z)]))["placement"]["pass"], "a surveyed tree the site kept is named"
     lifted = t.copy()
     lifted[:, 1] += 0.5
     assert not trees.check(lifted, AREA, FOOT, SITE, tpos, ttri)["ground"]["pass"], "a tree off the terrain fails"
@@ -99,3 +103,15 @@ def test_check_fails_for_a_trunk_on_paving_or_at_an_entrance():
     assert access(shapely.box(x + 1, z, x + 5, z + 5), (x + 3, z))["pass"]
     assert access(shapely.box(x - 1, z - 1, x + 5, z + 5), (x + 3, z)) == access(shapely.Polygon(), (x + 3, z)) | {"on_paving": 1, "pass": False}
     assert not access(shapely.Polygon(), (x + 1, z))["pass"], "a trunk 1 m from an entrance blocks it"
+
+
+def test_the_survey_names_known_kinds_and_every_tree_becomes_a_solid_trunk():
+    rows = trees.json.load(open(trees.SURVEY))["trees"]
+    assert len(rows) > 200 and {t["kind"] for t in rows} <= set(trees.KINDS), "a kind the runtime has no model for"
+    at = np.array([t["at"] for t in rows])
+    gap = np.hypot(*(at[:, None] - at[None]).transpose(2, 0, 1)) + np.eye(len(at)) * 9
+    assert gap.min() > 0.8, f"two trees in one place: {at[np.unravel_index(gap.argmin(), gap.shape)[0]]}"
+    pos, tri = trees.solids(np.array([0.0, 5.0]), np.array([0.0, 5.0]), np.array([4.0, 14.0]), np.array([1.0, 2.0]))
+    assert pos[:, 1].min() < 1.0 and pos[:, 1].max() > 3.7, "a trunk is rooted in the ground and taller than the player"
+    wide = [np.ptp(pos[np.hypot(pos[:, 0] - c, pos[:, 2] - c) < 2][:, 0]) for c in (0, 5)]
+    assert wide[0] < wide[1] and len(tri), "a taller tree has a thicker trunk"

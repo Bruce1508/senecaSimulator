@@ -49,7 +49,7 @@
     },
     "shingle": {
       "size": 256,
-      "tile_m": 1.92,
+      "tile_m": 1.2,
       "seed": 31
     },
     "wood": {
@@ -86,6 +86,12 @@
     "gloss": {
       "metallic": 0.0,
       "roughness": 0.35,
+      "shadow": true
+    },
+    "metal": {
+      "texture": "panel",
+      "metallic": 0.3,
+      "roughness": 0.42,
       "shadow": true
     },
     "paint": {
@@ -159,10 +165,22 @@
       }
     },
     "703666023": {
-      "label": "D, black chimney beside its west side",
-      "stacks": [{"at": [-87.6, 38.3], "width_m": 0.76, "top_y": 30.3}],
+      "label": "D, black chimney beside its west side, the hall's covered front and the red room",
+      "stacks": [
+        {"at": [-87.6, 38.3], "width_m": 0.76, "top_y": 30.3},
+        {"at": [6.7, 82.9], "width_m": 0.22, "top_y": 19.36},
+        {"plan": [[-27.8, 77.8], [-26.9, 80.6], [-22.8, 79.4], [-23.7, 76.6]], "top_y": 16.3}
+      ],
+      "raised": {
+        "underside_y": 19.36,
+        "post_m": 0.22,
+        "plan": [[-19.12, 88.55], [4.88, 78.17], [7.27, 83.68], [-16.74, 94.06]],
+        "posts": [[-14.79, 89.51], [-9.0, 87.01], [-3.22, 84.51], [2.56, 82.01]],
+        "estimated": true,
+        "basis": "The architect's photo shows the hall's roof on slim columns well in front of its glass wall; the wall's setback (3.2 m) and the columns' places are about +-0.7 m."
+      },
       "estimated": true,
-      "basis": "Black stack standing in the court between B and D in the tour panoramas; position and width about +-0.5 m."
+      "basis": "Black stack standing in the court between B and D in the tour panoramas; position and width about +-0.5 m. The hall's corner column and the red room beside it from the architect's photo and the 2025 orthophoto, about +-0.5 m."
     },
     "703666020": {
       "label": "CITE (K), covered walkway along the south wall and the red K pylon in the plaza",

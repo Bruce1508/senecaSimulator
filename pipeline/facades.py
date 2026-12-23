@@ -17,9 +17,7 @@ import glob
 import hashlib
 import json
 import os
-import struct
 import sys
-import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -50,17 +48,6 @@ DEEP_M = 8.0
 BLANK_M2 = 25.0
 EAVE_M = 4.0
 ROOF_PX = 25
-
-
-def png(rgb):
-    """An 8-bit RGB PNG of an (h, w, 3) uint8 array: every row Up-filtered, zlib level 9, no metadata, so equal pixels always give equal bytes."""
-    h, w, _ = rgb.shape
-    rows = rgb.reshape(h, w * 3).astype(np.int16)
-    up = rows.copy()
-    up[1:] -= rows[:-1]
-    data = np.concatenate([np.full((h, 1), 2, np.uint8), (up % 256).astype(np.uint8)], 1).tobytes()
-    chunk = lambda kind, body: struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(data, 9)) + chunk(b"IEND", b"")
 
 
 def specs(folder=terrain.EXTERIORS):
@@ -329,10 +316,10 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     footprints, entries, columns = scene(osm, area, config)
     b = build(entries, ground, columns)
     textures = {config["materials"][m]["texture"] for m in b.meshes if "texture" in config["materials"][m]}
-    pngs = {name: png(exterior.texture(name, config["textures"][name])) for name in sorted(textures)}
+    pngs = {name: glb.png(exterior.texture(name, config["textures"][name])) for name in sorted(textures)}
     path = f"{out_dir}/facades.glb"
     glb.write(path, nodes_of(b, config["materials"], config["textures"], inputs), GENERATOR, textures=pngs, quantize=True, grid_m=GRID_M)
-    solids = collision.walls(osm, area, json.load(open(agent_path))["passage"])[0]
+    solids = buildings.solids(osm, area, json.load(open(agent_path))["passage"])[0]
     checks = check(path, entries, footprints, to_plan(solids), to_plan(area), ground, sampler(dsm, T))
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()

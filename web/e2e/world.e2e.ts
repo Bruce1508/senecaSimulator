@@ -4,6 +4,12 @@ import { AA, contrast, tabKey } from "./a11y";
 
 const BUDGET_MS = 5000;
 
+declare global {
+  interface Window {
+    draws?: number;
+  }
+}
+
 function record(page: Page) {
   const errors: string[] = [];
   const glbs: string[] = [];
@@ -205,6 +211,38 @@ test("a click on the ground walks from there, W walks the view, Escape returns t
 
   await page.keyboard.press("Escape");
   await expect(body).toHaveAttribute("data-mode", "orbit");
+  expect(seen.errors).toEqual([]);
+});
+
+test("the plants sway while the walker stands still, unless the visitor prefers reduced motion", async ({
+  page,
+}) => {
+  const seen = record(page);
+  const body = page.locator("body");
+  const canvas = page.locator("canvas");
+  await page.addInitScript(() => {
+    const { drawElements } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.drawElements = function (...args) {
+      window.draws = (window.draws ?? 0) + 1;
+      drawElements.apply(this, args);
+    };
+  });
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/");
+    await expect(body).toHaveAttribute("data-state", "playing");
+    await canvas.click();
+    await expect(body).toHaveAttribute("data-mode", "walk");
+    const drawn = () =>
+      page.evaluate(async () => {
+        const before = window.draws ?? 0;
+        for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame);
+        return (window.draws ?? 0) - before;
+      });
+    // The walker first settles on the ground, which draws too.
+    if (reducedMotion === "reduce") await expect.poll(drawn).toBe(0);
+    else for (let i = 0; i < 5; i++) expect(await drawn()).toBeGreaterThan(0);
+  }
   expect(seen.errors).toEqual([]);
 });
 

@@ -70,7 +70,7 @@ def main(agent_path, out_dir):
     cpos, ctri = buildings.merge([(pos, tri)] + [b for _, b in blocks])
     glb.write(f"{out_dir}/collision.glb", [("collision", cpos, ctri, EXTRAS, None)], GENERATOR)
 
-    forest = np.array([(x, height(x, z), z, h, r) for x, z, h, r in TREES])
+    forest = np.array([(x, height(x, z), z, h, r, k) for k, (x, z, h, r) in enumerate(TREES)])
     instances.write(f"{out_dir}/trees.bin", *forest.T)
 
     script = fetch.sha256([os.path.abspath(__file__)])
@@ -83,6 +83,7 @@ def main(agent_path, out_dir):
             positions += [p for _, p, _, _ in glb.read(path)]
     path = f"{out_dir}/trees.bin"
     tree_asset = {"id": "trees", "role": "instances", "uri": "trees.bin", "bytes": os.path.getsize(path), "sha256": fetch.sha256([path])}
+    tree_asset |= {"fields": list(instances.FIELDS), "kinds": ["maple", "spruce", "linden"]}
     assets.append(tree_asset | {"sources": ["synthetic"], "estimated": True})
     agent = json.load(open(agent_path))
     inputs = {"agent": fetch.sha256([agent_path]), "webfixture": script}

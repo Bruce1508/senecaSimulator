@@ -29,7 +29,16 @@ export interface Asset {
   readonly sha256: string;
   readonly sources: readonly string[];
   readonly estimated: boolean;
+  /**
+   * Schema 1.3, of an `instances` asset: the float32 values of a record, INSTANCE_FIELDS first, and the names its
+   * `kind` field indexes. Without `fields` a record is INSTANCE_FIELDS.
+   */
+  readonly fields?: readonly string[];
+  readonly kinds?: readonly string[];
 }
+
+/** The values every plant record starts with. */
+export const INSTANCE_FIELDS = ["x", "y", "z", "height", "radius"] as const;
 
 /** A fence line in plan view, world (x, z). */
 export interface Fence {
@@ -142,6 +151,23 @@ function isAgent(v: unknown): v is Agent {
   );
 }
 
+const isNames = (v: unknown): v is readonly string[] =>
+  Array.isArray(v) &&
+  v.length > 0 &&
+  v.every((s) => matches(s, ID)) &&
+  new Set(v).size === v.length;
+
+/** `fields` and `kinds` belong to `instances` assets, and a `kind` field needs the `kinds` it indexes. */
+function hasRecordLayout({ role, fields, kinds }: Record<string, unknown>): boolean {
+  if (fields === undefined) return kinds === undefined;
+  return (
+    role === "instances" &&
+    isNames(fields) &&
+    INSTANCE_FIELDS.every((name, i) => fields[i] === name) &&
+    (fields.includes("kind") ? isNames(kinds) : kinds === undefined)
+  );
+}
+
 function isAsset(v: unknown): v is Asset {
   return (
     isRecord(v) &&
@@ -154,7 +180,8 @@ function isAsset(v: unknown): v is Asset {
     Array.isArray(v.sources) &&
     v.sources.length > 0 &&
     v.sources.every((s) => matches(s, ID)) &&
-    typeof v.estimated === "boolean"
+    typeof v.estimated === "boolean" &&
+    hasRecordLayout(v)
   );
 }
 
@@ -207,7 +234,7 @@ const isSource = (v: unknown): v is Source =>
 
 /**
  * True for a manifest of schema major 1 with a valid frame, agent, bounds, assets, fences and sources, and a valid
- * gameplay block when it has one (schema 1.1, arrival_m since 1.2); any other major is refused.
+ * gameplay block when it has one (schema 1.1, arrival_m since 1.2, plant kinds since 1.3); any other major is refused.
  */
 export function isManifest(value: unknown): value is Manifest {
   if (!isRecord(value) || typeof value.schema !== "string") return false;

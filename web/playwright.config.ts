@@ -9,6 +9,8 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.ts",
   forbidOnly: true,
+  // Plants sway in the wind, so a view that stands still is only the same picture twice without it.
+  use: { contextOptions: { reducedMotion: "reduce" } },
   projects: [
     {
       name: "chromium",

@@ -76,6 +76,9 @@ def fetch(src, raw):
     elif src["kind"] == "hrdem_window":
         env = {**os.environ, "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif"}
         subprocess.run([sys.executable, "-I", os.path.join(HERE, "hrdem_window.py"), dest, src["project"]], check=True, env=env, stdout=subprocess.DEVNULL)
+    elif src["kind"] == "ortho":
+        window = [src["service"], src["level"], *src["extent"], src["m_per_px"], dest]
+        subprocess.run([sys.executable, "-I", os.path.join(HERE, "ortho.py"), *map(str, window)], check=True)
     else:
         raise ValueError(src["kind"])
 

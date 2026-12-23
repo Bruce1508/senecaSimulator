@@ -54,12 +54,14 @@ def test_bake_writes_a_manifest_of_its_own_glbs(baked):
     assert m == manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite), "a re-run on the same bake must give the same manifest and world_version"
     assert {a["uri"]: (a["bytes"], a["sha256"]) for a in m["assets"]} == {
         n: (os.path.getsize(k_cite / n), fetch.sha256([k_cite / n]))
-        for n in ("terrain.glb", "hoarding.glb", "facades.glb", "ground.glb", "collision.glb", "trees.bin", "shrubs.bin")
+        for n in ("hoarding.glb", "facades.glb", "ground.glb", "props.glb", "collision.glb", "trees.bin", "shrubs.bin")
     }
     roles = {a["id"]: (a["role"], a["estimated"]) for a in m["assets"]}
     assert roles["trees"] == ("instances", True) and roles["hoarding"] == ("render", True), "trees and hoarding are flagged estimated"
+    plants = {a["id"]: a for a in m["assets"] if a["role"] == "instances"}
+    assert all(len(a["fields"]) == 6 and a["kinds"] for a in plants.values()), "the browser reads the plants by the field and kind names of schema 1.3"
     assert roles["facades"] == ("render", True), "the facades are a render asset flagged estimated"
-    assert roles["collision"] == ("collision", False) and roles["terrain"] == ("render", False)
+    assert roles["collision"] == ("collision", False) and "terrain" not in roles, "ground.glb covers terrain.glb, which is only an input of the other stages"
     assert roles["ground"] == ("render", True), "the ground is a render asset flagged estimated"
     assert m["inputs"] == terrain.bake_inputs(osm, cv, hrdem, agent)
     assert m["agent"] == json.load(open(agent))["player"]
@@ -119,14 +121,26 @@ def test_manifest_refuses_a_stale_or_failed_bake(baked, tmp_path):
 
     edited = tmp_path / "campus.osm"
     edited.write_bytes(osm.read_bytes() + b"\n")
-    with pytest.raises(ValueError, match="stale.*terrain.glb.*other inputs"):
+    with pytest.raises(ValueError, match="stale.*hoarding.glb.*other inputs"):
         manifest.build(sources, agent, edited, cv, hrdem, nav, k_cite)
 
     report = json.load(open(k_cite / "bake_report.json"))
+    moved = copy.deepcopy(report)
+    moved["props"]["inputs"]["ground"] = "0" * 64
+    json.dump(moved, open(k_cite / "bake_report.json", "w"))
+    with pytest.raises(ValueError, match="stale.*props.glb.*other inputs"):
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
+
     failed = copy.deepcopy(report)
     failed["collision"]["checks"]["fence"]["pass"] = False
     json.dump(failed, open(k_cite / "bake_report.json", "w"))
     with pytest.raises(ValueError, match=r"collision.glb failed its bake checks \['fence'\]"):
+        manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
+
+    other = copy.deepcopy(report)
+    other["context"]["ortho_sha256"] = "0" * 64
+    json.dump(other, open(k_cite / "bake_report.json", "w"))
+    with pytest.raises(ValueError, match="context.glb was baked from another orthophoto"):
         manifest.build(sources, agent, osm, cv, hrdem, nav, k_cite)
 
     failed = copy.deepcopy(report)

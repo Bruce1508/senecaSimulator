@@ -182,34 +182,34 @@
     "kind": "volume",
     "id": "post0",
     "centre": [-38.79, 104.83],
-    "size": [0.45, 0.45],
+    "size": [0.36, 0.36],
     "yaw": 17,
     "top": 15.95,
     "bottom": 11.5,
-    "skin": {"m": "paint", "c": "#26292b"},
-    "roof": {"m": "paint", "c": "#26292b"}
+    "skin": {"m": "concrete", "c": "#dedbd2"},
+    "roof": {"m": "concrete", "c": "#dedbd2"}
    },
    {
     "kind": "volume",
     "id": "post1",
     "centre": [-34.43, 118.66],
-    "size": [0.45, 0.45],
+    "size": [0.36, 0.36],
     "yaw": 17,
     "top": 15.95,
     "bottom": 11.5,
-    "skin": {"m": "paint", "c": "#26292b"},
-    "roof": {"m": "paint", "c": "#26292b"}
+    "skin": {"m": "concrete", "c": "#dedbd2"},
+    "roof": {"m": "concrete", "c": "#dedbd2"}
    },
    {
     "kind": "volume",
     "id": "post2",
     "centre": [-30.07, 132.49],
-    "size": [0.45, 0.45],
+    "size": [0.36, 0.36],
     "yaw": 17,
     "top": 15.95,
     "bottom": 11.5,
-    "skin": {"m": "paint", "c": "#26292b"},
-    "roof": {"m": "paint", "c": "#26292b"}
+    "skin": {"m": "concrete", "c": "#dedbd2"},
+    "roof": {"m": "concrete", "c": "#dedbd2"}
    }
   ]
  }

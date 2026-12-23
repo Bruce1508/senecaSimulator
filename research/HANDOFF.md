@@ -109,7 +109,7 @@
   - `make -C pipeline fetch process bake navcheck` exit 0 (manifest `c63de3bee49d86ed`, path 193.87 m, endpoint 0.35 m); `make verify` exit 0 (pytest 102, Vitest 93, Playwright 19).
   - **Open, needs people and hardware:** 3 testers reach K unaided in < 5 min, and `npm run perf` on an M1 MacBook Air. Steps: [TEST_STRATEGY](../docs/TEST_STRATEGY.md), "Release checks only a person can do". No `v0.1.0` tag until both pass or the owner says so. Nothing is deployed.
 - Phases 1, 2, 2.5 and 3 (architecture) are complete. The browser shows the world (M6) and walks it on the fixed-step loop (M7) with the capsule controller against `collision.glb` (M8), from the baked spawn to the K/CITE entrance on a recorded route (M9), with a distance readout, an arrival card timed in simulation steps, and an attribution screen (M10), in a lit scene with sky, shadows, trees and hoarding (M11).
-- **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-20 are in [DECISIONS.md](../docs/DECISIONS.md).
+- **Engineering docs are in [../docs/](../docs/).** Start with [ARCHITECTURE.md](../docs/ARCHITECTURE.md) and [IMPLEMENTATION_PLAN.md](../docs/IMPLEMENTATION_PLAN.md) (M0–M12). Decisions D-01 to D-31 are in [DECISIONS.md](../docs/DECISIONS.md).
 - Stack: TypeScript strict, Vite, three.js 0.188 and three-mesh-bvh at runtime. Recast offline only, until AI. Python + uv pipeline.
 - Phase 3 navmesh findings (`validation/results/navcheck.json`, now `make -C pipeline navcheck`):
 
@@ -197,9 +197,14 @@ From Phase 2.5 (measured unless marked):
 
 **CITE ground review fixes (2026-12-22, branch `cite-ground-fixes`, not merged).** D-22's validation claims corrected; the walk follows the paving that carries OSM's route, 224.18 m with 0 m on lawn or planting (D-23); false trees removed; curbs, walls and stairs solid; `ground.glb` quantized and shrubs instanced. World `9be33ff240a96779`. Stairs have equal risers from the foot up, meet the paving at both ends within 5 cm and can all be climbed. Open: a constant offset of about 0.9 m north–south between the lidar's stairs and the orthophoto's, cause not proven; the M1 perf report, and the retaining wall south of the spawn that the 1 m lidar draws as a slope.
 
+**Environment of the whole slice (2026-12-23, branch `environment-overhaul`, not merged; D-25 to D-31).** Ground, plants, campus objects and surroundings everywhere a player can go. World `b0354ef09475e4cf`, 14,407,952 bytes; route 223.48 m; every bake check, every part of `make verify` (run one by one) and WebKit pass; figures in [PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md). Two independent reviews and one re-review; their findings are fixed; the last round of fixes (low walls, kerbs at crossings, the tree belt along Finch) has tests and was inspected, but not reviewed by a second reader.
+- **Estimated or inferred, to check on site:** the flight layout of CITE's south stair; the north pavilion's setback, columns and red room (± 0.5–0.7 m); deck-stair rails; `wayfinder-2`, `sign_round-2`, picnic tables 5–8, planters 1–3, bin 8, both red frames; what the plates of signs say; fittings of the farm container and the tank; tree species; widths of the roads that the kerbs past the slice follow.
+- **Left out because no source settles it:** an unidentified light-blue object at (−117, −2), the repair station, banners on the parking lights, the designs of two flags, a third-party mural, Odeyto's cedars (absent on the 2025 orthophoto).
+- **Known cosmetic limits:** a faint line at sill height on some walls within 2 m; slightly serrated shadow edges under sills; one tree hides the letters from some points on Finch.
+
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged) → M12 (merged).** Next action, the owner's: the M1 perf report and the 3-tester playtest, then the `v0.1.0` tag.
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged) → M12 (merged).** Next action, the owner's: look at and merge `environment-overhaul`; then the M1 perf report and the 3-tester playtest, then the `v0.1.0` tag. Before a public release, ask Seneca about its letters and signs (question 3).
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
 4. Only then: façades, interiors (after permission) and the survival loop.

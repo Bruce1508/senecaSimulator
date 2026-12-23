@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-23T03:56:55.963Z",
+  "date": "2026-12-23T07:50:49.564Z",
   "command": "npm run perf",
   "device": {
     "cpu": "Apple M4 Pro",
@@ -9,7 +9,7 @@
     "webgl_renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Unspecified Version)",
     "is_reference_device": false
   },
-  "world_version": "296731e4dbc1326c",
+  "world_version": "b0354ef09475e4cf",
   "viewport": [
     1440,
     900
@@ -28,68 +28,68 @@
         "p50": 16.665000000000873,
         "p95": 16.67000000000189,
         "p99": 16.67000000000553,
-        "max": 233.32
+        "max": 849.9699999999999
       },
       "step_ms": {
-        "p95": 0.1650000810623169,
-        "max": 1.1449999809265137
+        "p95": 0.15500009059906006,
+        "max": 1.1200000047683716
       },
-      "draw_calls_max": 53,
-      "shadow_calls_max": 17,
-      "triangles_max": 590061,
+      "draw_calls_max": 95,
+      "shadow_calls_max": 31,
+      "triangles_max": 1034144,
       "gpu_bytes": {
-        "geometry": 8961764,
+        "geometry": 25105026,
         "shadow_maps": 16777216
       },
-      "textures": 26,
-      "geometries": 37,
-      "js_heap_bytes": 26000000
+      "textures": 38,
+      "geometries": 67,
+      "js_heap_bytes": 123000000
     },
     {
-      "frames": 4513,
+      "frames": 4445,
       "frame_ms": {
         "p50": 16.665000000000873,
         "p95": 16.67000000000189,
         "p99": 16.67000000000553,
-        "max": 149.99399999999997
+        "max": 749.965
       },
       "step_ms": {
         "p95": 0.16000008583068848,
-        "max": 1.5999999046325684
+        "max": 0.8700000047683716
       },
-      "draw_calls_max": 53,
-      "shadow_calls_max": 17,
-      "triangles_max": 590061,
+      "draw_calls_max": 95,
+      "shadow_calls_max": 31,
+      "triangles_max": 1034144,
       "gpu_bytes": {
-        "geometry": 8961764,
+        "geometry": 25105026,
         "shadow_maps": 16777216
       },
-      "textures": 26,
-      "geometries": 37,
-      "js_heap_bytes": 26000000
+      "textures": 38,
+      "geometries": 67,
+      "js_heap_bytes": 123000000
     },
     {
-      "frames": 4513,
+      "frames": 4483,
       "frame_ms": {
         "p50": 16.665000000000873,
         "p95": 16.67000000000189,
         "p99": 16.67000000000553,
-        "max": 149.99400000000003
+        "max": 749.97
       },
       "step_ms": {
-        "p95": 0.15999996662139893,
-        "max": 0.6449999809265137
+        "p95": 0.14499998092651367,
+        "max": 1.065000057220459
       },
-      "draw_calls_max": 53,
-      "shadow_calls_max": 17,
-      "triangles_max": 590061,
+      "draw_calls_max": 95,
+      "shadow_calls_max": 31,
+      "triangles_max": 1034144,
       "gpu_bytes": {
-        "geometry": 8961764,
+        "geometry": 25105026,
         "shadow_maps": 16777216
       },
-      "textures": 26,
-      "geometries": 37,
-      "js_heap_bytes": 26000000
+      "textures": 38,
+      "geometries": 67,
+      "js_heap_bytes": 123000000
     }
   ],
   "south_wall_stop": {
@@ -101,22 +101,22 @@
           "p50": 16.66500000000815,
           "p95": 16.669999999998254,
           "p99": 16.670000000012806,
-          "max": 16.670000000012806
+          "max": 33.3350000000064
         },
         "step_ms": {
           "p95": null,
           "max": null
         },
-        "draw_calls_max": 36,
+        "draw_calls_max": 65,
         "shadow_calls_max": 0,
-        "triangles_max": 495034,
+        "triangles_max": 650004,
         "gpu_bytes": {
-          "geometry": 8961764,
+          "geometry": 25105026,
           "shadow_maps": 16777216
         },
-        "textures": 26,
-        "geometries": 37,
-        "js_heap_bytes": 26000000
+        "textures": 38,
+        "geometries": 67,
+        "js_heap_bytes": 123000000
       },
       {
         "frames": 300,
@@ -130,16 +130,16 @@
           "p95": null,
           "max": null
         },
-        "draw_calls_max": 36,
+        "draw_calls_max": 65,
         "shadow_calls_max": 0,
-        "triangles_max": 495034,
+        "triangles_max": 650004,
         "gpu_bytes": {
-          "geometry": 8961764,
+          "geometry": 25105026,
           "shadow_maps": 16777216
         },
-        "textures": 26,
-        "geometries": 37,
-        "js_heap_bytes": 26000000
+        "textures": 38,
+        "geometries": 67,
+        "js_heap_bytes": 123000000
       },
       {
         "frames": 300,
@@ -153,16 +153,16 @@
           "p95": null,
           "max": null
         },
-        "draw_calls_max": 36,
+        "draw_calls_max": 65,
         "shadow_calls_max": 0,
-        "triangles_max": 495034,
+        "triangles_max": 650004,
         "gpu_bytes": {
-          "geometry": 8961764,
+          "geometry": 25105026,
           "shadow_maps": 16777216
         },
-        "textures": 26,
-        "geometries": 37,
-        "js_heap_bytes": 26000000
+        "textures": 38,
+        "geometries": 67,
+        "js_heap_bytes": 123000000
       }
     ]
   },
@@ -178,42 +178,42 @@
       "pass": true
     },
     "step_p95_ms": {
-      "measured": 0.1650000810623169,
+      "measured": 0.16000008583068848,
       "budget": 1,
       "pass": true
     },
     "draw_calls": {
-      "measured": 53,
+      "measured": 95,
       "budget": 150,
       "pass": true
     },
     "shadow_calls": {
-      "measured": 17,
+      "measured": 31,
       "budget": 60,
       "pass": true
     },
     "triangles": {
-      "measured": 590061,
+      "measured": 1034144,
       "budget": 1500000,
       "pass": true
     },
     "gpu_bytes": {
-      "measured": 25738980,
+      "measured": 41882242,
       "budget": 268435456,
       "pass": true
     },
     "js_heap_bytes": {
-      "measured": 26000000,
+      "measured": 123000000,
       "budget": 314572800,
       "pass": true
     },
     "js_gz_bytes": {
-      "measured": 194548,
+      "measured": 218942,
       "budget": 1000000,
       "pass": true
     },
     "world_bytes": {
-      "measured": 12612407,
+      "measured": 14407952,
       "budget": 15000000,
       "pass": true
     }

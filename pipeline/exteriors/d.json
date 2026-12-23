@@ -38,7 +38,13 @@
       "basis": "cite_131: the glass strip returns round the block's west corner",
       "parts": [
        {"kind": "box", "s": [0, 12.109999999999998], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
-       {"kind": "windows", "rects": [[0.02, 12.089999999999998, 21.46, 28.99]], "glass": "#a9c4c5", "reveal": 0.08, "frame": {"c": "#c5d3d4", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[0.02, 12.089999999999998, 21.46, 28.99]],
+        "glass": "#a9c4c5",
+        "reveal": 0.08,
+        "frame": {"c": "#c5d3d4", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [0, 12.109999999999998],
@@ -61,7 +67,13 @@
       "parts": [
        {"kind": "windows", "rects": [[7.0, 8.3, 17.2, 20.0]], "glass": "#2c3639", "reveal": 0.18, "frame": {"c": "#3a3f40", "t": 0.06}},
        {"kind": "box", "s": [0, 42.6486534573883], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
-       {"kind": "windows", "rects": [[0.02, 42.628653457388296, 21.46, 28.99]], "glass": "#a9c4c5", "reveal": 0.08, "frame": {"c": "#c5d3d4", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[0.02, 42.628653457388296, 21.46, 28.99]],
+        "glass": "#a9c4c5",
+        "reveal": 0.08,
+        "frame": {"c": "#c5d3d4", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [0, 42.6486534573883],
@@ -69,7 +81,24 @@
         "module": 0.64,
         "glass": "#3d4a4a",
         "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
-        "vision": [[[0.5, 3.0], [4.1, 5.3], [7.8, 10.3], [12.7, 14.2], [15.2, 18.8], [21.5, 25.2], [29.0, 30.9], [31.5, 34.0], [36.0, 38.0], [39.6, 41.8]], [[0, 2.0], [5.4, 8.0], [8.7, 9.1], [11.5, 12.7], [15.3, 16.4], [17.2, 20.2], [21.5, 24.5], [25.2, 26.4], [27.7, 28.0], [29.0, 33.0], [33.6, 34.0], [36.4, 38.6], [40.0, 41.6]]],
+        "vision": [
+         [[0.5, 3.0], [4.1, 5.3], [7.8, 10.3], [12.7, 14.2], [15.2, 18.8], [21.5, 25.2], [29.0, 30.9], [31.5, 34.0], [36.0, 38.0], [39.6, 41.8]],
+         [
+          [0, 2.0],
+          [5.4, 8.0],
+          [8.7, 9.1],
+          [11.5, 12.7],
+          [15.3, 16.4],
+          [17.2, 20.2],
+          [21.5, 24.5],
+          [25.2, 26.4],
+          [27.7, 28.0],
+          [29.0, 33.0],
+          [33.6, 34.0],
+          [36.4, 38.6],
+          [40.0, 41.6]
+         ]
+        ],
         "blinds": 0.15,
         "rail": "#cdd6d3",
         "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
@@ -83,7 +112,13 @@
       "basis": "res_101zoom_D_east rectified: glass strip window groups",
       "parts": [
        {"kind": "box", "s": [0, 46.080588606409826], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
-       {"kind": "windows", "rects": [[0.02, 46.06058860640982, 21.46, 28.99]], "glass": "#a9c4c5", "reveal": 0.08, "frame": {"c": "#c5d3d4", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[0.02, 46.06058860640982, 21.46, 28.99]],
+        "glass": "#a9c4c5",
+        "reveal": 0.08,
+        "frame": {"c": "#c5d3d4", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [0, 46.080588606409826],
@@ -91,7 +126,24 @@
         "module": 0.64,
         "glass": "#3d4a4a",
         "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
-        "vision": [[[1.8, 3.9], [4.3, 5.4], [8.0, 10.3], [14.0, 15.4], [16.4, 17.4], [20.1, 22.3], [26.0, 27.6], [28.5, 30.8], [33.2, 35.4], [38.0, 43.5]], [[0, 0.6], [1.8, 4.0], [4.2, 5.4], [6.2, 6.6], [7.9, 9.2], [10.2, 12.7], [16.4, 18.7], [20.1, 24.8], [28.4, 29.1], [29.7, 30.9], [33.2, 36.8], [38.0, 41.0], [41.6, 44.5]]],
+        "vision": [
+         [[1.8, 3.9], [4.3, 5.4], [8.0, 10.3], [14.0, 15.4], [16.4, 17.4], [20.1, 22.3], [26.0, 27.6], [28.5, 30.8], [33.2, 35.4], [38.0, 43.5]],
+         [
+          [0, 0.6],
+          [1.8, 4.0],
+          [4.2, 5.4],
+          [6.2, 6.6],
+          [7.9, 9.2],
+          [10.2, 12.7],
+          [16.4, 18.7],
+          [20.1, 24.8],
+          [28.4, 29.1],
+          [29.7, 30.9],
+          [33.2, 36.8],
+          [38.0, 41.0],
+          [41.6, 44.5]
+         ]
+        ],
         "blinds": 0.15,
         "rail": "#cdd6d3",
         "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
@@ -106,7 +158,13 @@
       "confidence": "observed",
       "basis": "tour panorama 'Aerial View of Building A' rectified (camera solved to about 0.5 m): concrete base with glazed entrance recess and red D cube, two glass storeys from 2.2 m east of the corner",
       "parts": [
-       {"kind": "windows", "rects": [[2.22, 34.22149265293523, 21.42, 28.78]], "glass": "#73847c", "reveal": 0.08, "frame": {"c": "#c4cfca", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[2.22, 34.22149265293523, 21.42, 28.78]],
+        "glass": "#73847c",
+        "reveal": 0.08,
+        "frame": {"c": "#c4cfca", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [2.2, 34.241492652935236],
@@ -114,7 +172,43 @@
         "module": 0.64,
         "glass": "#3d4a4a",
         "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
-        "vision": [[[3.95, 4.9], [5.8, 6.3], [8.85, 9.25], [9.7, 9.95], [12.55, 12.75], [13.05, 13.5], [13.85, 14.9], [17.6, 18.0], [18.8, 20.0], [21.2, 21.85], [25.1, 25.5], [26.3, 27.3], [30.0, 30.5], [31.2, 32.3]], [[2.2, 3.6], [3.95, 4.9], [5.1, 5.35], [6.05, 6.35], [8.85, 9.9], [10.1, 11.2], [12.55, 13.6], [13.85, 14.7], [17.55, 18.0], [18.5, 19.95], [20.4, 22.35], [22.5, 23.6], [25.05, 26.0], [26.3, 27.0], [30.15, 30.8], [31.1, 32.25], [32.8, 33.75]]],
+        "vision": [
+         [
+          [3.95, 4.9],
+          [5.8, 6.3],
+          [8.85, 9.25],
+          [9.7, 9.95],
+          [12.55, 12.75],
+          [13.05, 13.5],
+          [13.85, 14.9],
+          [17.6, 18.0],
+          [18.8, 20.0],
+          [21.2, 21.85],
+          [25.1, 25.5],
+          [26.3, 27.3],
+          [30.0, 30.5],
+          [31.2, 32.3]
+         ],
+         [
+          [2.2, 3.6],
+          [3.95, 4.9],
+          [5.1, 5.35],
+          [6.05, 6.35],
+          [8.85, 9.9],
+          [10.1, 11.2],
+          [12.55, 13.6],
+          [13.85, 14.7],
+          [17.55, 18.0],
+          [18.5, 19.95],
+          [20.4, 22.35],
+          [22.5, 23.6],
+          [25.05, 26.0],
+          [26.3, 27.0],
+          [30.15, 30.8],
+          [31.1, 32.25],
+          [32.8, 33.75]
+         ]
+        ],
         "blinds": 0.15,
         "rail": "#cdd6d3",
         "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
@@ -142,7 +236,13 @@
       "confidence": "observed",
       "basis": "tour panorama 'Aerial View of Building A' rectified (camera solved to about 0.5 m): dark opening about 5 m wide under two glass storeys",
       "parts": [
-       {"kind": "windows", "rects": [[0.02, 11.846591760063209, 21.42, 28.78]], "glass": "#73847c", "reveal": 0.08, "frame": {"c": "#c4cfca", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[0.02, 11.846591760063209, 21.42, 28.78]],
+        "glass": "#73847c",
+        "reveal": 0.08,
+        "frame": {"c": "#c4cfca", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [0.0, 11.866591760063208],
@@ -150,7 +250,10 @@
         "module": 0.64,
         "glass": "#3d4a4a",
         "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
-        "vision": [[[1.35, 2.4], [2.55, 3.6], [6.2, 7.3], [9.75, 10.5], [10.9, 11.866591760063208]], [[0.1, 0.95], [1.45, 2.8], [3.45, 3.6], [6.2, 7.3], [9.75, 10.85]]],
+        "vision": [
+         [[1.35, 2.4], [2.55, 3.6], [6.2, 7.3], [9.75, 10.5], [10.9, 11.866591760063208]],
+         [[0.1, 0.95], [1.45, 2.8], [3.45, 3.6], [6.2, 7.3], [9.75, 10.85]]
+        ],
         "blinds": 0.15,
         "rail": "#cdd6d3",
         "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
@@ -173,7 +276,13 @@
       "confidence": "observed",
       "basis": "tour panorama 'Aerial View of Building A' rectified (camera solved to about 0.5 m): two glass storeys above the low west block",
       "parts": [
-       {"kind": "windows", "rects": [[0.02, 19.025747556869486, 21.42, 28.78]], "glass": "#73847c", "reveal": 0.08, "frame": {"c": "#c4cfca", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[0.02, 19.025747556869486, 21.42, 28.78]],
+        "glass": "#73847c",
+        "reveal": 0.08,
+        "frame": {"c": "#c4cfca", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [0.0, 19.045747556869486],
@@ -181,7 +290,10 @@
         "module": 0.64,
         "glass": "#3d4a4a",
         "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
-        "vision": [[[0.05, 1.4], [3.9, 4.9], [5.0, 6.15], [8.7, 9.1], [9.9, 10.9], [15.8, 16.5], [17.4, 18.6]], [[0.05, 1.4], [2.45, 2.95], [3.9, 4.95], [9.65, 11.0], [11.2, 12.6], [12.8, 14.5], [17.2, 18.4]]],
+        "vision": [
+         [[0.05, 1.4], [3.9, 4.9], [5.0, 6.15], [8.7, 9.1], [9.9, 10.9], [15.8, 16.5], [17.4, 18.6]],
+         [[0.05, 1.4], [2.45, 2.95], [3.9, 4.95], [9.65, 11.0], [11.2, 12.6], [12.8, 14.5], [17.2, 18.4]]
+        ],
         "blinds": 0.15,
         "rail": "#cdd6d3",
         "fin": {"c": "#e3ebe8", "out": 0.08, "t": 0.05, "share": 0.5}
@@ -205,7 +317,13 @@
         "v": 2
        },
        {"kind": "box", "s": [0, 5.465601522248032], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
-       {"kind": "windows", "rects": [[0.02, 5.445601522248032, 21.46, 28.99]], "glass": "#a9c4c5", "reveal": 0.08, "frame": {"c": "#c5d3d4", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[0.02, 5.445601522248032, 21.46, 28.99]],
+        "glass": "#a9c4c5",
+        "reveal": 0.08,
+        "frame": {"c": "#c5d3d4", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [0, 5.465601522248032],
@@ -235,7 +353,13 @@
         "v": 2
        },
        {"kind": "box", "s": [0, 8.640092592096451], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
-       {"kind": "windows", "rects": [[0.02, 8.620092592096452, 21.46, 28.99]], "glass": "#a9c4c5", "reveal": 0.08, "frame": {"c": "#c5d3d4", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[0.02, 8.620092592096452, 21.46, 28.99]],
+        "glass": "#a9c4c5",
+        "reveal": 0.08,
+        "frame": {"c": "#c5d3d4", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [0, 8.640092592096451],
@@ -258,14 +382,31 @@
       "parts": [
        {
         "kind": "windows",
-        "rects": [[1.2, 2.8, 17.6, 19.4], [4.4, 6.0, 17.6, 19.4], [7.6, 9.2, 17.6, 19.4], [10.8, 12.4, 17.6, 19.4], [14.0, 15.6, 17.6, 19.4], [1.2, 2.8, 13.6, 15.4], [4.4, 6.0, 13.6, 15.4], [7.6, 9.2, 13.6, 15.4], [10.8, 12.4, 13.6, 15.4], [14.0, 15.6, 13.6, 15.4]],
+        "rects": [
+         [1.2, 2.8, 17.6, 19.4],
+         [4.4, 6.0, 17.6, 19.4],
+         [7.6, 9.2, 17.6, 19.4],
+         [10.8, 12.4, 17.6, 19.4],
+         [14.0, 15.6, 17.6, 19.4],
+         [1.2, 2.8, 13.6, 15.4],
+         [4.4, 6.0, 13.6, 15.4],
+         [7.6, 9.2, 13.6, 15.4],
+         [10.8, 12.4, 13.6, 15.4],
+         [14.0, 15.6, 13.6, 15.4]
+        ],
         "glass": "#2c3639",
         "reveal": 0.18,
         "frame": {"c": "#3a3f40", "t": 0.06},
         "v": 2
        },
        {"kind": "box", "s": [0, 18.865251124753154], "z": [21.15, 21.4], "d": [-0.25, 0.0], "skin": {"m": "paint", "c": "#dde1df"}},
-       {"kind": "windows", "rects": [[0.02, 18.845251124753155, 21.46, 28.99]], "glass": "#a9c4c5", "reveal": 0.08, "frame": {"c": "#c5d3d4", "t": 0.06}},
+       {
+        "kind": "windows",
+        "rects": [[0.02, 18.845251124753155, 21.46, 28.99]],
+        "glass": "#a9c4c5",
+        "reveal": 0.08,
+        "frame": {"c": "#c5d3d4", "t": 0.06}
+       },
        {
         "kind": "glass_strip",
         "s": [0, 18.865251124753154],
@@ -329,7 +470,13 @@
       "confidence": "inferred",
       "basis": "odeyto_19ngc6, res_118: blank board-marked concrete under a plain metal top storey",
       "parts": [
-       {"kind": "box", "s": [0.0, 15.719634219663], "z": [29.400000000000002, 29.700000000000003], "d": [-0.08, 0.0], "skin": {"m": "paint", "c": "#646b70"}}
+       {
+        "kind": "box",
+        "s": [0.0, 15.719634219663],
+        "z": [29.400000000000002, 29.700000000000003],
+        "d": [-0.08, 0.0],
+        "skin": {"m": "paint", "c": "#646b70"}
+       }
       ]
      },
      {
@@ -669,7 +816,15 @@
         "frame": {"c": "#3a3f40", "t": 0.06},
         "v": 4
        },
-       {"kind": "columns", "at": [0.15, 5.25, 11.25, 17.55], "w": 0.4, "t": 0.4, "d": 0.12, "z": [16.55, 19.6], "skin": {"m": "precast", "c": "#cfc6b4"}}
+       {
+        "kind": "columns",
+        "at": [0.15, 5.25, 11.25, 17.55],
+        "w": 0.4,
+        "t": 0.4,
+        "d": 0.12,
+        "z": [16.55, 19.6],
+        "skin": {"m": "precast", "c": "#cfc6b4"}
+       }
       ]
      },
      {
@@ -680,7 +835,14 @@
       "parts": [
        {
         "kind": "windows",
-        "rects": [[0.6, 3.8, 12.3, 15.0], [4.4, 7.6, 12.3, 15.0], [8.2, 11.4, 12.3, 15.0], [0.6, 3.8, 16.6, 19.4], [4.4, 7.6, 16.6, 19.4], [8.2, 11.4, 16.6, 19.4]],
+        "rects": [
+         [0.6, 3.8, 12.3, 15.0],
+         [4.4, 7.6, 12.3, 15.0],
+         [8.2, 11.4, 12.3, 15.0],
+         [0.6, 3.8, 16.6, 19.4],
+         [4.4, 7.6, 16.6, 19.4],
+         [8.2, 11.4, 16.6, 19.4]
+        ],
         "glass": "#2c3639",
         "reveal": 0.35,
         "frame": {"c": "#3a3f40", "t": 0.06},
@@ -703,8 +865,22 @@
       "confidence": "estimated",
       "basis": "no photo",
       "parts": [
-       {"kind": "windows", "rects": [[1.0, 6.237458117322681, 16.6, 19.4]], "glass": "#2c3639", "reveal": 0.35, "frame": {"c": "#3a3f40", "t": 0.06}, "v": 4},
-       {"kind": "windows", "rects": [[1.0, 6.237458117322681, 12.3, 15.0]], "glass": "#2c3639", "reveal": 0.35, "frame": {"c": "#3a3f40", "t": 0.06}, "v": 4}
+       {
+        "kind": "windows",
+        "rects": [[1.0, 6.237458117322681, 16.6, 19.4]],
+        "glass": "#2c3639",
+        "reveal": 0.35,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": 4
+       },
+       {
+        "kind": "windows",
+        "rects": [[1.0, 6.237458117322681, 12.3, 15.0]],
+        "glass": "#2c3639",
+        "reveal": 0.35,
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": 4
+       }
       ]
      },
      {"from": 6, "to": 0, "confidence": "estimated", "basis": "against the main block", "parts": [], "open": true},
@@ -804,10 +980,12 @@
    },
    {
     "id": "wing20",
-    "plan": ["r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", [-15.5, 61.0]],
+    "plan": ["r12", "r13", "r14", "r15", "r16", [-15.5, 61.0]],
     "top": 19.9,
     "skin": {"m": "concrete", "c": "#f4ead4"},
     "roof": {"m": "roof", "c": "#c5c3bc"},
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#d3d3cd"}},
+    "bands": [{"z": [0.0, 12.5], "skin": {"m": "concrete", "c": "#c9bea6"}}],
     "confidence": "inferred",
     "basis": "lidar 19.9 and orthophoto roof",
     "walls": [
@@ -816,15 +994,7 @@
       "to": 1,
       "confidence": "estimated",
       "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
-      "parts": [
-       {
-        "kind": "windows",
-        "rects": [[1.6, 2.35, 16.2, 17.45], [4.35, 5.1, 16.2, 17.45], [7.1, 7.85, 16.2, 17.45], [9.85, 10.6, 16.2, 17.45], [12.6, 13.35, 16.2, 17.45], [15.35, 16.1, 16.2, 17.45]],
-        "glass": "#2c3639",
-        "reveal": 0.2,
-        "frame": {"c": "#cfd0ca", "t": 0.07}
-       }
-      ]
+      "parts": [{"kind": "windows", "rects": [[0.6, 1.532416469641893, 16.2, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#cfd0ca", "t": 0.07}}]
      },
      {
       "from": 1,
@@ -834,12 +1004,13 @@
       "parts": [
        {
         "kind": "windows",
-        "rects": [[1.6, 2.35, 16.2, 17.45], [4.35, 5.1, 16.2, 17.45], [7.1, 7.85, 16.2, 17.45], [9.85, 10.6, 16.2, 17.45], [12.6, 13.35, 16.2, 17.45], [15.35, 16.1, 16.2, 17.45], [18.1, 18.85, 16.2, 17.45]],
+        "rects": [[1.4, 2.6, 12.3, 17.45]],
         "glass": "#2c3639",
         "reveal": 0.2,
-        "frame": {"c": "#cfd0ca", "t": 0.07}
-       },
-       {"kind": "windows", "rects": [[1.5, 18.5, 12.3, 14.9]], "glass": "#2c3639", "reveal": 0.3, "frame": {"c": "#3a3f40", "t": 0.06}, "v": {"pitch": 1.4}}
+        "frame": {"c": "#3a3f40", "t": 0.06},
+        "v": 2,
+        "h": [2.5]
+       }
       ]
      },
      {
@@ -847,63 +1018,104 @@
       "to": 3,
       "confidence": "estimated",
       "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
-      "parts": [
-       {
-        "kind": "windows",
-        "rects": [[1.6, 2.35, 16.2, 17.45], [4.35, 5.1, 16.2, 17.45], [7.1, 7.85, 16.2, 17.45], [9.85, 10.6, 16.2, 17.45], [12.6, 13.35, 16.2, 17.45], [15.35, 16.1, 16.2, 17.45], [18.1, 18.85, 16.2, 17.45]],
-        "glass": "#2c3639",
-        "reveal": 0.2,
-        "frame": {"c": "#cfd0ca", "t": 0.07}
-       },
-       {
-        "kind": "windows",
-        "rects": [[1.5, 9.5, 12.3, 14.9], [11.0, 19.0, 12.3, 14.9]],
-        "glass": "#2c3639",
-        "reveal": 0.3,
-        "frame": {"c": "#3a3f40", "t": 0.06},
-        "v": {"pitch": 1.4}
-       }
-      ]
+      "parts": []
      },
      {
       "from": 3,
       "to": 4,
       "confidence": "estimated",
       "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
-      "parts": [{"kind": "windows", "rects": [[0.6, 1.532416469641893, 16.2, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#cfd0ca", "t": 0.07}}]
+      "parts": [{"kind": "door", "s": [0.6, 1.9], "h": 2.4, "leaves": 1, "solid": "#6f7678"}]
      },
      {
       "from": 4,
       "to": 5,
       "confidence": "estimated",
       "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
-      "parts": [{"kind": "windows", "rects": [[1.4, 2.6, 12.3, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#3a3f40", "t": 0.06}, "v": 2, "h": [2.5]}]
-     },
-     {
-      "from": 5,
-      "to": 6,
-      "confidence": "estimated",
-      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
-      "parts": []
-     },
-     {
-      "from": 6,
-      "to": 7,
-      "confidence": "estimated",
-      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
-      "parts": [{"kind": "door", "s": [0.6, 1.9], "h": 2.4, "leaves": 1, "solid": "#6f7678"}]
-     },
-     {
-      "from": 7,
-      "to": 8,
-      "confidence": "estimated",
-      "basis": "no photo: the reference shows this wing still as a steel frame; concrete walls in the building's language",
       "parts": [{"kind": "windows", "rects": [[0.7, 1.45, 16.2, 17.45]], "glass": "#2c3639", "reveal": 0.2, "frame": {"c": "#cfd0ca", "t": 0.07}}]
      },
-     {"from": 8, "to": 0, "confidence": "estimated", "basis": "against the wing", "parts": [], "open": true}
-    ],
-    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#d3d3cd"}},
-    "bands": [{"z": [0.0, 12.5], "skin": {"m": "concrete", "c": "#c9bea6"}}]
+     {"from": 5, "to": 0, "confidence": "estimated", "basis": "against the glass hall", "parts": [], "open": true}
+    ]
+   },
+   {
+    "id": "hall",
+    "plan": ["r9", [-16.37, 87.36], [2.13, 79.36], "r12", [-15.5, 61.0]],
+    "top": 19.4,
+    "skin": {"m": "seam", "c": "#d3d6d5"},
+    "roof": {"m": "roof", "c": "#c5c3bc"},
+    "confidence": "observed",
+    "basis": "architect's photo of the plaza: full-height glazing with slim pale mullions under ribbed grey metal",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "architect's photo of the plaza: full-height glazing with slim pale mullions under ribbed grey metal",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 14.15, 12.05, 16.3]],
+        "glass": "#3f5a57",
+        "reveal": 0.12,
+        "frame": {"c": "#c9cdcc", "t": 0.07},
+        "v": {"pitch": 1.5},
+        "h": [2.5],
+        "vary": 0.4
+       }
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "observed",
+      "basis": "architect's photo of the plaza: full-height glazing with slim pale mullions under ribbed grey metal",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 12.6, 12.05, 16.3], [12.6, 14.6, 14.45, 16.3], [14.6, 19.86, 12.05, 16.3]],
+        "glass": "#3f5a57",
+        "reveal": 0.12,
+        "frame": {"c": "#c9cdcc", "t": 0.07},
+        "v": {"pitch": 1.5},
+        "h": [2.5],
+        "vary": 0.4
+       },
+       {"kind": "door", "s": [12.65, 14.55], "h": 2.25, "leaves": 2, "frame": "#f1f2f0", "glass": "#3f5a57"}
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "inferred",
+      "basis": "the photo's glazing and ribbed metal carried round the east side",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 17.32, 12.05, 16.3]],
+        "glass": "#3f5a57",
+        "reveal": 0.12,
+        "frame": {"c": "#c9cdcc", "t": 0.07},
+        "v": {"pitch": 1.5},
+        "h": [2.5],
+        "vary": 0.4
+       }
+      ]
+     },
+     {"from": 3, "to": 0, "confidence": "estimated", "basis": "against the wings", "parts": [], "open": true}
+    ]
+   },
+   {
+    "id": "hall_roof",
+    "plan": [[-22.8, 74.35], [-15.3, 90.7], [8.6, 84.0], [-3.6, 62.9], [-15.5, 61.0]],
+    "top": 19.9,
+    "bottom": 19.36,
+    "skin": {"m": "paint", "c": "#eef0ee"},
+    "soffit": {"m": "paint", "c": "#e9ebe9"},
+    "roof": {"m": "roof", "c": "#e2e1db"},
+    "canopy": true,
+    "confidence": "observed",
+    "basis": "architect's photo: a thin white roof reaching far past the walls on slim white columns; its edge from the 2025 orthophoto, 19.9 from the lidar",
+    "walls": [{"from": 0, "to": 5, "confidence": "observed", "basis": "white metal fascia", "parts": [], "plain": "the photo shows a plain white fascia"}]
    }
   ],
   "items": [
@@ -1270,7 +1482,95 @@
     "skin": {"m": "paint", "c": "#dfe2e0"},
     "roof": {"m": "paint", "c": "#dfe2e0"}
    },
-   {"kind": "cylinder", "centre": [-87.6, 38.3], "r": 0.42, "z": [16.4, 30.3], "sides": 8, "skin": {"m": "paint", "c": "#2e2a26"}}
+   {"kind": "cylinder", "centre": [-87.6, 38.3], "r": 0.42, "z": [16.4, 30.3], "sides": 8, "skin": {"m": "paint", "c": "#2e2a26"}},
+   {
+    "kind": "volume",
+    "id": "hall_post0",
+    "centre": [-14.79, 89.51],
+    "size": [0.22, 0.22],
+    "yaw": 0,
+    "top": 19.38,
+    "bottom": "ground",
+    "skin": {"m": "paint", "c": "#eef0ee"}
+   },
+   {
+    "kind": "volume",
+    "id": "hall_post1",
+    "centre": [-9.0, 87.01],
+    "size": [0.22, 0.22],
+    "yaw": 0,
+    "top": 19.38,
+    "bottom": "ground",
+    "skin": {"m": "paint", "c": "#eef0ee"}
+   },
+   {
+    "kind": "volume",
+    "id": "hall_post2",
+    "centre": [-3.22, 84.51],
+    "size": [0.22, 0.22],
+    "yaw": 0,
+    "top": 19.38,
+    "bottom": "ground",
+    "skin": {"m": "paint", "c": "#eef0ee"}
+   },
+   {
+    "kind": "volume",
+    "id": "hall_post3",
+    "centre": [2.56, 82.01],
+    "size": [0.22, 0.22],
+    "yaw": 0,
+    "top": 19.38,
+    "bottom": "ground",
+    "skin": {"m": "paint", "c": "#eef0ee"}
+   },
+   {
+    "kind": "volume",
+    "id": "hall_post4",
+    "centre": [6.7, 82.9],
+    "size": [0.22, 0.22],
+    "yaw": 0,
+    "top": 19.38,
+    "bottom": "ground",
+    "skin": {"m": "paint", "c": "#eef0ee"}
+   },
+   {
+    "kind": "volume",
+    "id": "red_room",
+    "plan": [[-27.8, 77.8], [-26.9, 80.6], [-22.8, 79.4], [-23.7, 76.6]],
+    "top": 16.3,
+    "skin": {"m": "panel", "c": "#d8232a"},
+    "roof": {"m": "roof", "c": "#e2e1db"}
+   },
+   {
+    "kind": "volume",
+    "id": "downlight0",
+    "centre": [-12.34, 87.36],
+    "size": [0.3, 0.3],
+    "yaw": 0,
+    "top": 19.36,
+    "bottom": 19.33,
+    "skin": {"m": "paint", "c": "#ffffff"}
+   },
+   {
+    "kind": "volume",
+    "id": "downlight1",
+    "centre": [-6.56, 84.86],
+    "size": [0.3, 0.3],
+    "yaw": 0,
+    "top": 19.36,
+    "bottom": 19.33,
+    "skin": {"m": "paint", "c": "#ffffff"}
+   },
+   {
+    "kind": "volume",
+    "id": "downlight2",
+    "centre": [-0.77, 82.36],
+    "size": [0.3, 0.3],
+    "yaw": 0,
+    "top": 19.36,
+    "bottom": 19.33,
+    "skin": {"m": "paint", "c": "#ffffff"}
+   }
   ]
  }
 }

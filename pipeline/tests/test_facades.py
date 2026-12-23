@@ -125,7 +125,7 @@ def test_windows_leave_an_opening_in_the_wall_and_glass_behind_it():
     v = pos[tri].astype("float64")
     south = np.isclose(v[:, :, 2], 30.0).all(1) & (attrs["normal"][tri][:, 0, 2] > 0.99)
     area = np.linalg.norm(np.cross(v[south, 1] - v[south, 0], v[south, 2] - v[south, 0]), axis=1).sum() / 2
-    assert area == pytest.approx(40 * 21 - 9 * 3 * 2, abs=0.01), "the wall runs from 1 m below ground to the roof, less nine 3 x 2 m openings"
+    assert area == pytest.approx(40 * 21 - 9 * 3 * 2, abs=0.5), "the wall runs from 1 m below ground to the roof, less nine 3 x 2 m openings, plus the laps"
     glass = meshes(block())["glass"].arrays()[0]
     assert glass[:, 2].max() < 30.0, "every pane sits behind the wall face, so nothing is coplanar"
 
@@ -156,7 +156,7 @@ def test_an_exterior_says_how_each_wall_is_known_and_keeps_parts_on_it(change, m
 def baked(tmp_path, entry):
     b = facades.build({"1": entry}, flat(0.0))
     names = {CONFIG["materials"][m]["texture"] for m in b.meshes if "texture" in CONFIG["materials"][m]}
-    pngs = {n: facades.png(exterior.texture(n, CONFIG["textures"][n])) for n in names}
+    pngs = {n: glb.png(exterior.texture(n, CONFIG["textures"][n])) for n in names}
     path = tmp_path / "f.glb"
     glb.write(path, facades.nodes_of(b, CONFIG["materials"], CONFIG["textures"], {}), "test", textures=pngs, quantize=True, grid_m=facades.GRID_M)
     return path
@@ -338,7 +338,7 @@ def test_glb_writes_normals_uvs_pbr_factors_and_an_embedded_png(tmp_path):
     pos = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], "<f4")
     tri = np.array([[0, 1, 2]], "<u4")
     attrs = {"normal": np.tile([0, 0, 1], (3, 1)), "uv": pos[:, :2]}
-    png = facades.png(exterior.texture("seam", CONFIG["textures"]["seam"]))
+    png = glb.png(exterior.texture("seam", CONFIG["textures"]["seam"]))
     look = {"metallic": 0.6, "roughness": 0.4, "texture": "seam"}
     glb.write(tmp_path / "t.glb", [("t", pos, tri, {}, ("m", [1, 1, 1, 1], look), attrs)], "test", textures={"seam": png})
     raw = (tmp_path / "t.glb").read_bytes()
@@ -358,8 +358,8 @@ def test_textures_are_deterministic_tileable_and_decode_to_their_pixels(name):
     spec = CONFIG["textures"][name]
     img = exterior.texture(name, spec)
     assert img.shape == (spec["size"], spec["size"], 3) and np.array_equal(img, exterior.texture(name, spec))
-    data = facades.png(img)
-    assert data == facades.png(exterior.texture(name, spec)), "the same pixels always encode to the same bytes"
+    data = glb.png(img)
+    assert data == glb.png(exterior.texture(name, spec)), "the same pixels always encode to the same bytes"
     body = data[data.index(b"IDAT") + 4 : data.index(b"IEND") - 8]
     rows = np.frombuffer(zlib.decompress(body), "uint8").reshape(spec["size"], 1 + 3 * spec["size"])
     assert (rows[:, 0] == 2).all()
@@ -382,3 +382,18 @@ def test_a_changed_facades_json_or_exterior_changes_the_recorded_bake_inputs(tmp
     now = terrain.bake_inputs(*files)
     assert {k for k in now if now[k] != old[k]} == {"facades"}
     assert not terrain.same_inputs({"inputs": old}, now), "a bake made from the old description is stale"
+
+
+def test_wall_pieces_lap_where_they_meet_so_no_light_shows_through_the_joints(monkeypatch):
+    """Edge to edge, a long piece under a window met three short edges at T-junctions, and their rounding drew rows of dots along every sill."""
+    b = exterior.Builder(lambda x, z: np.zeros(len(np.atleast_1d(x))))
+    path = exterior.Path([(0, 0), (10, 0)])
+    monkeypatch.setitem(exterior.RECTS, "windows", lambda *_: [(3.0, 4.5, 1.0, 2.0)])
+    monkeypatch.setitem(exterior.PARTS, "windows", lambda *_: None)
+    pieces = []
+    b.quad = lambda path, s0, s1, z0, z1, d, skin, *_, **__: pieces.append((s0, s1, z0, z1, d))
+    b.wall(path, 0.0, 3.0, [(0.0, 3.0, ("paint", "#ffffff"))], [{"kind": "windows"}])
+    lap = exterior.LAP_M
+    assert sorted(np.round(p[:4], 4).tolist() for p in pieces) == sorted(
+        [[0, 10, 0, 1 + lap], [0, 3 + lap, 1 - lap, 2 + lap], [4.5 - lap, 10, 1 - lap, 2 + lap], [0, 10, 2 - lap, 3]]
+    )
