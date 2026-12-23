@@ -290,6 +290,27 @@ test("a click on the sky stays in orbit mode", async ({ page }) => {
   expect(seen.errors).toEqual([]);
 });
 
+test("a measured camera stays put on a click and publishes the frames it timed", async ({
+  page,
+}) => {
+  // It draws 330 frames, in software on a CI runner.
+  test.slow();
+  const seen = record(page);
+  const body = page.locator("body");
+  await page.goto("/?perf&stop=0,30,0,0,-1.2");
+  await loaded(page);
+  await page.locator("canvas").click();
+  await expect(
+    body,
+    "a click on the ground started a walk that the timing never steps",
+  ).toHaveAttribute("data-mode", "stop");
+  await expect(body).toHaveAttribute("data-stop", "done", { timeout: 120_000 });
+  const run = await page.evaluate(() => window.perfStop);
+  expect(run?.frame_ms).toHaveLength(300);
+  expect(run?.gpu_ms).toHaveLength(300);
+  expect(seen.errors).toEqual([]);
+});
+
 test("an orbit drag stays in orbit mode", async ({ page }) => {
   const seen = record(page);
   const body = page.locator("body");

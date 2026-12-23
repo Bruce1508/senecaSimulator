@@ -1,9 +1,11 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, release, totalmem } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { DOWNLOAD_BUDGET, downloadBytes } from "../budget";
 import type { Manifest } from "../src/contracts";
 import { type PerfRun, percentile } from "../src/perf";
+import STOPS from "./stops.json" with { type: "json" };
 
 /** docs/PERFORMANCE_BUDGET.md, for the reference device (MacBook Air M1, 1440×900 at DPR 2). */
 const BUDGET = {
@@ -18,11 +20,23 @@ const BUDGET = {
   ...DOWNLOAD_BUDGET,
 } as const;
 const RUNS = 3;
-/** The south-wall camera stop: 30 m out from the CITE wall, looking at it (world frame x,y,z, yaw and pitch in radians). */
-const STOP = "62.87,15.85,191.59,0.2958,0.08";
+/** The camera stop timed after each replay run: 30 m out from the CITE wall, looking at it. */
+const STOP = STOPS["south-wall"];
 const REPORT = "perf_report.json";
 
 const max = (values: readonly number[]) => values.reduce((a, b) => Math.max(a, b), -Infinity);
+
+/** GPU time of the frames that redrew the shadows and of those that did not: a timer query cannot nest, so not the pass alone. */
+function gpuTimes(run: PerfRun) {
+  if (run.gpu_ms.every((ms) => ms === null)) return "not available";
+  const timed = (redrawn: boolean) => {
+    const ms = run.gpu_ms.filter(
+      (ms, i): ms is number => ms !== null && (run.shadow_calls[i] ?? 0) > 0 === redrawn,
+    );
+    return { frames: ms.length, p50: percentile(ms, 50), p95: percentile(ms, 95) };
+  };
+  return { shadows_kept: timed(false), shadows_redrawn: timed(true) };
+}
 
 function summary(run: PerfRun) {
   return {
@@ -33,6 +47,7 @@ function summary(run: PerfRun) {
       p99: percentile(run.frame_ms, 99),
       max: max(run.frame_ms),
     },
+    gpu_ms: gpuTimes(run),
     step_ms: { p95: percentile(run.step_ms, 95), max: max(run.step_ms) },
     draw_calls_max: max(run.calls),
     shadow_calls_max: max(run.shadow_calls),
@@ -48,7 +63,7 @@ test("the spawn→goal replay on the real bake, measured against the performance
   page,
   browserName,
 }, testInfo) => {
-  test.setTimeout(RUNS * 240_000);
+  test.setTimeout(RUNS * 240_000 + Object.keys(STOPS).length * 60_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
@@ -111,12 +126,25 @@ test("the spawn→goal replay on the real bake, measured against the performance
     stops.push(stop);
   }
 
+  const shots = join("..", "data", "shots", process.env.SHOTS ?? "latest");
+  mkdirSync(shots, { recursive: true });
+  const cameras: Record<string, { camera: string; run: PerfRun }> = {};
+  for (const [name, camera] of Object.entries(STOPS)) {
+    await page.goto(`/?perf&stop=${camera}`);
+    await expect(page.locator("body")).toHaveAttribute("data-stop", "done", { timeout: 60_000 });
+    const run = await page.evaluate(() => window.perfStop);
+    if (run === undefined) throw new Error(`the ${name} stop published no window.perfStop`);
+    cameras[name] = { camera, run };
+    await page.screenshot({ path: join(shots, `${name}.png`) });
+  }
+
   const first = runs[0] as PerfRun;
   expect(
     first.webgl_renderer,
     "frame times from a software renderer are not a GPU measurement",
   ).not.toMatch(/SwiftShader|llvmpipe|Software/i);
-  const worst = (pick: (run: PerfRun) => number) => max([...runs, ...stops].map(pick));
+  const worst = (pick: (run: PerfRun) => number) =>
+    max([...runs, ...stops, ...Object.values(cameras).map(({ run }) => run)].map(pick));
   const measured = {
     frame_p95_ms: worst((r) => percentile(r.frame_ms, 95)),
     frame_p99_ms: worst((r) => percentile(r.frame_ms, 99)),
@@ -124,7 +152,7 @@ test("the spawn→goal replay on the real bake, measured against the performance
     draw_calls: worst((r) => max(r.calls)),
     shadow_calls: worst((r) => max(r.shadow_calls)),
     triangles: worst((r) => max(r.triangles)),
-    gpu_bytes: worst((r) => r.gpu_bytes.geometry + r.gpu_bytes.shadow_maps),
+    gpu_bytes: worst((r) => Object.values(r.gpu_bytes).reduce((a, b) => a + b, 0)),
     js_heap_bytes: worst((r) => r.js_heap_bytes ?? Number.NaN),
     ...downloadBytes("dist-bake"),
   };
@@ -154,6 +182,9 @@ test("the spawn→goal replay on the real bake, measured against the performance
     note: "World bytes are manifest.json and its assets uncompressed, an upper bound on the compressed download.",
     runs: runs.map(summary),
     south_wall_stop: { camera: STOP, runs: stops.map(summary) },
+    stops: Object.fromEntries(
+      Object.entries(cameras).map(([name, { camera, run }]) => [name, { camera, ...summary(run) }]),
+    ),
     results,
   };
   writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);

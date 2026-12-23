@@ -2,11 +2,16 @@ import {
   BatchedMesh,
   type BufferAttribute,
   BufferGeometry,
+  CubeTexture,
   DirectionalLight,
+  HalfFloatType,
   InstancedMesh,
   type InterleavedBufferAttribute,
   Mesh,
   type Object3D,
+  type RenderTarget,
+  Scene,
+  Texture,
   type WebGLRenderer,
 } from "three";
 
@@ -20,8 +25,12 @@ export interface PerfRun {
   readonly calls: number[];
   readonly shadow_calls: number[];
   readonly triangles: number[];
-  /** GPU memory from buffer sizes: vertex and index buffers, instance matrices and shadow maps, in bytes. */
-  readonly gpu_bytes: { readonly geometry: number; readonly shadow_maps: number };
+  /** GPU time of each frame, the shadow pass included, in ms; null where it was not measured. */
+  readonly gpu_ms: (number | null)[];
+  /** GPU memory computed from sizes, in bytes: buffers, shadow maps, textures, textures drawn at load and the canvas. */
+  readonly gpu_bytes: Readonly<
+    Record<"geometry" | "shadow_maps" | "textures" | "render_targets" | "canvas", number>
+  >;
   readonly textures: number;
   readonly geometries: number;
   /** Chrome's `performance.memory.usedJSHeapSize` at the end, or null where the browser has none. */
@@ -33,7 +42,7 @@ export interface PerfRun {
 declare global {
   interface Window {
     perf?: PerfRun;
-    /** The frames sampled at the fixed `?stop=` camera after the replay, published with `data-stop="done"`. */
+    /** The frames sampled at the fixed `?stop=` camera, after the replay if there is one, published with `data-stop="done"`. */
     perfStop?: PerfRun;
   }
 }
@@ -64,6 +73,50 @@ export function parseStop(search: string): Stop | undefined {
   return { position: [x, y, z], yaw, pitch };
 }
 
+/** GPU time of one drawn frame, in ms: null until its query is read, and for good if the GPU's clock was disturbed. */
+export interface GpuFrame {
+  ms: number | null;
+}
+
+/** EXT_disjoint_timer_query_webgl2, whose constants TypeScript's DOM types lack. */
+const TIME_ELAPSED_EXT = 0x88bf;
+const GPU_DISJOINT_EXT = 0x8fbb;
+
+/**
+ * Draws a frame inside a GPU timer query and returns its time, filled in some frames later (the GPU runs behind the
+ * page). Browsers without the extension (Safari, Firefox) leave every frame null.
+ */
+export function gpuTimer(gl: WebGL2RenderingContext): (draw: () => void) => GpuFrame {
+  const available = gl.getExtension("EXT_disjoint_timer_query_webgl2") !== null;
+  let pending: { query: WebGLQuery; frame: GpuFrame }[] = [];
+  const read = () => {
+    // Reading the flag clears it, and it spoils every query then in flight.
+    const disturbed = gl.getParameter(GPU_DISJOINT_EXT) === true;
+    pending = pending.filter(({ query, frame }) => {
+      if (!disturbed) {
+        if (gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE) !== true) return true;
+        frame.ms = Number(gl.getQueryParameter(query, gl.QUERY_RESULT)) / 1e6;
+      }
+      gl.deleteQuery(query);
+      return false;
+    });
+  };
+  return (draw) => {
+    const frame: GpuFrame = { ms: null };
+    if (!available) {
+      draw();
+      return frame;
+    }
+    read();
+    const query = gl.createQuery();
+    gl.beginQuery(TIME_ELAPSED_EXT, query);
+    draw();
+    gl.endQuery(TIME_ELAPSED_EXT);
+    pending.push({ query, frame });
+    return frame;
+  };
+}
+
 /** The nearest-rank percentile p (0–100) of values; NaN for none. */
 export function percentile(values: readonly number[], p: number): number {
   if (values.length === 0) return Number.NaN;
@@ -76,37 +129,77 @@ export function percentile(values: readonly number[], p: number): number {
 const batchTextures = (mesh: BatchedMesh) =>
   mesh.maxInstanceCount * (16 + 4 + 1) * Float32Array.BYTES_PER_ELEMENT;
 
-/** Bytes of every distinct geometry's buffers, of the data of its instances, and of every shadow map, under root. */
-export function gpuBytes(root: Object3D): PerfRun["gpu_bytes"] {
-  const seen = new Set<BufferGeometry>();
-  let geometry = 0;
-  let shadowMaps = 0;
+/** Bytes of a texture on the GPU: every format this page uses is 4 bytes a texel, half-float 8. */
+function textureBytes(texture: Texture): number {
+  const image: unknown = Array.isArray(texture.image) ? texture.image[0] : texture.image;
+  const { width = 0, height = 0 } = (image ?? {}) as { width?: number; height?: number };
+  const faces = texture instanceof CubeTexture ? 6 : 1;
+  const mips = texture.generateMipmaps || texture.mipmaps.length > 1 ? 4 / 3 : 1;
+  return Math.round(width * height * faces * mips * (texture.type === HalfFloatType ? 8 : 4));
+}
+
+/** A texel of depth buffer, which stays on the GPU beside a render target's colour texture. */
+const DEPTH_BYTES = 4;
+
+/**
+ * Bytes of what `root` keeps on the GPU, each buffer and texture once: vertex and index buffers with the data of
+ * instances, shadow maps, textures, and what was drawn at load (sky, reflections, far trees).
+ */
+export function gpuBytes(root: Object3D): Omit<PerfRun["gpu_bytes"], "canvas"> {
+  const seen = new Set<unknown>();
+  const bytes = { geometry: 0, shadow_maps: 0, textures: 0, render_targets: 0 };
+  const once = (key: unknown, size: () => number) => {
+    if (seen.has(key)) return 0;
+    seen.add(key);
+    return size();
+  };
+  const texture = (value: unknown) => {
+    if (!(value instanceof Texture)) return;
+    // three uploads an image once however many textures share it.
+    bytes[value.isRenderTargetTexture ? "render_targets" : "textures"] += once(value.source, () => {
+      const size = textureBytes(value);
+      // A texture not linked to its target is assumed to have a depth buffer, which can only overcount.
+      if (!value.isRenderTargetTexture || value.renderTarget?.depthBuffer === false) return size;
+      const { width, height } = (
+        Array.isArray(value.image) ? value.image[0] : value.image
+      ) as RenderTarget;
+      return size + width * height * (value instanceof CubeTexture ? 6 : 1) * DEPTH_BYTES;
+    });
+  };
+  if (root instanceof Scene)
+    for (const value of [root.background, root.environment]) texture(value);
   root.traverse((object) => {
     if (object instanceof Mesh && object.geometry instanceof BufferGeometry) {
-      if (!seen.has(object.geometry)) {
-        seen.add(object.geometry);
-        for (const attribute of Object.values<BufferAttribute | InterleavedBufferAttribute>(
-          object.geometry.attributes,
-        ))
-          geometry += attribute.array.byteLength;
-        geometry += object.geometry.index?.array.byteLength ?? 0;
-      }
+      const { attributes, index } = object.geometry;
+      for (const { array } of [
+        ...Object.values<BufferAttribute | InterleavedBufferAttribute>(attributes),
+        ...(index === null ? [] : [index]),
+      ])
+        bytes.geometry += once(array, () => array.byteLength);
       if (object instanceof InstancedMesh)
-        geometry +=
+        bytes.geometry +=
           object.instanceMatrix.array.byteLength + (object.instanceColor?.array.byteLength ?? 0);
-      if (object instanceof BatchedMesh) geometry += batchTextures(object);
+      if (object instanceof BatchedMesh) bytes.geometry += batchTextures(object);
+      for (const material of [object.material].flat()) Object.values(material).forEach(texture);
     }
     const map = object instanceof DirectionalLight ? object.shadow.map : null;
-    if (map !== null) shadowMaps += map.width * map.height * 4;
+    if (map !== null)
+      bytes.shadow_maps += map.width * map.height * (4 + (map.depthBuffer ? DEPTH_BYTES : 0));
   });
-  return { geometry, shadow_maps: shadowMaps };
+  return bytes;
 }
+
+/** The canvas: colour and depth of every sample, and the resolved colour. */
+export const canvasBytes = (gl: WebGLRenderingContext | WebGL2RenderingContext) =>
+  gl.drawingBufferWidth *
+  gl.drawingBufferHeight *
+  (Math.max(Number(gl.getParameter(gl.SAMPLES)), 1) * (4 + 4) + 4);
 
 /** Per-frame and per-step samples a replay collects before `perfRun` adds the end-of-run totals. */
 export type PerfSamples = Pick<
   PerfRun,
   "frame_ms" | "step_ms" | "calls" | "shadow_calls" | "triangles"
->;
+> & { readonly gpu: GpuFrame[] };
 
 export const emptySamples = (): PerfSamples => ({
   frame_ms: [],
@@ -114,6 +207,7 @@ export const emptySamples = (): PerfSamples => ({
   calls: [],
   shadow_calls: [],
   triangles: [],
+  gpu: [],
 });
 
 /** Counts the draw calls of the renderer's shadow pass: returns the count of the last frame rendered. */
@@ -133,9 +227,11 @@ export function perfRun(samples: PerfSamples, scene: Object3D, renderer: WebGLRe
   const gl = renderer.getContext();
   const debug = gl.getExtension("WEBGL_debug_renderer_info");
   const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+  const { gpu, ...counts } = samples;
   return {
-    ...samples,
-    gpu_bytes: gpuBytes(scene),
+    ...counts,
+    gpu_ms: gpu.map(({ ms }) => ms),
+    gpu_bytes: { ...gpuBytes(scene), canvas: canvasBytes(gl) },
     textures: renderer.info.memory.textures,
     geometries: renderer.info.memory.geometries,
     js_heap_bytes: memory?.usedJSHeapSize ?? null,

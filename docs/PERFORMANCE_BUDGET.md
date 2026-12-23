@@ -11,7 +11,7 @@
 | Shadow casters | ≤ 60 draw calls | Separate shadow-pass count |
 | Download (compressed) | ≤ 15 MB world + ≤ 1 MB JS (gz) | Every `vite build` fails over it (`web/budget.ts`); 1 MB = 1,000,000 bytes |
 | Time to playable | ≤ 5 s on 50 Mbit/s, warm CDN | Playwright with network throttling |
-| GPU memory (geometry + textures) | ≤ 256 MB | `renderer.info.memory`, plus Safari Web Inspector |
+| GPU memory (buffers, shadow maps, textures, render targets, canvas) | ≤ 256 MiB | computed from sizes by `gpuBytes` and the canvas (`web/src/perf.ts`) |
 | JS heap | ≤ 300 MB | `performance.memory` (Chrome) |
 | BVH build at load | ≤ 100 ms | Timed in the loader. Experiment: 45k triangles in 12 ms. |
 
@@ -85,6 +85,36 @@ Perf replay with the whole environment (D-25 to D-31), measured 2026-12-23 (unco
 - time to playable 3.27, 3.37 and 3.46 s at 50 Mbit/s and 20 ms (budget 5 s), BVH build 58 to 61 ms (budget 100 ms), both on the world before (`cbba507159250fbb`, 8 kB smaller), 1440 × 900.
 
 No budget of the table was raised. New stage limits: ground 16 nodes, 200,000 triangles, 5 MB; objects 32 nodes, 700,000 bytes, 14 shadow casters; surroundings 6 nodes, 180,000 triangles, 2,200,000 bytes with their trees.
+
+### GPU baseline at eight fixed cameras (before the 3A graphics work)
+Measured 2026-12-23 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the reference M1**, Chromium 161 headless with ANGLE Metal, 1440×900 at DPR 2 (canvas 2160×1350), real bake world `b0354ef09475e4cf`, after the run speed became 6 m/s (`dbcdb2f`). Command: `cd web && SHOTS=baseline npm run perf`, three runs; each times 299 frames at each camera of `web/e2e/stops.json`. `web/perf_report.json` is run 3; the shots stay local in `data/shots/baseline/`. No older figure compares: the route changed and the memory count now covers more.
+
+| Camera | GPU p50 ms, runs 1 / 2 / 3 | GPU p95 ms, runs 1 / 2 / 3 | Draw calls |
+|---|---|---|---|
+| `spawn` | 6.6 / 7.8 / 7.7 | 8.0 / 9.0 / 8.6 | 66 |
+| `south-wall` | 8.0 / 12.6 / 9.5 | 12.3 / 14.1 / 12.3 | 65 |
+| `goal` | 4.3 / 7.7 / 7.2 | 7.9 / 8.5 / 8.6 | 53 |
+| `north-west` | 6.9 / 7.1 / 7.0 | 7.9 / 8.3 / 8.0 | 66 |
+| `mid-route` | 5.4 / 5.6 / 5.6 | 5.7 / 5.9 / 6.0 | 60 |
+| `canopy` | 7.9 / 12.4 / 11.0 | 9.3 / 14.1 / 13.1 | 49 |
+| `into-sun` | 6.7 / 6.7 / 9.5 | 12.1 / 12.4 / 12.3 | 55 |
+| `glass` | 4.6 / 5.7 / 5.8 | 5.9 / 6.0 / 6.1 | 56 |
+
+While walking (run 3, three replays): p50 5.2 to 5.9 ms and p95 8.9 to 10.4 ms on frames that keep the shadow map, p50 5.9 to 7.7 ms and p95 9.4 to 12.4 ms on frames that redraw it.
+
+**The GPU times are not repeatable to 1 ms:** p50 at one camera differed by up to 4.6 ms between runs of the same scene, cause not established (other programs held a load average of 3 to 5; the GPU's clock is not controlled). Judge a later change by running old and new back to back, several times, not against one of these figures.
+
+**GPU memory**, the same at every camera and in runs 2 and 3, computed from sizes by `gpuBytes`: 245,603,237 B (234.2 MiB) of the 256 MiB budget, 21.8 MiB to spare.
+
+| Kind | Bytes |
+|---|---|
+| Canvas (4 samples of colour and depth, plus the resolved colour) | 104,976,000 |
+| Textures with mips | 56,834,723 |
+| Shadow map (2048², colour and depth) | 33,554,432 |
+| Textures drawn at load, with depth (sky, reflections, far trees) | 25,133,056 |
+| Geometry (vertex and index buffers, instances, batch textures) | 25,105,026 |
+
+Cross-check, one-off and not committed: the same page's WebGL allocation calls, hooked, summed to within 0.03 % of everything but the canvas (the far-tree sheet's mips computed, since `generateMipmap` does not report them). The canvas figure is computed only; the browser does not report it.
 
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
