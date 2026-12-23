@@ -70,6 +70,12 @@ def polygons(g):
     return shapely.union_all([p for p in shapely.get_parts(g) if p.geom_type == "Polygon"])
 
 
+def less(g, cut):
+    """The polygon parts of g without cut. Edges the two share differ in the last bits, and a plain difference leaves slivers of no width standing along
+    them: invisible walls in the collision mesh. Closing in by 0.1 mm and out again removes those and leaves every real corner where it was."""
+    return polygons(polygons(g.difference(cut)).buffer(-1e-4, join_style="mitre").buffer(1e-4, join_style="mitre"))
+
+
 def to_dtm(g):
     return shapely.transform(g, lambda c: np.column_stack(terrain.bake_to_dtm(c[:, 0], c[:, 1])))
 
@@ -198,7 +204,7 @@ def merge(parts):
 
 
 def massing(path=terrain.FACADES):
-    """The per-building entries of facades.json, by OSM id (string): wall, massing (recess, canopy, columns) and façade parts."""
+    """The per-building entries of facades.json, by OSM id (string): the walkway massing (wall, recess, canopy, columns), a raised bridge or a stack."""
     return json.load(open(path))["buildings"]
 
 
@@ -230,12 +236,16 @@ def wall_bend(poly, wall, frame):
 
 def recess(poly, spec):
     """The covered walkway of a footprint from its facades.json entry: the strip `depth_m` deep along the wall (EPSG:2952, clipped to the footprint and
-    reaching 1 m past both ends and the wall, as corridors do), the column polygons left standing in it, and the wall frame."""
+    reaching 1 m past both ends and the wall, as corridors do), deeper over the first metres when it has an entrance pocket, the column polygons left
+    standing in it, and the wall frame."""
     a, u, n, length = wall_frame(poly, spec["wall"])
     m = spec["massing"]
     at = lambda s, d: a + u * s - n * d  # d metres inward from the wall line
     box = lambda s0, s1, d0, d1: shapely.Polygon([at(s0, d0), at(s1, d0), at(s1, d1), at(s0, d1)])
-    cut = polygons(box(-1.0, length + 1.0, -1.0, m["recess"]["depth_m"]).intersection(poly))
+    strip = box(-1.0, length + 1.0, -1.0, m["recess"]["depth_m"])
+    if "pocket" in m:
+        strip = strip.union(box(-1.0, m["pocket"]["length_m"], -1.0, m["pocket"]["depth_m"]))
+    cut = polygons(strip.intersection(poly))
     c = m["columns"]
     columns = [
         polygons(box(s - c["along_m"] / 2, s + c["along_m"] / 2, c["inset_m"] - c["across_m"] / 2, c["inset_m"] + c["across_m"] / 2).intersection(cut))
@@ -244,9 +254,39 @@ def recess(poly, spec):
     return {"cut": cut, "columns": [g for g in columns if g.area >= 0.05], "frame": (a, u, n, length), "spec": spec}
 
 
+def raised(poly, spec):
+    """A bridge or canopy one walks under, from its facades.json entry: the open plan (EPSG:2952: the footprint, or the part of it inside `plan`, less the
+    posts; plan reaches past the footprint, which cuts it), the posts and the underside height."""
+    r = spec["raised"]
+    if "plan" in r:
+        poly = polygons(poly.intersection(shapely.Polygon([frame.from_world(x, 0.0, z)[:2] for x, z in r["plan"]])))
+    half = r["post_m"] / 2
+    posts = [shapely.box(e - half, n - half, e + half, n + half) for e, n, _ in (frame.from_world(x, 0.0, z) for x, z in r["posts"])]
+    if not all(poly.contains(g) for g in posts):
+        raise ValueError("a post of the raised building stands outside its footprint: footprint changed")
+    return {"cut": less(poly, shapely.union_all(posts)), "posts": posts, "ceiling": frame.ORIGIN_H + r["underside_y"]}
+
+
+def stacks(osm, area, specs):
+    """[(plan square in EPSG:2952, CGVD2013 top)] of the free-standing chimneys and pylons facades.json gives the footprints in area:
+    solid, outside every footprint."""
+    out = []
+    for i, _, _, _ in footprints(osm, area):
+        for s in specs.get(str(i), {}).get("stacks", []):
+            e, n, top = frame.from_world(s["at"][0], s["top_y"], s["at"][1])
+            half = s["width_m"] / 2
+            out.append((shapely.box(e - half, n - half, e + half, n + half), float(top)))
+    return out
+
+
 def recesses(osm, area, specs):
     """[(building node, recess)] for the footprints in area that facades.json gives a covered walkway."""
     return [(f"bld:{i}", recess(poly, specs[str(i)])) for i, poly, _, _ in footprints(osm, area) if "massing" in specs.get(str(i), {})]
+
+
+def bridges(osm, area, specs):
+    """[(building node, raised)] for the footprints in area that facades.json raises off the ground."""
+    return [(f"bld:{i}", raised(poly, specs[str(i)])) for i, poly, _, _ in footprints(osm, area) if "raised" in specs.get(str(i), {})]
 
 
 def building(poly, dtm, dsm, T, ways=(), passage=None, spec=None):
@@ -276,10 +316,14 @@ def building(poly, dtm, dsm, T, ways=(), passage=None, spec=None):
             "columns": len(columns),
             "estimated": True,
         }
+    if spec is not None and "raised" in spec:
+        up = raised(poly, spec)
+        covers.append((up["cut"], up["ceiling"]))
+        columns += [(g, bottom, up["ceiling"], False) for g in up["posts"]]
     pieces = [(p, bottom, top, False) for p, top in ts]
     if covers:
         open_plan = covers[0][0] if len(covers) == 1 else shapely.union_all([c for c, _ in covers])
-        pieces = [(polygons(p.difference(open_plan)), bottom, top, False) for p, top in ts]
+        pieces = [(less(p, open_plan), bottom, top, False) for p, top in ts]
         for c, ceiling in covers:
             pieces += [(polygons(p.intersection(c)), ceiling, max(top, ceiling + 0.5), True) for p, top in ts]
     pieces += columns
@@ -287,11 +331,23 @@ def building(poly, dtm, dsm, T, ways=(), passage=None, spec=None):
     return {"base": base, "bottom": bottom, "tiers": ts, "passage": carved, "walkway": walkway, "pos": pos, "tri": tri}
 
 
-def footprints(osm, area):
-    """[(id, EPSG:2952 footprint clipped to area, tags, fraction inside area)] for OSM buildings that reach area."""
-    out = []
+def unmapped(path=terrain.FACADES):
+    """The buildings OSM lacks, by id: name, world (x, z) ring and basis."""
+    return json.load(open(path))["unmapped"]
+
+
+def outlines(osm):
+    """(id, whole EPSG:2952 footprint, tags) of every OSM building, then of the buildings OSM lacks (facades.json, outlined from the lidar)."""
     for i, g, t in osmgeom.areas(osm, lambda t: "building" in t):
-        g = from_lonlat(g)
+        yield i, from_lonlat(g), t
+    for i, m in unmapped().items():
+        yield i, shapely.Polygon([frame.from_world(x, 0.0, z)[:2] for x, z in m["ring"]]), {"building": "yes", "name": m["name"]}
+
+
+def footprints(osm, area):
+    """[(id, EPSG:2952 footprint clipped to area, tags, fraction inside area)] for the buildings that reach area."""
+    out = []
+    for i, g, t in outlines(osm):
         if not g.intersects(area):
             continue
         if t["building"] in conflicts.ROOF_BUILDINGS:

@@ -22,11 +22,11 @@ def fit(values, dtype):
     return v.astype(dtype)
 
 
-def write(path, meshes, generator, textures=None, quantize=False):
+def write(path, meshes, generator, textures=None, quantize=False, grid_m=GRID_M):
     """meshes: [(name, pos (n, 3), tri (m, 3), extras, material[, attrs])]; material is (name, rgba[, look]), or None for no material (collision).
     attrs is {"normal": (n, 3) float32, "uv": (n, 2) float32}. look is {"metallic", "roughness", "texture"}: texture names a PNG (bytes) in `textures`.
     attrs may also hold "colour": (n, 4) RGBA in 0-1, blended over what is behind it. With quantize, uv is in metres and look has "tile", the metres one
-    texture repeat covers."""
+    texture repeat covers; grid_m is the positions' grid, which has to span the file's meshes in 65,535 steps."""
     textures = textures or {}
     materials = list({m[4][0]: m[4] for m in meshes if m[4] is not None}.values())
     doc = {"asset": {"version": "2.0", "generator": generator}, "scene": 0, "scenes": [{"nodes": list(range(len(meshes)))}], "nodes": [], "meshes": []}
@@ -58,7 +58,7 @@ def write(path, meshes, generator, textures=None, quantize=False):
         doc["extensionsUsed"] = ["KHR_mesh_quantization", *(["KHR_texture_transform"] if textures else [])]
         doc["extensionsRequired"] = ["KHR_mesh_quantization"]
         # One origin for every node, so vertices two meshes share stay equal.
-        origin = np.floor(np.min([np.min(m[1], 0) for m in meshes], 0) / GRID_M) * GRID_M
+        origin = np.floor(np.min([np.min(m[1], 0) for m in meshes], 0) / grid_m) * grid_m
 
     def accessor(data, kind, target, stride=None, **extra):
         nonlocal binary
@@ -78,18 +78,18 @@ def write(path, meshes, generator, textures=None, quantize=False):
         attrs = rest[0] if rest else {}
         node = {"name": name, "mesh": i, "extras": extras}
         if quantize:
-            grid = fit((np.asarray(pos, "float64") - origin) / GRID_M, "uint16")
+            grid = fit((np.asarray(pos, "float64") - origin) / grid_m, "uint16")
             tri = np.asarray(tri, "<u2" if len(pos) < 65535 else "<u4")
             index = accessor(tri, "SCALAR", 34963)
             at = {"POSITION": accessor(padded(grid, 4), "VEC3", 34962, 8, min=grid.min(0).tolist(), max=grid.max(0).tolist())}
-            node |= {"translation": origin.tolist(), "scale": GRID_M.tolist()}
+            node |= {"translation": origin.tolist(), "scale": grid_m.tolist()}
         else:
             pos, tri = np.asarray(pos, "<f4"), np.asarray(tri, "<u4")
             index = accessor(tri, "SCALAR", 34963)
             at = {"POSITION": accessor(pos, "VEC3", 34962, min=pos.min(0).tolist(), max=pos.max(0).tolist())}
         if "normal" in attrs and quantize:
             # The node's scale differs per axis, and a renderer divides normals by it.
-            n = np.asarray(attrs["normal"], "float64") * GRID_M
+            n = np.asarray(attrs["normal"], "float64") * grid_m
             at["NORMAL"] = accessor(padded(fit(127 * n / np.linalg.norm(n, axis=1)[:, None], "int8"), 4), "VEC3", 34962, 4, normalized=True)
         elif "normal" in attrs:
             at["NORMAL"] = accessor(np.asarray(attrs["normal"], "<f4"), "VEC3", 34962)

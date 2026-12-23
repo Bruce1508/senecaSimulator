@@ -1,0 +1,1272 @@
+{
+ "703666021": {
+  "label": "C",
+  "volumes": [
+   {
+    "id": "main",
+    "plan": [
+     "r0",
+     "r1",
+     "r2",
+     "r3",
+     "r4",
+     "r5",
+     "r10",
+     "r11",
+     "r12",
+     "r13",
+     "r14",
+     "r15",
+     "r16",
+     "r17",
+     [-83.0, 141.0],
+     [-86.6, 145.9],
+     "r20",
+     "r21",
+     "r22",
+     "r23",
+     "r24",
+     "r25"
+    ],
+    "top": 29.3,
+    "skin": {"m": "corrugated", "c": "#ffffff"},
+    "bands": [{"z": [0, 18.0], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}],
+    "roof": {"m": "roof", "c": "#c4c5c2"},
+    "parapet": {"h": 0.3, "t": 0.35, "skin": {"m": "paint", "c": "#e6e7e5"}},
+    "walls": [
+     {
+      "from": 4,
+      "to": 5,
+      "confidence": "observed",
+      "basis": "cite_085_C_south_A, rectified: curtain wall, red panels, lettering, corrugated metal on concrete",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.2, 19.25, 19.9, 29.35]],
+        "glass": "#5a776a",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#c3cecb", "t": 0.07},
+        "reveal": 0.15,
+        "vary": 0.3,
+        "h": [0.93, 1.38, 4.6, 5.32, 8.5, 8.87],
+        "panels": [
+         {"rect": [0.2, 19.25, 28.8, 29.3], "c": "#a9bdae"},
+         {"rect": [0.2, 19.25, 24.52, 25.18], "c": "#8ea396"},
+         {"rect": [0.2, 19.25, 20.88, 21.27], "c": "#8ea396"},
+         {"rect": [0.25, 3.8, 25.25, 28.4], "c": "#718a7d"},
+         {"rect": [0.25, 2.55, 21.3, 24.48], "c": "#4f665c"},
+         {"rect": [0.25, 5.0, 19.97, 20.83], "c": "#44564f"},
+         {"rect": [2.6, 3.8, 22.2, 24.48], "c": "#3a4440"},
+         {"rect": [5.02, 16.96, 25.25, 28.4], "c": "#a30f17"},
+         {"rect": [7.33, 12.8, 22.2, 24.48], "c": "#cc332c"},
+         {"rect": [12.8, 13.55, 21.3, 24.48], "c": "#b79a58"},
+         {"rect": [13.55, 14.2, 21.3, 24.48], "c": "#20282a"},
+         {"rect": [14.2, 18.1, 22.2, 24.48], "c": "#cc332c"},
+         {"rect": [13.35, 18.1, 19.97, 20.83], "c": "#8f2226"}
+        ]
+       },
+       {"kind": "text", "text": "S", "s": 7.36, "z": 26.35, "h": 1.5, "weight": 0.23, "skin": {"m": "gloss", "c": "#cbdcc6"}, "d": 0.05},
+       {"kind": "text", "text": "e", "s": 8.75, "z": 26.35, "h": 1.55, "weight": 0.21, "skin": {"m": "gloss", "c": "#cbdcc6"}, "d": 0.05},
+       {"kind": "text", "text": "n", "s": 9.82, "z": 26.35, "h": 1.55, "weight": 0.21, "skin": {"m": "gloss", "c": "#cbdcc6"}, "d": 0.05},
+       {"kind": "text", "text": "e", "s": 11.05, "z": 26.35, "h": 1.55, "weight": 0.21, "skin": {"m": "gloss", "c": "#cbdcc6"}, "d": 0.05},
+       {"kind": "text", "text": "c", "s": 12.23, "z": 26.35, "h": 1.55, "weight": 0.21, "skin": {"m": "gloss", "c": "#cbdcc6"}, "d": 0.05},
+       {"kind": "text", "text": "a", "s": 13.33, "z": 26.35, "h": 1.55, "weight": 0.21, "skin": {"m": "gloss", "c": "#cbdcc6"}, "d": 0.05},
+       {
+        "kind": "strokes",
+        "lines": [[[9.93, 26.39], [10.33, 26.39]], [[10.5, 26.39], [10.9, 26.39]], [[14.0, 26.39], [14.45, 26.39]]],
+        "w": 0.1,
+        "skin": {"m": "gloss", "c": "#cbdcc6"},
+        "d": 0.05
+       },
+       {"kind": "box", "s": [0.0, 19.25], "d": [-0.07, 0], "z": [19.74, 19.9], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftblr"},
+       {"kind": "box", "s": [19.22, 19.36], "d": [-0.07, 0], "z": [19.9, 29.0], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "flr"},
+       {"kind": "box", "s": [19.36, 30.41], "d": [-0.05, 0], "z": [20.8, 20.9], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftblr"},
+       {"kind": "box", "s": [28.85, 29.1], "d": [-0.18, 0], "z": [24.3, 24.75], "skin": {"m": "paint", "c": "#b9bbb8"}, "faces": "ftblr"},
+       {"kind": "box", "s": [0.0, 30.41], "d": [-0.04, 0], "z": [20.77, 20.91], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ],
+      "bands": [{"z": [0, 20.85], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 5,
+      "to": 7,
+      "confidence": "observed",
+      "basis": "cite_118_C_D and cite_131_D_south, rectified: three window bands",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.2, 45.1, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.42, 2.62, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [6.28, 7.49, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [11.14, 12.35, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [16.0, 17.21, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [20.86, 22.07, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [25.71, 26.93, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [30.57, 31.79, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [35.44, 36.65, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [40.3, 41.51, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [3.85, 5.06, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [9.92, 11.13, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [16.0, 17.21, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [22.07, 23.28, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [28.14, 29.36, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [34.22, 35.43, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [40.3, 41.51, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [24.3, 27.9, 26.14, 27.16], "c": "#8d3430"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.2, 45.1, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.42, 2.62, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [6.28, 7.49, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [11.14, 12.35, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [16.0, 17.21, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [20.86, 22.07, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [25.71, 26.93, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [30.57, 31.79, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [35.44, 36.65, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [40.3, 41.51, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [3.85, 5.06, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [9.92, 11.13, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [16.0, 17.21, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [22.07, 23.28, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [28.14, 29.36, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [34.22, 35.43, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [40.3, 41.51, 22.15, 23.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[16.2, 45.1, 17.8, 20.8]],
+        "glass": "#587868",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a9b4b1", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.3,
+        "panels": [
+         {"rect": [18.3, 18.95, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [20.75, 21.4, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [23.2, 23.85, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [25.65, 26.3, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [28.1, 28.75, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [30.55, 31.2, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [33.0, 33.65, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [35.45, 36.1, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [37.9, 38.55, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [40.35, 41.0, 17.8, 20.8], "c": "#2c4a3d"},
+         {"rect": [42.8, 43.45, 17.8, 20.8], "c": "#2c4a3d"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[35.8, 38.9, 13.0, 14.0], [40.7, 43.5, 13.0, 14.0]],
+        "glass": "#3c4c50",
+        "v": {"pitch": 0.8},
+        "frame": {"c": "#d0d3d2", "t": 0.07},
+        "reveal": 0.12
+       },
+       {"kind": "box", "s": [1.6, 1.9], "d": [-0.55, 0], "z": [20.7, 21.2], "skin": {"m": "paint", "c": "#b4b7b7"}, "faces": "ftblr"},
+       {"kind": "box", "s": [4.1, 4.4], "d": [-0.55, 0], "z": [20.7, 21.2], "skin": {"m": "paint", "c": "#b4b7b7"}, "faces": "ftblr"},
+       {"kind": "box", "s": [6.6, 6.9], "d": [-0.55, 0], "z": [20.7, 21.2], "skin": {"m": "paint", "c": "#b4b7b7"}, "faces": "ftblr"},
+       {"kind": "box", "s": [9.1, 9.4], "d": [-0.55, 0], "z": [20.7, 21.2], "skin": {"m": "paint", "c": "#b4b7b7"}, "faces": "ftblr"},
+       {"kind": "box", "s": [0.0, 45.26], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e3e6ea"}}]
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "confidence": "inferred",
+      "basis": "curtain wall turning the west corner; no posed photo of this side",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.2, 12.8, 19.9, 29.35]],
+        "glass": "#5a776a",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#c3cecb", "t": 0.07},
+        "reveal": 0.15,
+        "vary": 0.3,
+        "h": [0.93, 1.38, 4.6, 5.32, 8.5, 8.87],
+        "panels": [
+         {"rect": [0.2, 12.8, 28.8, 29.3], "c": "#a9bdae"},
+         {"rect": [0.2, 12.8, 24.52, 25.18], "c": "#8ea396"},
+         {"rect": [0.2, 12.8, 20.88, 21.27], "c": "#8ea396"}
+        ]
+       },
+       {"kind": "box", "s": [0.0, 13.02], "d": [-0.04, 0], "z": [19.82, 19.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ],
+      "bands": [{"z": [0, 19.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 7,
+      "to": 8,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 9.63, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.52, 2.73, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [6.38, 7.58, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [3.95, 5.16, 26.1, 27.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.3, 9.63, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [2.73, 3.94, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [7.59, 8.8, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [5.16, 6.37, 22.15, 23.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.3, 9.63, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [3.95, 5.16, 17.8, 20.8], "c": "#7d9c90"}, {"rect": [6.38, 7.58, 17.8, 20.8], "c": "#3a574b"}]
+       },
+       {"kind": "box", "s": [0.0, 9.92], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [3.31], "z": [12.9, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.31], "z": [20.8, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.31], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.31], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [6.62], "z": [12.9, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [6.62], "z": [20.8, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [6.62], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [6.62], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 8,
+      "to": 9,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 11.34, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.52, 2.73, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [6.38, 7.58, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [3.95, 5.16, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [10.02, 11.23, 26.1, 27.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.3, 11.34, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [2.73, 3.94, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [7.59, 8.8, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [5.16, 6.37, 22.15, 23.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.3, 11.34, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [3.95, 5.16, 17.8, 20.8], "c": "#7d9c90"},
+         {"rect": [8.8, 10.02, 17.8, 20.8], "c": "#7d9c90"},
+         {"rect": [6.38, 7.58, 17.8, 20.8], "c": "#3a574b"}
+        ]
+       },
+       {"kind": "box", "s": [0.0, 11.63], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [3.88], "z": [12.9, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.88], "z": [20.8, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.88], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.88], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.76], "z": [12.9, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.76], "z": [20.8, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.76], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.76], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 17,
+      "to": 18,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 28.57, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.52, 2.73, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [6.38, 7.58, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [11.23, 12.45, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [16.09, 17.3, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [20.95, 22.16, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [25.81, 27.02, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [3.95, 5.16, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [10.02, 11.23, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [16.09, 17.3, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [22.17, 23.38, 26.1, 27.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.3, 28.57, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [2.73, 3.94, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [7.59, 8.8, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [12.45, 13.66, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [17.31, 18.52, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [22.17, 23.38, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [27.03, 28.24, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [5.16, 6.37, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [11.23, 12.45, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [17.31, 18.52, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [23.38, 24.59, 22.15, 23.2], "c": "#3a574b"}
+        ]
+       },
+       {"kind": "box", "s": [0.0, 28.87], "d": [-0.04, 0], "z": [17.92, 18.06], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [4.81], "z": [18.0, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.81], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.81], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [9.62], "z": [18.0, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [9.62], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [9.62], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [14.43], "z": [18.0, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [14.43], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [14.43], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [19.25], "z": [18.0, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [19.25], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [19.25], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [24.06], "z": [18.0, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [24.06], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [24.06], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ]
+     },
+     {
+      "from": 21,
+      "to": 0,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 5.77, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [1.52, 2.73, 26.1, 27.2], "c": "#7d9c90"}, {"rect": [3.95, 5.16, 26.1, 27.2], "c": "#3a574b"}]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.3, 5.77, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [2.73, 3.94, 22.15, 23.2], "c": "#7d9c90"}]
+       },
+       {"kind": "box", "s": [0.0, 6.07], "d": [-0.04, 0], "z": [17.92, 18.06], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [3.04], "z": [18.0, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.04], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.04], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ]
+     },
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.3, 8.3, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.52, 2.73, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [6.38, 7.58, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [3.95, 5.16, 26.1, 27.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.3, 8.3, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [2.73, 3.94, 22.15, 23.2], "c": "#7d9c90"}, {"rect": [5.16, 6.37, 22.15, 23.2], "c": "#3a574b"}]
+       },
+       {"kind": "box", "s": [0.0, 8.6], "d": [-0.04, 0], "z": [17.92, 18.06], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [4.3], "z": [18.0, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.3], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.3], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [{"kind": "box", "s": [0.0, 0.59], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [{"kind": "box", "s": [0.0, 1.18], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 9,
+      "to": 10,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.76, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.76, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.76, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {"kind": "box", "s": [0.0, 2.01], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 10,
+      "to": 11,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 3.69, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [1.47, 2.67, 26.1, 27.2], "c": "#7d9c90"}]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 3.69, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 3.69, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {"kind": "box", "s": [0.0, 3.94], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [1.97], "z": [12.9, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [1.97], "z": [20.8, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [1.97], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [1.97], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 11,
+      "to": 12,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [{"kind": "box", "s": [0.0, 1.93], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 12,
+      "to": 13,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 2.31, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 2.31, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 2.31, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {"kind": "box", "s": [0.0, 2.56], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 13,
+      "to": 14,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 13.29, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.47, 2.67, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [6.33, 7.54, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [11.19, 12.39, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [3.9, 5.11, 26.1, 27.2], "c": "#3a574b"},
+         {"rect": [9.97, 11.18, 26.1, 27.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 13.29, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [2.68, 3.89, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [7.54, 8.75, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [5.11, 6.32, 22.15, 23.2], "c": "#3a574b"},
+         {"rect": [11.19, 12.39, 22.15, 23.2], "c": "#3a574b"}
+        ]
+       },
+       {"kind": "fins", "at": [4.51], "z": [17.3, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.51], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.51], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [9.02], "z": [17.3, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [9.02], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [9.02], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 14,
+      "to": 15,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 5.83, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [1.47, 2.67, 26.1, 27.2], "c": "#7d9c90"}, {"rect": [3.9, 5.11, 26.1, 27.2], "c": "#3a574b"}]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 5.83, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [2.68, 3.89, 22.15, 23.2], "c": "#7d9c90"}]
+       },
+       {"kind": "fins", "at": [3.04], "z": [17.3, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.04], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.04], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 15,
+      "to": 16,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 10.34, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.47, 2.67, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [6.33, 7.54, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [3.9, 5.11, 26.1, 27.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 10.34, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [2.68, 3.89, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [7.54, 8.75, 22.15, 23.2], "c": "#7d9c90"},
+         {"rect": [5.11, 6.32, 22.15, 23.2], "c": "#3a574b"}
+        ]
+       },
+       {"kind": "fins", "at": [3.53], "z": [17.3, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.53], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.53], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.06], "z": [17.3, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.06], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.06], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 16,
+      "to": 17,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 3.01, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [1.47, 2.67, 26.1, 27.2], "c": "#7d9c90"}]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 3.01, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 3.01, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {"kind": "box", "s": [0.0, 3.26], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [1.63], "z": [12.9, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [1.63], "z": [20.8, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [1.63], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [1.63], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 18,
+      "to": 19,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.76, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.76, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.76, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {"kind": "box", "s": [0.0, 2.01], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 19,
+      "to": 20,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.96, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.96, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 1.96, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {"kind": "box", "s": [0.0, 2.21], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     },
+     {
+      "from": 20,
+      "to": 21,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 8.0, 26.1, 27.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.47, 2.67, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [6.33, 7.54, 26.1, 27.2], "c": "#7d9c90"},
+         {"rect": [3.9, 5.11, 26.1, 27.2], "c": "#3a574b"}
+        ]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 8.0, 22.15, 23.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [2.68, 3.89, 22.15, 23.2], "c": "#7d9c90"}, {"rect": [5.11, 6.32, 22.15, 23.2], "c": "#3a574b"}]
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.25, 8.0, 17.8, 20.8]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [3.9, 5.11, 17.8, 20.8], "c": "#7d9c90"}, {"rect": [6.33, 7.54, 17.8, 20.8], "c": "#3a574b"}]
+       },
+       {"kind": "box", "s": [0.0, 8.25], "d": [-0.04, 0], "z": [12.82, 12.96], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [4.13], "z": [12.9, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.13], "z": [20.8, 22.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.13], "z": [23.2, 26.1], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.13], "z": [27.2, 29.15], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ],
+      "bands": [{"z": [0, 12.9], "skin": {"m": "concrete", "c": "#e2dfd7"}}, {"z": [28.95, 40], "skin": {"m": "paint", "c": "#e6e7e5"}}]
+     }
+    ],
+    "confidence": "observed",
+    "basis": "cite_118/085/131 and lidar (roof 29.3)"
+   },
+   {
+    "id": "annex",
+    "plan": ["r5", "r6", "r7", "r8", "r9", "r10"],
+    "top": 20.6,
+    "skin": {"m": "paint", "c": "#e6e7e5"},
+    "roof": {"m": "roof", "c": "#8d8f8c"},
+    "parapet": {"h": 0.5, "t": 0.28, "skin": {"m": "paint", "c": "#e6e7e5"}},
+    "bands": [{"z": [20.05, 30], "skin": {"m": "paint", "c": "#e6e7e5"}}],
+    "walls": [
+     {
+      "from": 1,
+      "to": 3,
+      "confidence": "inferred",
+      "basis": "cite_100/cite_062 show the opening under the white fascia; door leaves are inferred, set shallow because the solid is closed",
+      "parts": [
+       {
+        "kind": "recess",
+        "s": [0.25, 6.35],
+        "z": ["ground", 20.05],
+        "depth": 0.22,
+        "back": {"m": "paint", "c": "#33383a"},
+        "side": {"m": "paint", "c": "#8b8f90"},
+        "parts": [
+         {"kind": "door", "s": [0.9, 2.9], "h": 2.35, "frame": "#7d8486", "glass": "#2c3639"},
+         {"kind": "door", "s": [3.4, 5.4], "h": 2.35, "frame": "#7d8486", "glass": "#2c3639"},
+         {"kind": "box", "s": [0.25, 6.35], "d": [-0.03, 0], "z": [16.4, 17.45], "skin": {"m": "concrete", "c": "#8f8d87"}, "faces": "ft"}
+        ]
+       },
+       {"kind": "box", "s": [0.0, 7.0], "d": [-0.04, 0], "z": [14.92, 15.06], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "confidence": "observed",
+      "basis": "cite_062 and cite_100: plain white side wall",
+      "parts": [
+       {"kind": "box", "s": [3.6, 3.64], "d": [-0.02, 0], "z": [17.3, 20.05], "skin": {"m": "paint", "c": "#aeb2b2"}, "faces": "flr"},
+       {"kind": "box", "s": [7.3, 7.34], "d": [-0.02, 0], "z": [17.3, 20.05], "skin": {"m": "paint", "c": "#aeb2b2"}, "faces": "flr"},
+       {"kind": "box", "s": [11.0, 11.04], "d": [-0.02, 0], "z": [17.3, 20.05], "skin": {"m": "paint", "c": "#aeb2b2"}, "faces": "flr"},
+       {"kind": "box", "s": [14.7, 14.74], "d": [-0.02, 0], "z": [17.3, 20.05], "skin": {"m": "paint", "c": "#aeb2b2"}, "faces": "flr"},
+       {"kind": "box", "s": [0.0, 18.38], "d": [-0.04, 0], "z": [14.92, 15.06], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ]
+     },
+     {
+      "from": 4,
+      "to": 5,
+      "confidence": "estimated",
+      "basis": "north end not photographed: the white panels with one window row",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.5, 6.5, 17.6, 19.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [{"rect": [1.72, 2.92, 17.6, 19.2], "c": "#7d9c90"}, {"rect": [4.15, 5.36, 17.6, 19.2], "c": "#3a574b"}]
+       },
+       {"kind": "box", "s": [0.0, 7.0], "d": [-0.04, 0], "z": [14.92, 15.06], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [3.5], "z": [15.0, 17.6], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.5], "z": [19.2, 20.65], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ]
+     },
+     {"from": 5, "to": 0, "open": true, "confidence": "inferred", "basis": "shared with the main block"},
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.25, 2.19, 17.6, 19.2]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": []
+       },
+       {"kind": "box", "s": [0.0, 2.44], "d": [-0.04, 0], "z": [14.92, 15.06], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}
+      ]
+     }
+    ],
+    "confidence": "observed",
+    "basis": "cite_118, cite_100, cite_062: low white annex with entrance opening at its south end"
+   },
+   {
+    "id": "nw_low",
+    "plan": ["r17", "r18", "r19", "r20", [-86.6, 145.9], [-83.0, 141.0]],
+    "top": 20.8,
+    "skin": {"m": "panel", "c": "#dcdedd"},
+    "roof": {"m": "roof", "c": "#9a9b97"},
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#e6e7e5"}},
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.6, 21.1, 17.8, 19.3]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.81, 3.02, 17.8, 19.3], "c": "#7d9c90"},
+         {"rect": [6.68, 7.89, 17.8, 19.3], "c": "#7d9c90"},
+         {"rect": [11.54, 12.75, 17.8, 19.3], "c": "#7d9c90"},
+         {"rect": [16.39, 17.61, 17.8, 19.3], "c": "#7d9c90"},
+         {"rect": [4.25, 5.46, 17.8, 19.3], "c": "#3a574b"},
+         {"rect": [10.32, 11.53, 17.8, 19.3], "c": "#3a574b"},
+         {"rect": [16.39, 17.61, 17.8, 19.3], "c": "#3a574b"}
+        ]
+       },
+       {"kind": "box", "s": [0.0, 21.71], "d": [-0.04, 0], "z": [17.22, 17.36], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [4.34], "z": [17.3, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [4.34], "z": [19.3, 20.65], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [8.68], "z": [17.3, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [8.68], "z": [19.3, 20.65], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [13.02], "z": [17.3, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [13.02], "z": [19.3, 20.65], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [17.36], "z": [17.3, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [17.36], "z": [19.3, 20.65], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.6, 14.5, 17.8, 19.3]],
+        "glass": "#567566",
+        "v": {"pitch": 1.2},
+        "frame": {"c": "#a3adaa", "t": 0.06},
+        "reveal": 0.1,
+        "vary": 0.35,
+        "panels": [
+         {"rect": [1.81, 3.02, 17.8, 19.3], "c": "#7d9c90"},
+         {"rect": [6.68, 7.89, 17.8, 19.3], "c": "#7d9c90"},
+         {"rect": [11.54, 12.75, 17.8, 19.3], "c": "#7d9c90"},
+         {"rect": [4.25, 5.46, 17.8, 19.3], "c": "#3a574b"},
+         {"rect": [10.32, 11.53, 17.8, 19.3], "c": "#3a574b"}
+        ]
+       },
+       {"kind": "box", "s": [0.0, 15.11], "d": [-0.04, 0], "z": [17.22, 17.36], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"},
+       {"kind": "fins", "at": [3.78], "z": [17.3, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [3.78], "z": [19.3, 20.65], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.56], "z": [17.3, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [7.56], "z": [19.3, 20.65], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [11.33], "z": [17.3, 17.8], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}},
+       {"kind": "fins", "at": [11.33], "z": [19.3, 20.65], "out": 0.01, "t": 0.04, "skin": {"m": "paint", "c": "#c4c7c6"}}
+      ]
+     },
+     {"from": 3, "to": 0, "open": true, "confidence": "inferred", "basis": "shared with the main block"},
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "estimated",
+      "basis": "No photo: continues the building's observed ribbon windows and corrugated metal.",
+      "parts": [{"kind": "box", "s": [0.0, 1.52], "d": [-0.04, 0], "z": [17.22, 17.36], "skin": {"m": "paint", "c": "#e6e7e5"}, "faces": "ftb"}]
+     }
+    ],
+    "confidence": "estimated",
+    "basis": "lidar roof 21.1 and OSM only"
+   },
+   {
+    "id": "lantern",
+    "plan": [[-81.8, 172.7], [-70.4, 169.2], [-73.8, 158.0], [-85.2, 161.5]],
+    "bottom": 29.25,
+    "top": 32.05,
+    "skin": {"m": "paint", "c": "#b9c2bf"},
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "cite_118_C_D and cite_085: green glass bays",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.12, 11.81, 29.5, 31.85]],
+        "glass": "#557367",
+        "v": {"pitch": 1.3},
+        "frame": {"c": "#c3ccc9", "t": 0.08},
+        "reveal": 0.08,
+        "vary": 0.4,
+        "h": [1.95]
+       }
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "observed",
+      "basis": "cite_118_C_D and cite_085: green glass bays",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.12, 11.58, 29.5, 31.85]],
+        "glass": "#557367",
+        "v": {"pitch": 1.3},
+        "frame": {"c": "#c3ccc9", "t": 0.08},
+        "reveal": 0.08,
+        "vary": 0.4,
+        "h": [1.95]
+       }
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "observed",
+      "basis": "cite_118_C_D and cite_085: green glass bays",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.12, 11.81, 29.5, 31.85]],
+        "glass": "#557367",
+        "v": {"pitch": 1.3},
+        "frame": {"c": "#c3ccc9", "t": 0.08},
+        "reveal": 0.08,
+        "vary": 0.4,
+        "h": [1.95]
+       }
+      ]
+     },
+     {
+      "from": 3,
+      "to": 0,
+      "confidence": "observed",
+      "basis": "cite_118_C_D and cite_085: green glass bays",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[0.12, 11.58, 29.5, 31.85]],
+        "glass": "#557367",
+        "v": {"pitch": 1.3},
+        "frame": {"c": "#c3ccc9", "t": 0.08},
+        "reveal": 0.08,
+        "vary": 0.4,
+        "h": [1.95]
+       }
+      ]
+     }
+    ],
+    "confidence": "observed",
+    "basis": "cite_118_C_D, cite_085: glazed penthouse; lidar 32.5"
+   },
+   {
+    "id": "lantern_roof",
+    "plan": [[-82.16, 173.36], [-69.73, 169.55], [-73.44, 157.34], [-85.87, 161.15]],
+    "bottom": 32.0,
+    "top": 32.45,
+    "skin": {"m": "paint", "c": "#e6e7e5"},
+    "roof": {"m": "roof", "c": "#d2d3d0"},
+    "soffit": {"m": "paint", "c": "#e6e7e5"},
+    "confidence": "observed",
+    "basis": "cite_118_C_D: thin white overhanging roof; lidar 32.5"
+   }
+  ],
+  "items": [
+   {
+    "kind": "volume",
+    "id": "roof_unit",
+    "centre": [-71.2, 171.3],
+    "size": [2.1, 1.5],
+    "yaw": 17,
+    "bottom": 29.25,
+    "top": 30.45,
+    "skin": {"m": "corrugated", "c": "#d4d6d4"},
+    "roof": {"m": "paint", "c": "#c6c9c8"},
+    "confidence": "observed",
+    "basis": "cite_118_C_D"
+   },
+   {
+    "kind": "volume",
+    "id": "roof_unit",
+    "centre": [-70.05, 180.85],
+    "size": [0.42, 0.42],
+    "yaw": 17,
+    "bottom": 29.25,
+    "top": 30.75,
+    "skin": {"m": "paint", "c": "#8e9496"},
+    "roof": {"m": "paint", "c": "#8e9496"},
+    "confidence": "observed",
+    "basis": "cite_118_C_D"
+   },
+   {
+    "kind": "volume",
+    "id": "roof_unit",
+    "centre": [-70.19, 180.89],
+    "size": [0.75, 0.5],
+    "yaw": 17,
+    "bottom": 30.73,
+    "top": 31.13,
+    "skin": {"m": "paint", "c": "#8e9496"},
+    "roof": {"m": "paint", "c": "#8e9496"},
+    "confidence": "observed",
+    "basis": "cite_118_C_D"
+   },
+   {
+    "kind": "volume",
+    "id": "roof_unit",
+    "centre": [-79.15, 178.95],
+    "size": [0.42, 0.42],
+    "yaw": 17,
+    "bottom": 29.25,
+    "top": 30.3,
+    "skin": {"m": "paint", "c": "#8e9496"},
+    "roof": {"m": "paint", "c": "#8e9496"},
+    "confidence": "observed",
+    "basis": "cite_118_C_D"
+   },
+   {
+    "kind": "volume",
+    "id": "roof_unit",
+    "centre": [-79.29, 178.99],
+    "size": [0.75, 0.5],
+    "yaw": 17,
+    "bottom": 30.28,
+    "top": 30.68,
+    "skin": {"m": "paint", "c": "#8e9496"},
+    "roof": {"m": "paint", "c": "#8e9496"},
+    "confidence": "observed",
+    "basis": "cite_118_C_D"
+   },
+   {"kind": "cylinder", "centre": [-75.0, 183.3], "r": 0.38, "z": [29.25, 30.05], "skin": {"m": "paint", "c": "#c3c6c5"}},
+   {"kind": "decal", "plan": [[-57.2, 171.1], [-53.3, 169.9], [-52.0, 174.0], [-55.9, 175.2]], "z": 20.63, "skin": {"m": "roof", "c": "#34352f"}},
+   {
+    "kind": "volume",
+    "id": "roof_unit",
+    "centre": [-51.4, 185.35],
+    "size": [1.25, 1.25],
+    "yaw": 17,
+    "bottom": 20.55,
+    "top": 21.38,
+    "skin": {"m": "paint", "c": "#6d7274"},
+    "roof": {"m": "paint", "c": "#6d7274"},
+    "confidence": "observed",
+    "basis": "cite_118_C_D"
+   },
+   {
+    "kind": "cube",
+    "centre": [-51.4, 185.35],
+    "size": 1.65,
+    "z": 21.35,
+    "yaw": 17,
+    "letter": "C",
+    "skin": {"m": "paint", "c": "#e23c3e"},
+    "ink": {"m": "gloss", "c": "#ffffff"}
+   }
+  ]
+ }
+}

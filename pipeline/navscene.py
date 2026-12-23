@@ -5,6 +5,8 @@ check_path is the only definition of a passing path (D-07, N-01–N-03); navchec
 
 import math
 
+import numpy as np
+import shapely
 from shapely.geometry import LineString, Point
 from shapely.ops import nearest_points, unary_union
 
@@ -54,7 +56,13 @@ def corridors(building, ways, width_default):
         inside = line.intersection(building.buffer(1.0))
         if inside.length <= 0:
             continue
-        out.append(inside.buffer(passage_width(tags, width_default) / 2, cap_style="flat"))
+        for part in shapely.get_parts(inside):
+            c = shapely.get_coordinates(part)
+            # OSM ends a passage way on the wall itself: carried on 1 m, or a slanted wall keeps a wedge across the mouth.
+            for end, before in ((0, 1), (-1, -2)):
+                if building.boundary.distance(shapely.Point(c[end])) < 0.1:
+                    c[end] += (c[end] - c[before]) / np.hypot(*(c[end] - c[before]))
+            out.append(shapely.LineString(c).buffer(passage_width(tags, width_default) / 2, cap_style="flat"))
     return unary_union(out) if out else None
 
 

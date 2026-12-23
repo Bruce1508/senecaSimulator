@@ -653,7 +653,11 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
     slice_area = to_plan(shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"]))
     # Under the buildings too: the carved passages and CITE's walkway show the ground inside a footprint.
     area = modelled(layout, slice_area)
-    ground, crossings, footprints = Ground(tpos, ttri, area), walkways(osm, layout, area), to_plan(terrain.footprints_2952(osm_path))
+    ground, crossings, footprints = (
+        Ground(tpos, ttri, area),
+        walkways(osm, layout, area),
+        to_plan(shapely.union_all([g for _, g, _ in buildings.outlines(osm)])),
+    )
     outside = shapely.difference(slice_area, shapely.union(footprints, to_plan(buildings.construction(osm))))
     lidar = buildings.load_lidar(hrdem_dir)
     height = lambda pts: canopy(*lidar, pts)

@@ -1,0 +1,1114 @@
+{
+ "662498842": {
+  "label": "B",
+  "volumes": [
+   {
+    "id": "main",
+    "plan": ["r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r13", "r14", "r16", "r17", "r18", "r19", "r20", "r33", "r34"],
+    "top": 29.3,
+    "skin": {"m": "concrete", "c": "#f2e6cf"},
+    "roof": {"m": "roof", "c": "#8d8a83"},
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#e2e4e1"}},
+    "confidence": "observed",
+    "basis": "lidar roof 29.3 and City footprint; res_101zoom_D_east shows the flat grey membrane roof.",
+    "walls": [
+     {
+      "from": 0,
+      "to": 2,
+      "confidence": "estimated",
+      "basis": "Continues the building's strip over board-marked concrete; no photo of this wall.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.05, 3.182273507581886],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[4, 5.2]], [[2, 3.2], [-0.767726492418114, 0.4322735075818862]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       }
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {
+      "from": 2,
+      "to": 4,
+      "confidence": "estimated",
+      "basis": "Continues the building's strip over board-marked concrete; no photo of this wall.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.05, 18.5553840968718],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[4, 5.2]], [[2, 3.2], [14.605384096871802, 15.805384096871801]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       },
+       {
+        "kind": "windows",
+        "rects": [[3.102692048435901, 8.5026920484359, 18.0, 19.8], [10.102692048435902, 15.5026920484359, 18.0, 19.8]],
+        "v": {"pitch": 1.1},
+        "glass": "#3f4234",
+        "frame": {"c": "#4c4e4c", "t": 0.07},
+        "reveal": 0.25
+       }
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {
+      "from": 4,
+      "to": 5,
+      "confidence": "estimated",
+      "basis": "Continues the building's strip over board-marked concrete; no photo of this wall.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.05, 5.778456056281126],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[4, 5.2]], [[2, 3.2], [1.8284560562811256, 3.028456056281126]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       },
+       {
+        "kind": "windows",
+        "rects": [[0.8, 5.028456056281126, 18.0, 19.8]],
+        "v": {"pitch": 1.1},
+        "glass": "#3f4234",
+        "frame": {"c": "#4c4e4c", "t": 0.07},
+        "reveal": 0.25
+       }
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {
+      "from": 5,
+      "to": 7,
+      "confidence": "estimated",
+      "basis": "Continues the building's strip over board-marked concrete; no photo of this wall.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.05, 12.341377674762263],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[4, 5.2]], [[2, 3.2], [8.391377674762264, 9.591377674762263]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       },
+       {
+        "kind": "windows",
+        "rects": [[3.495688837381132, 8.895688837381133, 18.0, 19.8]],
+        "v": {"pitch": 1.1},
+        "glass": "#3f4234",
+        "frame": {"c": "#4c4e4c", "t": 0.07},
+        "reveal": 0.25
+       }
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {
+      "from": 7,
+      "to": 8,
+      "confidence": "estimated",
+      "basis": "Continues the building's strip over board-marked concrete; no photo of this wall.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.05, 21.655745783087028],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[4, 5.2]], [[2, 3.2], [17.70574578308703, 18.905745783087028]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       },
+       {
+        "kind": "windows",
+        "rects": [[4.652872891543514, 10.052872891543515, 18.0, 19.8], [11.652872891543515, 17.052872891543515, 18.0, 19.8]],
+        "v": {"pitch": 1.1},
+        "glass": "#3f4234",
+        "frame": {"c": "#4c4e4c", "t": 0.07},
+        "reveal": 0.25
+       }
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {
+      "from": 8,
+      "to": 9,
+      "confidence": "observed",
+      "basis": "cite_131_D_south and cite_118_C_D: upper strip with two clear windows seen above C.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.05, 8.835280910281725],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[6.0, 7.0]], [[1.9, 3.3], [4.4, 5.4]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       },
+       {"kind": "windows", "rects": [[2.5, 6.5, 13.2, 15.2]], "v": {"pitch": 1.1}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.25}
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {
+      "from": 9,
+      "to": 12,
+      "confidence": "observed",
+      "basis": "res_099_DB_east and res_101zoom_D_east rectified: two strip rows, clear windows, concrete with dark strip windows below.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.02, 42.27057374284386],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[7.7, 8.9], [15.0, 18.2], [18.8, 20.1], [22.3, 23.6], [25.2, 27.3]], [[0.6, 1.7], [2.7, 4.1], [6.4, 8.4], [10.1, 11.3], [27.2, 28.5], [29.7, 30.8], [36.8, 38.1], [39.4, 40.7]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       },
+       {
+        "kind": "windows",
+        "rects": [[6.9, 11.8, 17.0, 19.5], [6.9, 10.5, 13.0, 15.6]],
+        "v": {"pitch": 1.1},
+        "glass": "#3f4234",
+        "frame": {"c": "#4c4e4c", "t": 0.07},
+        "reveal": 0.25
+       },
+       {
+        "kind": "windows",
+        "rects": [[31.8, 40.6, 17.0, 19.4], [31.8, 40.6, 13.2, 15.6]],
+        "v": {"pitch": 1.1},
+        "glass": "#3f4234",
+        "frame": {"c": "#4c4e4c", "t": 0.07},
+        "reveal": 0.25
+       }
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {
+      "from": 12,
+      "to": 13,
+      "confidence": "observed",
+      "basis": "cite_131_D_south rectified: concrete face with two deep strip windows, sill balcony, glazed double door and a rounded pier.",
+      "parts": [
+       {"kind": "recess", "s": [5.4, 8.84], "z": [26.3, 28.0], "depth": 0.9, "back": {"m": "glass", "c": "#262e31"}, "sides": "l"},
+       {"kind": "recess", "s": [5.4, 8.84], "z": [21.7, 24.0], "depth": 0.9, "back": {"m": "glass", "c": "#262e31"}, "sides": "l"},
+       {"kind": "box", "s": [5.4, 8.84], "d": [-0.35, 0], "z": [25.3, 26.3], "skin": {"m": "concrete", "c": "#f2e6cf"}},
+       {"kind": "door", "s": [5.7, 8.8], "h": 2.7, "transom": 1.0, "leaves": 3, "frame": "#e6e8e6", "glass": "#2c3639", "reveal": 0.3},
+       {"kind": "columns", "at": [3.0], "w": 4.4, "t": 0.4, "d": 0.0, "z": ["ground", 29.5], "skin": {"m": "concrete", "c": "#f2e6cf"}},
+       {"kind": "columns", "at": [3.0], "w": 2.8, "t": 0.66, "d": 0.0, "z": ["ground", 29.55], "skin": {"m": "concrete", "c": "#f2e6cf"}}
+      ]
+     },
+     {"from": 13, "to": 14, "confidence": "inferred", "basis": "Wall shared with building D, which covers it.", "open": true},
+     {
+      "from": 14,
+      "to": 15,
+      "confidence": "observed",
+      "basis": "tour panorama Aerial View of Building A: board-marked concrete shaft with a wide dark window.",
+      "parts": [
+       {"kind": "windows", "rects": [[1.0, 8.0, 25.9, 28.0]], "v": {"pitch": 1.2}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.25}
+      ]
+     },
+     {
+      "from": 15,
+      "to": 16,
+      "confidence": "observed",
+      "basis": "tour panorama Aerial View of Building A: concrete shaft beside the strip.",
+      "parts": [
+       {"kind": "windows", "rects": [[1.2, 4.8, 25.9, 28.0]], "v": {"pitch": 1.2}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.25},
+       {"kind": "windows", "rects": [[1.2, 4.8, 17.8, 19.8]], "v": {"pitch": 1.1}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.25}
+      ]
+     },
+     {
+      "from": 16,
+      "to": 17,
+      "confidence": "observed",
+      "basis": "tour panorama Aerial View of Building A: two-row pale glass strip over concrete.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.05, 8.957907637181895],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[3.5, 5.0]], [[1.5, 3.2], [5.8, 7.2]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       },
+       {"kind": "windows", "rects": [[1.5, 7.5, 18.2, 20.0]], "v": {"pitch": 1.1}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.25}
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {
+      "from": 17,
+      "to": 18,
+      "confidence": "observed",
+      "basis": "tour panorama Aerial View of Building A: the two-row strip runs the whole north side above the low parts.",
+      "parts": [
+       {
+        "kind": "glass_strip",
+        "s": [0.1, 46.508791016287894],
+        "rows": [[21.7, 25.35], [25.45, 29.05]],
+        "module": 0.9,
+        "tints": ["#c3dfe0", "#d2e9ea", "#bbd8db", "#dceff0"],
+        "glass": "#3d4a4a",
+        "vision": [[[4, 5.2], [10, 12], [17, 18], [23, 24.5], [31, 32], [37, 39], [44, 45.5]], [[2, 3.5], [6, 8], [14, 15.2], [19, 21.5], [27, 29], [34, 35.2], [40, 42.5]]],
+        "blinds": 0.15,
+        "fin": {"c": "#e4e9e7", "out": 0.09, "t": 0.06, "share": 0.25}
+       }
+      ],
+      "bands": [{"z": [29.05, 31], "skin": {"m": "paint", "c": "#e2e4e1"}}]
+     },
+     {"from": 18, "to": 19, "confidence": "inferred", "basis": "Against building A, which draws this wall.", "open": true},
+     {"from": 19, "to": 0, "confidence": "inferred", "basis": "Party wall with building A, which draws it.", "open": true}
+    ]
+   },
+   {
+    "id": "east_block",
+    "plan": ["r10", "r11", "r12", "r13"],
+    "top": 21.6,
+    "skin": {"m": "concrete", "c": "#f2e6cf"},
+    "roof": {"m": "roof", "c": "#8d8a83"},
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#e2e4e1"}},
+    "confidence": "observed",
+    "basis": "res_101zoom_D_east: flat-roofed concrete block in front of the strip; lidar 21-22.",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "estimated",
+      "basis": "Short return of the block; the dark strip window of the next face is continued.",
+      "parts": [
+       {"kind": "windows", "rects": [[1.0, 5.2, 17.2, 19.3]], "v": {"pitch": 1.1}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.25}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "observed",
+      "basis": "res_099_DB_east rectified: one wide dark window high on the face.",
+      "parts": [
+       {"kind": "windows", "rects": [[0.7, 6.3, 17.2, 19.4]], "v": {"pitch": 1.1}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.25}
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "estimated",
+      "basis": "North-east face mostly hidden; dark strip window continued.",
+      "parts": [
+       {"kind": "windows", "rects": [[1.2, 7.4, 17.2, 19.0]], "v": {"pitch": 1.1}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.25}
+      ]
+     },
+     {"from": 3, "to": 0, "confidence": "inferred", "basis": "Against the main block.", "open": true}
+    ]
+   },
+   {
+    "id": "north_wing",
+    "plan": ["r20", "r21", "r22", [-112.33, 27.4], "r27", "r28", [-116.6, 42.0], [-121.0, 68.75]],
+    "top": 20.8,
+    "skin": {"m": "concrete", "c": "#f2e6cf"},
+    "roof": {"m": "roof", "c": "#8d8a83"},
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#e2e4e1"}},
+    "confidence": "observed",
+    "basis": "tour panorama Aerial View of Building A: low flat concrete part with dark openings behind the canopy; lidar 21.",
+    "walls": [
+     {
+      "from": 0,
+      "to": 3,
+      "confidence": "inferred",
+      "basis": "Low concrete wing south of the canopy; face not clearly shown, dark openings continued.",
+      "parts": [
+       {
+        "kind": "windows",
+        "rects": [[1.2, 6.8, 17.7, 19.4], [8.2, 13.8, 17.7, 19.4], [15.2, 20.8, 17.7, 19.4], [22.2, 27.8, 17.7, 19.4], [29.2, 34.8, 17.7, 19.4]],
+        "v": {"pitch": 1.1},
+        "glass": "#3f4234",
+        "frame": {"c": "#4c4e4c", "t": 0.07},
+        "reveal": 0.25
+       },
+       {"kind": "door", "s": [30.0, 32.0], "h": 2.4}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "confidence": "inferred",
+      "basis": "the door the canopy leads to; its leaves are not legible in the photos",
+      "parts": [{"kind": "door", "s": [1.6, 5.0], "h": 2.4, "leaves": 4, "frame": "#4c4e4c", "glass": "#2c3639"}]
+     },
+     {"from": 5, "to": 6, "confidence": "inferred", "basis": "Against the middle block.", "open": true},
+     {"from": 6, "to": 7, "confidence": "inferred", "basis": "Against the middle block.", "open": true},
+     {"from": 7, "to": 0, "confidence": "inferred", "basis": "Against the main block.", "open": true}
+    ]
+   },
+   {
+    "id": "canopy",
+    "plan": [[-112.33, 27.4], "r23", "r24", "r25", "r26", "r27"],
+    "top": 19.9,
+    "skin": {"m": "paint", "c": "#dcdfdc"},
+    "roof": {"m": "roof", "c": "#c9c9c4"},
+    "parapet": {"h": 0.1, "t": 0.2, "skin": {"m": "paint", "c": "#dcdfdc"}},
+    "confidence": "observed",
+    "basis": "a_201_D_plaza, a_212_D_B: thin white canopy with a glass guard on slim posts, open below, from the plaza to B's north door",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "a_201_D_plaza, a_212_D_B: white edge and glass guard",
+      "parts": [
+       {"kind": "box", "s": [0, 17.558701546526724], "d": [-0.6, 0], "z": [19.3, 19.95], "skin": {"m": "paint", "c": "#dcdfdc"}},
+       {"kind": "railing", "s": [0, 17.558701546526724], "d": -0.5, "z": 19.95, "h": 1.0, "glass": "#59686a", "pitch": 1.6}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 3,
+      "confidence": "observed",
+      "basis": "a_201_D_plaza, a_212_D_B: white edge and glass guard",
+      "parts": [
+       {"kind": "box", "s": [0, 5.319431328577254], "d": [-0.6, 0], "z": [19.3, 19.95], "skin": {"m": "paint", "c": "#dcdfdc"}},
+       {"kind": "railing", "s": [0, 5.319431328577254], "d": -0.5, "z": 19.95, "h": 1.0, "glass": "#59686a", "pitch": 1.6}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "confidence": "observed",
+      "basis": "a_201_D_plaza, a_212_D_B: white edge and glass guard",
+      "parts": [
+       {"kind": "box", "s": [0, 16.05793573283939], "d": [-0.6, 0], "z": [19.3, 19.95], "skin": {"m": "paint", "c": "#dcdfdc"}},
+       {"kind": "railing", "s": [0, 16.05793573283939], "d": -0.5, "z": 19.95, "h": 1.0, "glass": "#59686a", "pitch": 1.6}
+      ]
+     },
+     {"from": 4, "to": 5, "confidence": "inferred", "basis": "Short jog.", "parts": [], "plain": "the last 0.4 m against the low wing"},
+     {"from": 5, "to": 0, "confidence": "inferred", "basis": "Against the low wing.", "open": true}
+    ],
+    "bottom": 19.3,
+    "soffit": {"m": "paint", "c": "#d5d8d6"}
+   },
+   {
+    "id": "north_middle",
+    "plan": [[-121.0, 68.75], [-116.6, 42.0], "r28", "r29", "r30", "r31", "r32", "r33"],
+    "top": 24.2,
+    "skin": {"m": "concrete", "c": "#f2e6cf"},
+    "roof": {"m": "roof", "c": "#57534e"},
+    "parapet": {"h": 0.3, "t": 0.3, "skin": {"m": "paint", "c": "#e2e4e1"}},
+    "confidence": "observed",
+    "basis": "tour panorama Aerial View of Building A: polygonal board-marked concrete pavilion with a dark gravel roof; lidar 24.2.",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "inferred",
+      "basis": "Concrete as on the seen faces; this side faces the low wing.",
+      "parts": [
+       {"kind": "box", "s": [0, 27.109454070489875], "d": [-0.04, 0], "z": [21.05, 21.17], "skin": {"m": "paint", "c": "#b9b1a0"}},
+       {"kind": "box", "s": [0, 27.109454070489875], "d": [-0.12, 0], "z": [23.95, 24.25], "skin": {"m": "paint", "c": "#3f3d39"}}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "inferred",
+      "basis": "Concrete as on the seen faces.",
+      "parts": [
+       {"kind": "box", "s": [0, 15.08656687255255], "d": [-0.04, 0], "z": [21.05, 21.17], "skin": {"m": "paint", "c": "#b9b1a0"}},
+       {"kind": "box", "s": [0, 15.08656687255255], "d": [-0.12, 0], "z": [23.95, 24.25], "skin": {"m": "paint", "c": "#3f3d39"}}
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "observed",
+      "basis": "tour panorama Aerial View of Building A: windowless board-marked concrete.",
+      "parts": [
+       {"kind": "box", "s": [0, 8.4774052634046], "d": [-0.04, 0], "z": [21.05, 21.17], "skin": {"m": "paint", "c": "#b9b1a0"}},
+       {"kind": "box", "s": [0, 8.4774052634046], "d": [-0.12, 0], "z": [23.95, 24.25], "skin": {"m": "paint", "c": "#3f3d39"}}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "confidence": "observed",
+      "basis": "tour panorama Aerial View of Building A: two recessed openings with a stair door and a metal guard rail, lower wall set back under a joint.",
+      "parts": [
+       {"kind": "box", "s": [0, 21.552842039972365], "d": [-0.04, 0], "z": [21.05, 21.17], "skin": {"m": "paint", "c": "#b9b1a0"}},
+       {"kind": "box", "s": [0, 21.552842039972365], "d": [-0.12, 0], "z": [23.95, 24.25], "skin": {"m": "paint", "c": "#3f3d39"}},
+       {
+        "kind": "recess",
+        "s": [14.0, 17.65],
+        "z": ["ground", 21.1],
+        "depth": 0.34,
+        "back": {"m": "concrete", "c": "#8d877a"},
+        "parts": [{"kind": "door", "s": [16.2, 17.4], "h": 2.4, "leaves": 1}]
+       },
+       {"kind": "recess", "s": [17.85, 21.35], "z": ["ground", 21.1], "depth": 0.34, "back": {"m": "concrete", "c": "#8d877a"}, "parts": []},
+       {"kind": "railing", "s": [13.6, 21.4], "d": -0.2, "z": "ground", "h": 1.07, "c": "#c6c9c8", "pitch": 0.45}
+      ]
+     },
+     {
+      "from": 4,
+      "to": 5,
+      "confidence": "observed",
+      "basis": "tour panorama Aerial View of Building A: large dark glazed opening with yellow-green columns over a low concrete ramp wall.",
+      "parts": [
+       {"kind": "box", "s": [0, 15.426577715099352], "d": [-0.04, 0], "z": [21.05, 21.17], "skin": {"m": "paint", "c": "#b9b1a0"}},
+       {"kind": "box", "s": [0, 15.426577715099352], "d": [-0.12, 0], "z": [23.95, 24.25], "skin": {"m": "paint", "c": "#3f3d39"}},
+       {
+        "kind": "recess",
+        "s": [4.3, 14.8],
+        "z": ["ground", 21.1],
+        "depth": 0.34,
+        "back": {"m": "concrete", "c": "#8d877a"},
+        "parts": [
+         {"kind": "windows", "rects": [[4.4, 14.7, 17.9, 21.05]], "v": {"pitch": 1.5}, "glass": "#3f4234", "frame": {"c": "#4c4e4c", "t": 0.07}, "reveal": 0.0}
+        ]
+       },
+       {"kind": "box", "s": [5.75, 6.1], "d": [0.05, 0.33], "z": [17.9, 21.1], "skin": {"m": "paint", "c": "#8f9440"}},
+       {"kind": "box", "s": [11.85, 12.2], "d": [0.05, 0.33], "z": [17.9, 21.1], "skin": {"m": "paint", "c": "#8f9440"}},
+       {"kind": "box", "s": [0.7, 14.6], "d": [-0.3, 0], "z": ["ground", 17.8], "skin": {"m": "precast", "c": "#c4c1b8"}}
+      ]
+     },
+     {
+      "from": 5,
+      "to": 6,
+      "confidence": "observed",
+      "basis": "tour panorama Aerial View of Building A: concrete corner.",
+      "parts": [
+       {"kind": "box", "s": [0, 2.347637109946936], "d": [-0.04, 0], "z": [21.05, 21.17], "skin": {"m": "paint", "c": "#b9b1a0"}},
+       {"kind": "box", "s": [0, 2.347637109946936], "d": [-0.12, 0], "z": [23.95, 24.25], "skin": {"m": "paint", "c": "#3f3d39"}}
+      ]
+     },
+     {"from": 6, "to": 7, "confidence": "inferred", "basis": "Against building A.", "open": true},
+     {"from": 7, "to": 0, "confidence": "inferred", "basis": "Against the main block.", "open": true}
+    ]
+   },
+   {
+    "id": "penthouse_north",
+    "plan": [[-103.0, 88.0], [-78.0, 80.9], [-83.0, 63.7], [-108.0, 71.4]],
+    "top": 34.4,
+    "skin": {"m": "panel", "c": "#aab6bf"},
+    "roof": {"m": "roof", "c": "#8d8a83"},
+    "parapet": {"h": 0.35, "t": 0.25, "skin": {"m": "paint", "c": "#565c62"}},
+    "confidence": "observed",
+    "basis": "cite_131_D_south: blue-grey metal penthouse above the concrete tower; lidar 34-36.",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "observed",
+      "basis": "cite_131_D_south: small dark louvre and a tall white shaft on this face.",
+      "parts": [
+       {"kind": "box", "s": [4.3, 4.36], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [8.63, 8.69], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [12.96, 13.02], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [17.3, 17.36], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [21.63, 21.69], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [23.2, 24.3], "d": [-0.06, 0], "z": [30.0, 31.8], "skin": {"m": "paint", "c": "#3c444c"}},
+       {"kind": "box", "s": [7.4, 9.4], "d": [-0.6, 0], "z": [29.3, 36.3], "skin": {"m": "paint", "c": "#dcdfdc"}}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "inferred",
+      "basis": "Same metal cladding.",
+      "parts": [
+       {"kind": "box", "s": [4.45, 4.51], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [8.93, 8.99], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [13.4, 13.46], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"}
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "estimated",
+      "basis": "Same metal cladding.",
+      "parts": [
+       {"kind": "box", "s": [4.33, 4.39], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [8.69, 8.75], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [13.05, 13.11], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [17.41, 17.47], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [21.77, 21.83], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 0,
+      "confidence": "estimated",
+      "basis": "Same metal cladding.",
+      "parts": [
+       {"kind": "box", "s": [4.3, 4.36], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [8.64, 8.7], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [12.97, 13.03], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"}
+      ]
+     }
+    ],
+    "bottom": 29.25,
+    "soffit": {"m": "seam", "c": "#a3a9ac"}
+   },
+   {
+    "id": "penthouse_south",
+    "plan": [[-123.2, 130.8], [-103.8, 124.8], [-108.6, 109.3], [-128.0, 115.3]],
+    "top": 34.4,
+    "skin": {"m": "panel", "c": "#aab6bf"},
+    "roof": {"m": "roof", "c": "#8d8a83"},
+    "parapet": {"h": 0.35, "t": 0.25, "skin": {"m": "paint", "c": "#565c62"}},
+    "confidence": "observed",
+    "basis": "res_101zoom_D_east rectified and lidar 34.5.",
+    "walls": [
+     {
+      "from": 0,
+      "to": 1,
+      "confidence": "estimated",
+      "basis": "Same metal cladding.",
+      "parts": [
+       {"kind": "box", "s": [4.03, 4.09], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [8.09, 8.15], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [12.15, 12.21], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [16.22, 16.28], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"}
+      ]
+     },
+     {
+      "from": 1,
+      "to": 2,
+      "confidence": "observed",
+      "basis": "res_101zoom_D_east: darker panel field on the northern half of the east face.",
+      "parts": [
+       {"kind": "box", "s": [4.03, 4.09], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [8.08, 8.14], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [12.14, 12.2], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [7.4, 15.2], "d": [-0.07, 0], "z": [29.3, 34.1], "skin": {"m": "corrugated", "c": "#6f7c87"}}
+      ]
+     },
+     {
+      "from": 2,
+      "to": 3,
+      "confidence": "estimated",
+      "basis": "Same metal cladding.",
+      "parts": [
+       {"kind": "box", "s": [4.03, 4.09], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [8.09, 8.15], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [12.15, 12.21], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [16.22, 16.28], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"}
+      ]
+     },
+     {
+      "from": 3,
+      "to": 0,
+      "confidence": "estimated",
+      "basis": "Same metal cladding.",
+      "parts": [
+       {"kind": "box", "s": [4.03, 4.09], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [8.08, 8.14], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"},
+       {"kind": "box", "s": [12.14, 12.2], "z": [29.25, 34.4], "d": [-0.02, 0], "skin": {"m": "paint", "c": "#7e8a93"}, "faces": "f"}
+      ]
+     }
+    ],
+    "bottom": 29.25,
+    "soffit": {"m": "seam", "c": "#a3a9ac"}
+   }
+  ],
+  "items": [
+   {
+    "kind": "volume",
+    "id": "curb",
+    "centre": [-96, 99.6],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 29.85,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-96, 99.6],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-97.83, 100.12],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-96, 99.6],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-94.17, 99.08],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "volume",
+    "id": "curb",
+    "centre": [-96.6, 95.2],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 29.85,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-96.6, 95.2],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-98.43, 95.72],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-96.6, 95.2],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-94.77, 94.68],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "volume",
+    "id": "curb",
+    "centre": [-97.2, 90.8],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 29.85,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-97.2, 90.8],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-99.03, 91.32],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-97.2, 90.8],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-95.37, 90.28],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "volume",
+    "id": "curb",
+    "centre": [-117, 97],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 29.85,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-117, 97],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-118.83, 97.52],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-117, 97],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-115.17, 96.48],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "volume",
+    "id": "curb",
+    "centre": [-117.7, 92.4],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 29.85,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-117.7, 92.4],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-119.53, 92.92],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-117.7, 92.4],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-115.87, 91.88],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "volume",
+    "id": "curb",
+    "centre": [-136, 104],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 29.85,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-136, 104],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-137.83, 104.52],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-136, 104],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-134.17, 103.48],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "volume",
+    "id": "curb",
+    "centre": [-137, 99],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 29.85,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-137, 99],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-138.83, 99.52],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-137, 99],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-135.17, 98.48],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "volume",
+    "id": "curb",
+    "centre": [-138, 94],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 29.85,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-138, 94],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-139.83, 94.52],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "pyramid",
+    "centre": [-138, 94],
+    "size": [6.4, 2.4],
+    "yaw": 16,
+    "z": 29.85,
+    "top": 31.3,
+    "apex": [-136.17, 93.48],
+    "skin": {"m": "paint", "c": "#e4e8e8"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-93, 116],
+    "size": [2.6, 2.0],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 30.4,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-87, 108],
+    "size": [1.4, 1.4],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 30.0,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-113, 82],
+    "size": [3.0, 2.0],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 30.6,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-128, 88],
+    "size": [2.0, 2.0],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 30.3,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-142, 118],
+    "size": [4, 2.5],
+    "yaw": 16,
+    "bottom": 29.25,
+    "top": 30.8,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-96, 76],
+    "size": [6, 3],
+    "yaw": 16,
+    "bottom": 34.35,
+    "top": 35.5,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-88, 73],
+    "size": [3, 2.4],
+    "yaw": 16,
+    "bottom": 34.35,
+    "top": 35.2,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-113, 119],
+    "size": [5, 3],
+    "yaw": 16,
+    "bottom": 34.35,
+    "top": 35.6,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {"kind": "cylinder", "centre": [-118, 47], "r": 1.25, "sides": 10, "z": [24.18, 24.55], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-118, 47], "r": 1.05, "sides": 10, "z": [24.55, 24.85], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-118, 47], "r": 0.65, "sides": 10, "z": [24.85, 25.02], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-128, 42], "r": 1.25, "sides": 10, "z": [24.18, 24.55], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-128, 42], "r": 1.05, "sides": 10, "z": [24.55, 24.85], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-128, 42], "r": 0.65, "sides": 10, "z": [24.85, 25.02], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-137.5, 37], "r": 1.25, "sides": 10, "z": [24.18, 24.55], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-137.5, 37], "r": 1.05, "sides": 10, "z": [24.55, 24.85], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-137.5, 37], "r": 0.65, "sides": 10, "z": [24.85, 25.02], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-126, 50], "r": 1.25, "sides": 10, "z": [24.18, 24.55], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-126, 50], "r": 1.05, "sides": 10, "z": [24.55, 24.85], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-126, 50], "r": 0.65, "sides": 10, "z": [24.85, 25.02], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-136, 45], "r": 1.25, "sides": 10, "z": [24.18, 24.55], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-136, 45], "r": 1.05, "sides": 10, "z": [24.55, 24.85], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-136, 45], "r": 0.65, "sides": 10, "z": [24.85, 25.02], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-125, 57.5], "r": 1.25, "sides": 10, "z": [24.18, 24.55], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-125, 57.5], "r": 1.05, "sides": 10, "z": [24.55, 24.85], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-125, 57.5], "r": 0.65, "sides": 10, "z": [24.85, 25.02], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-134, 53], "r": 1.25, "sides": 10, "z": [24.18, 24.55], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-134, 53], "r": 1.05, "sides": 10, "z": [24.55, 24.85], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-134, 53], "r": 0.65, "sides": 10, "z": [24.85, 25.02], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-143, 48], "r": 1.25, "sides": 10, "z": [24.18, 24.55], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-143, 48], "r": 1.05, "sides": 10, "z": [24.55, 24.85], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {"kind": "cylinder", "centre": [-143, 48], "r": 0.65, "sides": 10, "z": [24.85, 25.02], "skin": {"m": "gloss", "c": "#dfe2e0"}},
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-112, 46],
+    "size": [2.4, 1.8],
+    "yaw": 16,
+    "bottom": 20.75,
+    "top": 21.7,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "volume",
+    "id": "unit",
+    "centre": [-108, 58],
+    "size": [1.6, 1.6],
+    "yaw": 16,
+    "bottom": 20.75,
+    "top": 21.7,
+    "skin": {"m": "panel", "c": "#dfe3e2"},
+    "roof": {"m": "panel", "c": "#dfe3e2"}
+   },
+   {
+    "kind": "cube",
+    "centre": [-120.0, 12.6],
+    "size": 2.3,
+    "z": 20.0,
+    "yaw": 17,
+    "letter": "B",
+    "skin": {"m": "paint", "c": "#d22b25"},
+    "ink": {"m": "paint", "c": "#ffffff"}
+   },
+   {
+    "kind": "volume",
+    "id": "canopy post 0",
+    "centre": [-117.72, 12.17],
+    "size": [0.25, 0.25],
+    "yaw": 17,
+    "bottom": 16.2,
+    "top": 19.35,
+    "skin": {"m": "paint", "c": "#4b5154"},
+    "roof": {"m": "paint", "c": "#4b5154"}
+   },
+   {
+    "kind": "volume",
+    "id": "canopy post 1",
+    "centre": [-116.34, 16.56],
+    "size": [0.25, 0.25],
+    "yaw": 17,
+    "bottom": 16.2,
+    "top": 19.35,
+    "skin": {"m": "paint", "c": "#4b5154"},
+    "roof": {"m": "paint", "c": "#4b5154"}
+   },
+   {
+    "kind": "volume",
+    "id": "canopy post 2",
+    "centre": [-114.97, 20.95],
+    "size": [0.25, 0.25],
+    "yaw": 17,
+    "bottom": 16.2,
+    "top": 19.35,
+    "skin": {"m": "paint", "c": "#4b5154"},
+    "roof": {"m": "paint", "c": "#4b5154"}
+   },
+   {
+    "kind": "volume",
+    "id": "canopy post 3",
+    "centre": [-113.6, 25.34],
+    "size": [0.25, 0.25],
+    "yaw": 17,
+    "bottom": 16.2,
+    "top": 19.35,
+    "skin": {"m": "paint", "c": "#4b5154"},
+    "roof": {"m": "paint", "c": "#4b5154"}
+   },
+   {
+    "kind": "volume",
+    "id": "canopy post 4",
+    "centre": [-121.76, 12.99],
+    "size": [0.25, 0.25],
+    "yaw": 17,
+    "bottom": 16.2,
+    "top": 19.35,
+    "skin": {"m": "paint", "c": "#4b5154"},
+    "roof": {"m": "paint", "c": "#4b5154"}
+   },
+   {
+    "kind": "volume",
+    "id": "canopy post 5",
+    "centre": [-120.44, 17.19],
+    "size": [0.25, 0.25],
+    "yaw": 17,
+    "bottom": 16.2,
+    "top": 19.35,
+    "skin": {"m": "paint", "c": "#4b5154"},
+    "roof": {"m": "paint", "c": "#4b5154"}
+   },
+   {
+    "kind": "volume",
+    "id": "canopy post 6",
+    "centre": [-119.13, 21.39],
+    "size": [0.25, 0.25],
+    "yaw": 17,
+    "bottom": 16.2,
+    "top": 19.35,
+    "skin": {"m": "paint", "c": "#4b5154"},
+    "roof": {"m": "paint", "c": "#4b5154"}
+   },
+   {
+    "kind": "volume",
+    "id": "canopy post 7",
+    "centre": [-117.82, 25.59],
+    "size": [0.25, 0.25],
+    "yaw": 17,
+    "bottom": 16.2,
+    "top": 19.35,
+    "skin": {"m": "paint", "c": "#4b5154"},
+    "roof": {"m": "paint", "c": "#4b5154"}
+   }
+  ]
+ }
+}

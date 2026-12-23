@@ -20,6 +20,14 @@ PLANT = shapely.box(E0 + 8, N0 + 2, E0 + 11, N0 + 5)
 ground = lambda e, n: 170 + 0.03 * (e - E0) + 0.02 * (n - N0)
 
 
+@pytest.fixture(autouse=True, scope="module")
+def only_osm_buildings():
+    """The synthetic site covers real ground where facades.json has a building of its own."""
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(buildings, "unmapped", dict)
+        yield
+
+
 def lidar(east_roof=lambda e, n: 191.0, size=150):
     """DTM and DSM on a north-up 1 m EPSG:3979 grid: sloping ground; FOOT with a 185 m west roof, an east roof and a 9 m2 plant box."""
     gx, gy = terrain.bake_to_dtm(E0, N0)
@@ -177,3 +185,12 @@ def test_footprints_refuse_a_walk_under_roof(tmp_path):
     assert buildings.footprints(osmgeom.load(touch), AREA) == [], "a footprint that only touches the slice has nothing to bake"
     with pytest.raises(ValueError, match="walk-under roofs"):
         buildings.footprints(osmgeom.load(osm), AREA)
+
+
+def test_a_building_osm_lacks_is_a_footprint_like_the_others(tmp_path, monkeypatch):
+    osm, _, _ = write_inputs(tmp_path, ("7", shapely.Polygon(FOOT.exterior), {"building": "yes"}))
+    ring = np.stack(frame.to_world(np.array([E0 + 25, E0 + 35, E0 + 35, E0 + 25]), np.array([N0, N0, N0 + 8, N0 + 8]), np.zeros(4)), 1)[:, [0, 2]]
+    monkeypatch.setattr(buildings, "unmapped", lambda: {"hut": {"name": "Hut", "ring": ring.tolist()}})
+    found = {i: (poly, tags) for i, poly, tags, _ in buildings.footprints(osmgeom.load(osm), AREA)}
+    assert set(found) == {"7", "hut"} and found["hut"][1]["name"] == "Hut"
+    assert found["hut"][0].symmetric_difference(shapely.box(E0 + 25, N0, E0 + 35, N0 + 8)).area < 1e-6

@@ -67,6 +67,15 @@ Perf replay after the ground review fixes (D-23), measured 2026-12-22 on commit 
 - GPU memory as `gpuBytes` counts it: 23,525,574 bytes against 25,008,776;
 - world: 10,254,537 bytes uncompressed against 11,517,968 (11 % less), 68 % of the 15 MB budget; JS 194,429 bytes gzipped; JS heap 23.1 MB.
 
+Perf replay with an exterior on every building (D-24), measured 2026-12-22 (uncommitted work on top of `b39ec16`), the same Apple M4 Pro and browser, `npm run perf`, world `296731e4dbc1326c`, against the D-23 figures above. The M1 check is still open.
+- frame time: p95 16.67 ms, p99 16.67 ms (vsync-locked, a ceiling reading); longest frame of the three runs 233, 150, 150 ms against 200, 167, 133 ms; step p95 0.17 ms;
+- draw calls: 53 against 50; shadow pass 17 against 14; 36 at the stop, as before;
+- triangles: 590,061 against 489,036 (+21 %), 495,034 at the stop against 444,514; `facades.glb` itself is 57,055 in 13 nodes;
+- GPU memory as `gpuBytes` counts it: 25,738,980 bytes against 23,525,574;
+- world: 12,612,407 bytes uncompressed against 10,254,537 (+23 %), 84 % of the 15 MB budget; JS 194,548 bytes gzipped; JS heap 26.0 MB.
+
+The budgets of the table above are unchanged. The façade stage's own limits, which D-21 set for one wall, are now 16 nodes, 120,000 triangles and 4,500,000 bytes (8 nodes and 30,000 triangles before), and its position grid is 10 mm (5 mm before): raised for ten buildings, approved by the owner on 2026-12-22.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.
