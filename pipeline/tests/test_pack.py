@@ -10,21 +10,41 @@ EXP = os.path.join(os.path.dirname(__file__), "..", "experiments")
 # Reads the file twice, changes one copy, and prints what `difference` reports.
 CHANGED = """
 import { readFileSync } from "node:fs";
-import { difference, packIO } from "./pack.mjs";
+import { difference, pack, packIO } from "./pack.mjs";
 const [file, change] = process.argv.slice(1);
 const io = await packIO();
 const source = new Uint8Array(readFileSync(file));
-const [a, b] = [await io.readBinary(source), await io.readBinary(source)];
-const node = b.getRoot().listNodes().find((n) => n.getMesh() !== null);
-if (change === "vertex") {
-  const position = node.getMesh().listPrimitives()[0].getAttribute("POSITION");
-  const array = position.getArray().slice();
-  array[0] += 1;
-  position.setArray(array);
-}
-if (change === "extras") node.setExtras({});
-console.log(String(difference(a, b)));
+const edits = {
+  none: () => {},
+  vertex: ({ position }) => position.setArray(position.getArray().map((v, i) => (i === 0 ? v + 1 : v))),
+  winding: ({ primitive }) => {
+    const [a, b, c, ...rest] = primitive.getIndices().getArray();
+    primitive.getIndices().setArray(new Uint32Array([b, a, c, ...rest]));
+  },
+  normalized: ({ position }) => position.setNormalized(true),
+  attribute: ({ primitive, position }) => primitive.setAttribute("_EXTRA", position),
+  material: ({ primitive }) => primitive.getMaterial().setRoughnessFactor(0.123),
+  primitive: ({ mesh, primitive }) => mesh.removePrimitive(primitive),
+  mesh: ({ mesh }) => mesh.dispose(),
+  extras: ({ node }) => node.setExtras({}),
+};
+const edit = (document) => {
+  const node = document.getRoot().listNodes().find((n) => n.getMesh() !== null);
+  const mesh = node.getMesh();
+  const primitive = mesh.listPrimitives()[0];
+  edits[change]({ node, mesh, primitive, position: primitive.getAttribute("POSITION") });
+  return document;
+};
+console.log(String(difference(await io.readBinary(source), edit(await io.readBinary(source)))));
+// The same change made while packing must stop the bake.
+const lossy = { readBinary: (glb) => io.readBinary(glb), writeBinary: (document) => io.writeBinary(edit(document)) };
+if (process.argv.includes("pack")) await pack(lossy, source);
 """
+
+
+def changed(baked, *args):
+    glb = baked / "processed" / "k_cite" / "hoarding.glb"
+    return subprocess.run(["node", "--input-type=module", "-e", CHANGED, str(glb), *args], cwd=EXP, capture_output=True, text=True)
 
 
 def test_every_render_glb_is_packed_smaller_and_the_report_names_both_files(baked):
@@ -37,9 +57,28 @@ def test_every_render_glb_is_packed_smaller_and_the_report_names_both_files(bake
         assert packed["bytes"] == os.path.getsize(k_cite / packed["file"]) < os.path.getsize(k_cite / source)
 
 
-@pytest.mark.parametrize(("change", "found"), [("none", "undefined"), ("vertex", "triangles"), ("extras", "node ")])
-def test_the_lossless_check_sees_a_changed_vertex_and_lost_extras(baked, change, found):
-    glb = baked / "processed" / "k_cite" / "hoarding.glb"
-    run = subprocess.run(["node", "--input-type=module", "-e", CHANGED, str(glb), change], cwd=EXP, capture_output=True, text=True)
+@pytest.mark.parametrize(
+    ("change", "found"),
+    [
+        ("none", "undefined"),
+        ("vertex", "triangles"),
+        ("winding", "triangles"),
+        ("normalized", "attribute layout"),
+        ("attribute", "attribute layout"),
+        ("material", "material "),
+        ("primitive", "primitives"),
+        ("mesh", "listMeshes"),
+        ("extras", "node "),
+    ],
+)
+def test_the_lossless_check_sees_each_change(baked, change, found):
+    run = changed(baked, change)
     assert run.returncode == 0, run.stderr
     assert found in run.stdout
+
+
+def test_packing_fails_when_the_packed_copy_differs(baked):
+    assert changed(baked, "none", "pack").returncode == 0
+    run = changed(baked, "extras", "pack")
+    assert run.returncode != 0, "a lossy copy was accepted"
+    assert "packing changed node" in run.stderr
