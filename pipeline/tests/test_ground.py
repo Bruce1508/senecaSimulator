@@ -261,7 +261,7 @@ def cut_and_walked(layout):
     tpos, ttri = terrain_mesh()
     g = ground.Ground(tpos, ttri, AREA)
     _, solid, flights = ground.structures(layout, AREA, g, ground.NOWHERE, ground.NOWHERE)
-    rest = ground.cut(tpos, ttri, ground.footing(layout))
+    rest = ground.cut(tpos, ttri, ground.footing(layout, AREA))
     return rest, walked(rest, solid), g, flights
 
 
@@ -275,7 +275,7 @@ def test_a_retaining_wall_replaces_the_smeared_slope_with_a_drop():
     foot, coping, back, upper = collision.surface(*solid, at)
     assert coping - foot == pytest.approx(TERRACE_M + 1.0, abs=0.1) and back == pytest.approx(upper, abs=0.05), (foot, coping, back, upper)
     x, z = np.asarray(rest[0])[np.unique(rest[1])][:, [0, 2]].T
-    assert not shapely.contains_xy(ground.footing(layout).buffer(-0.01), x, z).any(), "terrain is left inside the wall"
+    assert not shapely.contains_xy(ground.footing(layout, AREA).buffer(-0.01), x, z).any(), "terrain is left inside the wall"
 
 
 def test_a_slab_is_level_and_a_free_stair_reaches_it():
@@ -379,3 +379,13 @@ def test_a_low_wall_is_one_closed_body_with_a_straight_top():
     corners = {tuple(v) for v in top.round(6)}
     rims = [v for quad in sides for v in quad[np.argsort(quad[:, 1])[2:]]]
     assert {tuple(v) for v in np.round(rims, 6)} == corners, "the sides end in the top's own corners"
+
+
+def test_a_structure_that_crosses_the_edge_of_the_area_leaves_the_terrain_whole():
+    """It is not built, but its footing was still cut out of the terrain, which left a hole to see and fall through."""
+    layout = {"features": [{"id": "deck", "kind": "slab", "evidence": ["ortho"], "ring": box(26, 8, 34, 12), "level": 11.6}]}
+    tpos, ttri = terrain_mesh()
+    solid = ground.structures(layout, AREA, ground.Ground(tpos, ttri, AREA), ground.NOWHERE, ground.NOWHERE)[1]
+    assert not solid.count
+    rest = ground.cut(tpos, ttri, ground.footing(layout, AREA))
+    assert np.isfinite(collision.surface(*rest, np.array([[28.0, 10.0], [29.5, 11.0]]))).all(), "no ground where nothing was built"

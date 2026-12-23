@@ -9,6 +9,10 @@ export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.ts",
   forbidOnly: true,
+  // CI draws in software on a few cores: two worlds at once starve each other past every timeout.
+  ...(process.env.CI ? { workers: 1 } : {}),
+  reporter: "list",
+  timeout: 60_000,
   // Plants sway in the wind, so a view that stands still is only the same picture twice without it.
   use: { contextOptions: { reducedMotion: "reduce" } },
   projects: [

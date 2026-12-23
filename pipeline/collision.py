@@ -466,7 +466,7 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
         buildings.prism(g, float(ground(*shapely.get_coordinates(g).T).min()) - buildings.SKIRT_M, top)
         for g, top in buildings.stacks(osm, area, buildings.massing())
     ]
-    walked = ground_stage.cut(tpos, ttri, ground_stage.footing(layout))
+    walked = ground_stage.cut(tpos, ttri, ground_stage.footing(layout, ground_stage.modelled(layout, slice_area)))
     bpos, btri = boundary(area, ground)
     dtm, dsm, T = buildings.load_lidar(hrdem_dir)
     footprints = ground_stage.to_plan(shapely.union_all([g for _, g, _ in buildings.outlines(osm)]))
@@ -517,7 +517,12 @@ def main(osm_path, crossval_path, agent_path, hrdem_dir, out_dir):
             pos, np.concatenate([tri[: len(walked[1])], ground_solids]), flights, agent["player"]["max_slope_deg"], count(lambda f: f["kind"] in STAIRS)
         ),
         "recess": check_recess(
-            pos, unfurnished, buildings.recesses(osm, area, buildings.massing()), ground, agent, ground_stage.from_plan(ground_stage.footing(layout))
+            pos,
+            unfurnished,
+            buildings.recesses(osm, area, buildings.massing()),
+            ground,
+            agent,
+            ground_stage.from_plan(ground_stage.footing(layout, ground_area)),
         ),
         "raised": check_raised(pos, unfurnished, buildings.bridges(osm, area, buildings.massing()), solids, ground, agent["player"]),
     }

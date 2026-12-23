@@ -4,6 +4,12 @@ import type { ReplayResult } from "../src/route";
 import { AA, contrast, tabKey } from "./a11y";
 import node from "./route.node.json" with { type: "json" };
 
+declare global {
+  interface Window {
+    framesLoading?: number;
+  }
+}
+
 /** Node (Vitest) and the browser must agree on the replayed path within 1 mm (docs/TEST_STRATEGY.md). */
 const AGREE_M = 1e-3;
 
@@ -140,10 +146,20 @@ test("starts the player at the spawn in walk mode; W walks, Credits open in game
   page,
 }) => {
   const errors = errorsOf(page);
+  await page.addInitScript(() => {
+    const { clear } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.clear = function (mask) {
+      if (document.body.dataset.state === "loading" && !this.getParameter(this.FRAMEBUFFER_BINDING))
+        window.framesLoading = (window.framesLoading ?? 0) + 1;
+      clear.call(this, mask);
+    };
+  });
   await page.goto("/");
   const body = page.locator("body");
   await expect(body).toHaveAttribute("data-state", "playing", { timeout: 30_000 });
   await expect(body).toHaveAttribute("data-mode", "walk");
+  const frames = await page.evaluate(() => window.framesLoading);
+  expect(frames, "the spawn's view is drawn once before the game starts").toBe(1);
   const manifest = (await (await page.request.get("/manifest.json")).json()) as Manifest;
   const [sx, sy, sz] = manifest.gameplay?.spawn.position ?? [0, 0, 0];
   const [gx, gy, gz] = manifest.gameplay?.goal.position ?? [0, 0, 0];

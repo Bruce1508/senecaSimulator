@@ -188,26 +188,26 @@ From Phase 2.5 (measured unless marked):
 
 1. **Delivery:** browser, desktop, or both? Which are the weakest target devices?
 2. **Survival framing:** what are the threat and the goal? (R-13)
-3. **Seneca permission** for the name, interiors and logos? (R-06, R-07)
+3. **Seneca permission** for the name, interiors and logos? (R-06, R-07) Answered 2026-12-23: the owner asked the college and reports full permission; no written copy is in the repo.
 4. **Site visit, which settles 3 open items:**
    - the pass-throughs under 1068689376 and the Residence podium;
    - the HWC hoarding line;
    - the 7,273 m² Massing-only structure north of the Residence.
 5. **Construction state:** show today's fenced site, or the finished HWC from published facts?
 
-**CITE ground review fixes (2026-12-22, branch `cite-ground-fixes`, not merged).** D-22's validation claims corrected; the walk follows the paving that carries OSM's route, 224.18 m with 0 m on lawn or planting (D-23); false trees removed; curbs, walls and stairs solid; `ground.glb` quantized and shrubs instanced. World `9be33ff240a96779`. Stairs have equal risers from the foot up, meet the paving at both ends within 5 cm and can all be climbed. Open: a constant offset of about 0.9 m north–south between the lidar's stairs and the orthophoto's, cause not proven; the M1 perf report, and the retaining wall south of the spawn that the 1 m lidar draws as a slope.
+**CITE ground review fixes (2026-12-22, merged as #32).** D-22's validation claims corrected; the walk follows the paving that carries OSM's route, 224.18 m with 0 m on lawn or planting (D-23); false trees removed; curbs, walls and stairs solid; `ground.glb` quantized and shrubs instanced. World `9be33ff240a96779`. Stairs have equal risers from the foot up, meet the paving at both ends within 5 cm and can all be climbed. Open: a constant offset of about 0.9 m north–south between the lidar's stairs and the orthophoto's, cause not proven; the M1 perf report, and the retaining wall south of the spawn that the 1 m lidar draws as a slope.
 
-**Environment of the whole slice (2026-12-23, branch `environment-overhaul`, not merged; D-25 to D-31).** Ground, plants, campus objects and surroundings everywhere a player can go. World `b0354ef09475e4cf`, 14,407,952 bytes; route 223.48 m; every bake check, every part of `make verify` (run one by one) and WebKit pass; figures in [PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md). Two independent reviews and one re-review; their findings are fixed; the last round of fixes (low walls, kerbs at crossings, the tree belt along Finch) has tests and was inspected, but not reviewed by a second reader.
+**Environment of the whole slice (2026-12-23, merged as #34; D-25 to D-31).** Ground, plants, campus objects and surroundings everywhere a player can go. World `b0354ef09475e4cf`, 14,407,952 bytes; route 223.48 m; every bake check, every part of `make verify` (run one by one) and WebKit pass; figures in [PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md). Two independent reviews and one re-review; their findings are fixed; the last round of fixes (low walls, kerbs at crossings, the tree belt along Finch) has tests, was inspected and was read again before the merge; `props_models.py`, `plantart.ts` and most of `plants.ts` were not part of that last reading.
 - **Estimated or inferred, to check on site:** the flight layout of CITE's south stair; the north pavilion's setback, columns and red room (± 0.5–0.7 m); deck-stair rails; `wayfinder-2`, `sign_round-2`, picnic tables 5–8, planters 1–3, bin 8, both red frames; what the plates of signs say; fittings of the farm container and the tank; tree species; widths of the roads that the kerbs past the slice follow.
 - **Left out because no source settles it:** an unidentified light-blue object at (−117, −2), the repair station, banners on the parking lights, the designs of two flags, a third-party mural, Odeyto's cedars (absent on the 2025 orthophoto).
 - **Known cosmetic limits:** a faint line at sill height on some walls within 2 m; slightly serrated shadow edges under sills; one tree hides the letters from some points on Finch.
 
 ## Next steps, in order
 
-1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged) → M12 (merged).** Next action, the owner's: look at and merge `environment-overhaul`; then the M1 perf report and the 3-tester playtest, then the `v0.1.0` tag. Before a public release, ask Seneca about its letters and signs (question 3).
+1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged) → M12 (merged).** Next action, the owner's: the M1 perf report and the 3-tester playtest, then the `v0.1.0` tag.
 2. Questions 2 and 5 can wait until after the slice. Question 1 is answered: browser, Apple Silicon first.
 3. Site survey day (question 4) before M11. Re-bake.
-4. Only then: façades, interiors (after permission) and the survival loop.
+4. Only then: façades, interiors (question 3) and the survival loop.
 
 ## Not verified
 

@@ -258,7 +258,7 @@ function view(
   if (recording !== undefined && walk !== undefined)
     walked.push(feet(walk.current.player, manifest.agent));
 
-  draw();
+  if (walk === undefined) draw();
   start((elapsed) => {
     if (stopSamples !== undefined && perf !== undefined)
       return sampleStop(elapsed, stopSamples, perf.shadowCalls);
