@@ -71,11 +71,13 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 - **Future monster AI.** Ship the Detour navmesh from the same bake (`exportNavMesh`) and run `@recast-navigation/core` in a Web Worker: path queries, plus Crowd if there are several agents. AI gets its own agent profile and navmesh; the player stays on the capsule.
 
 ## 9. Lighting, shadows, vegetation, environment
-- Hemisphere light plus one directional sun (azimuth 160°, elevation 60°), with **one 2048² shadow map** (`BasicShadowMap`, one tap per fragment: PCF's filtered taps dominate a software renderer such as CI's) fitted to a 120 m box around the view that moves in steps of 160 texels (9.4 m); the scene is static, so the map is re-rendered only after a step. No CSM until the budget shows a need.
+- Hemisphere light plus one directional sun (azimuth 197°, elevation 40°: an early October afternoon, D-31), with **one 2048² shadow map** (`PCFShadowMap`, radius 1.8) fitted to a 120 m box around the view that moves in steps of 160 texels (9.4 m); the scene is static, so the map is re-rendered only after a step. No CSM until the budget shows a need.
 - Sky: three's `Sky` addon (Preetham, with clouds), drawn once at load into a 256² half-float cube map that is the scene background; its shader is too costly to run per pixel each frame. Linear distance fog (120–900 m), ACES tone mapping. Day only.
 - Buildings: `facades.glb`, drawn at bake time from one spec per building in `pipeline/exteriors/` (D-24), is what the runtime draws. The flat-roof prisms of `buildings.glb` stay a bake product (heights, checks) and are not in the manifest. Its PBR textures are generated. Metal and glass reflect a PMREM of the baked sky over a treeline and ground, the rest keep the scene's light.
-- Ground: the lidar terrain in one colour, and from the spawn to CITE `ground.glb` on top of it (D-22, D-23), fading out at its edge: generated concrete, paver, asphalt, lawn and mulch textures, filtered 8× anisotropically. It hides the terrain there; the player walks on the terrain plus the layout's curbs, walls and stair ramps in `collision.glb`. Trees and shrubs are instanced from `trees.bin` and `shrubs.bin`.
-- Trees: lidar peaks, instanced: one trunk mesh and two crown shapes (conical where the measured crown radius is under a quarter of the height, round for the rest), flat-shaded Lambert, scaled by measured height and crown radius, 3 draw calls plus their shadow pass. Shrubs: two instanced shapes (a leafy dome, a grass tuft), no shadow. Both are marked estimated in the manifest and are never in `collision.glb`.
+- Ground: over the whole slice `ground.glb` lies on the lidar terrain (D-25): generated concrete, paver, asphalt, lawn and mulch textures, filtered 8× anisotropically. It hides the terrain there; the player walks on the terrain plus the layout's curbs, walls and stair ramps in `collision.glb`. `web/src/wear.ts` breaks up the repeating textures with noise fixed in the world.
+- Surroundings: `context.glb` and `context_trees.bin` (D-27) draw what is seen past the slice, out to about 700 m: ground with the City orthophoto, OSM buildings, bridges and lane lines, lidar trees. Nothing there can be reached, and an unseen wall at the slice edge in `collision.glb` keeps the player in.
+- Plants (D-28): ten tree and nine bed species are grown at load by `web/src/plants.ts` (stems, limbs, clumps of leaf cards), their leaf sheet is painted by `plantart.ts` and `plantatlas.ts`, and `vegetation.ts` draws them instanced in three levels (near, mid, a pictured quad) that dissolve into one another card by card. `groundcover.ts` puts lawn blades, meadow grass and fallen leaves around the eye, nearest first, so the tuft limit cuts only the far edge. A slow wind moves them, unless the visitor prefers reduced motion. Positions are marked estimated in the manifest; only the slice's trunks are in `collision.glb`.
+- Campus objects: `props.glb` (D-29), one node per model and material, instanced; `collision.glb` has a plain solid for each one a person cannot walk through.
 - Construction: `hoarding.glb`, the fence wall drawn as blue hoarding along the OSM site boundary. The "construction site" sign decal is not drawn yet.
 
 ## 10. Performance
@@ -88,7 +90,7 @@ See [TEST_STRATEGY.md](TEST_STRATEGY.md). The rule: every measured claim and eve
 - Every manifest asset lists its `sources` ids; the manifest copies each id's licence, URL and pinned sha256 from `pipeline/sources.json` (retrieval dates stay in `data/raw/provenance.json`).
 - The attribution screen is generated from the manifest, not hand-written.
 - Shipped data is limited to OGL-Canada, ODbL and OGL-Toronto sources whose licence was verified.
-- Toronto's sidewalk, parking and tree layers and the City orthophoto are OGL-Toronto. The CITE ground layout derives from the first two and the orthophoto (D-22); the tree layer is still used for validation only.
+- Toronto's sidewalk, parking and tree layers and the City orthophoto are OGL-Toronto. The ground layout, the tree survey and the campus objects are traced from the orthophoto (D-25, D-26, D-29), and a 0.4 m copy of it, recoloured for October, is the texture of the surroundings (D-27); the tree layer is still used for validation only.
 - The Seneca map PDF, the Seneca virtual tour and 3D Massing are never shipped.
 - ODbL: the derived database (footprints and paths) is offered under ODbL, with credit to OpenStreetMap contributors.
 
@@ -104,7 +106,7 @@ What was removed or deferred, and why:
 - **A physics engine (Rapier, cannon):** no dynamic bodies are needed. BVH capsule collision is proven in three-mesh-bvh examples and in the research reference.
 - **Runtime Recast:** nothing uses a navmesh at runtime until AI. Recast stays as an offline check, which saves the WASM download.
 - **Streaming and tiling:** the slice is a single load. The contract reserves `tiles[]`; no loader code until needed.
-- **KTX2/Basis textures:** milestone 1 has almost no textures. Add them when texture memory passes 50 % of budget.
+- **KTX2/Basis textures:** textures are small PNGs generated at bake or load time, plus the surroundings' photo. Add KTX2 when texture memory passes 50 % of budget.
 - **Codegen for contracts:** a hand-written TS type plus a JSON Schema are tested against the same fixture.
 - **A separate Node bake service:** the pipeline writes GLB from Python, and `gltf-transform meshopt` is the only Node step.
 

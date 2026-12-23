@@ -49,7 +49,7 @@ document.body.dataset.state = "loading";
  * on `window.perfStop` with `data-stop="done"`.
  */
 function view(
-  { manifest, render, collider, trees, shrubs }: World,
+  { manifest, render, collider, plants: records }: World,
   recording?: readonly InputFrame[],
 ): number {
   const sim: SimWorld = { agent: manifest.agent, collider };
@@ -60,10 +60,17 @@ function view(
   renderer.setSize(window.innerWidth, window.innerHeight);
   const canvas = renderer.domElement;
   document.body.append(canvas);
+  // three.js uploads its meshes again after a lost context, but not what was drawn once at load (sky light, far trees).
+  canvas.addEventListener("webglcontextrestored", () => window.location.reload());
 
   const scene = new Scene();
   scene.add(render);
-  const sky = environment(scene, renderer, render, trees, shrubs);
+  const params = new URLSearchParams(window.location.search);
+  // A replay for the tests is watched by nobody, so its plants stand still; `?perf` measures them moving.
+  const wind =
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+    (recording === undefined || params.has("perf"));
+  const { follow, plants } = environment(scene, renderer, render, records, wind);
 
   const bounds = new Box3(new Vector3(...manifest.bounds.min), new Vector3(...manifest.bounds.max));
   const centre = bounds.getCenter(new Vector3());
@@ -85,13 +92,16 @@ function view(
   let left: Play | undefined;
   const ahead = new Vector3();
   const drawnFrom = new Matrix4();
+  /** Seconds the plants have moved in the wind. */
+  let time = 0;
   /** Renders a frame with the shadow box on what the view shows: ahead of the walker, or around the orbit target. */
   const draw = () => {
-    if (walk === undefined) sky.follow(controls.target);
+    if (walk === undefined) follow(controls.target);
     else {
       camera.getWorldDirection(ahead).setY(0).normalize();
-      sky.follow(ahead.multiplyScalar(SHADOW_BOX_M / 3).add(camera.position));
+      follow(ahead.multiplyScalar(SHADOW_BOX_M / 3).add(camera.position));
     }
+    plants.update(camera, time);
     renderer.render(scene, camera);
     drawnFrom.copy(camera.matrixWorld);
   };
@@ -214,7 +224,7 @@ function view(
   let next = 0;
   const walked: Vec3[] = [];
   const perf =
-    recording !== undefined && new URLSearchParams(window.location.search).has("perf")
+    recording !== undefined && params.has("perf")
       ? { samples: emptySamples(), shadowCalls: shadowPassCalls(renderer) }
       : undefined;
   let stopSamples: PerfSamples | undefined;
@@ -260,9 +270,11 @@ function view(
       for (let n = 0; n < REPLAY_STEPS_PER_FRAME; n++) alpha = walk.advance(DT, stepOnce);
     else alpha = walk.advance(elapsed, stepOnce);
     pose(interpolate(walk.previous.player, walk.current.player, alpha));
-    // The scene is static, so like orbit mode a walker standing still draws nothing; `?perf` draws every frame it times.
+    // Only the wind moves the scene, so without it, as in orbit mode, a walker standing still draws nothing; `?perf`
+    // draws every frame it times.
+    time += elapsed;
     camera.updateMatrixWorld();
-    if (perf !== undefined || !camera.matrixWorld.equals(drawnFrom)) draw();
+    if (perf !== undefined || plants.moves || !camera.matrixWorld.equals(drawnFrom)) draw();
     update(walk.current);
     if (perf !== undefined && elapsed > 0) {
       const { samples, shadowCalls } = perf;

@@ -8,7 +8,7 @@ its footprint (VALIDATION_REPORT §7), and its walls reach SKIRT_M below the low
 Stage 6, passages: a tagged public footway through a footprint (navscene.carves) cuts a corridor (navscene.corridors, agent.json passage) out of
 every tier, and a roof slab covers it from clearance_m above the highest ground under it.
 Covered spaces (facades.json, `massing`): a building listed there has a strip of its footprint along one wall cut out below a canopy soffit, closed
-by a roof slab like a passage, and free-standing columns left in it as solids (collision.walls repeats the cut, so the seam check, navcheck and the
+by a roof slab like a passage, and free-standing columns left in it as solids (solids repeats the cut, so the seam check, navcheck and the
 manifest agree).
 The checks read buildings.glb back. The result is merged into <out_dir>/bake_report.json; a failed check exits 1.
 """
@@ -268,14 +268,16 @@ def raised(poly, spec):
 
 
 def stacks(osm, area, specs):
-    """[(plan square in EPSG:2952, CGVD2013 top)] of the free-standing chimneys and pylons facades.json gives the footprints in area:
+    """[(plan in EPSG:2952, CGVD2013 top)] of the free-standing chimneys, pylons and rooms facades.json gives the footprints in area:
     solid, outside every footprint."""
     out = []
     for i, _, _, _ in footprints(osm, area):
         for s in specs.get(str(i), {}).get("stacks", []):
-            e, n, top = frame.from_world(s["at"][0], s["top_y"], s["at"][1])
-            half = s["width_m"] / 2
-            out.append((shapely.box(e - half, n - half, e + half, n + half), float(top)))
+            x, z = np.array(s["plan"] if "plan" in s else [s["at"]], "float64").T
+            e, n, top = frame.from_world(x, s["top_y"], z)
+            half = s.get("width_m", 0.0) / 2
+            plan = shapely.Polygon(np.column_stack([e, n])) if "plan" in s else shapely.box(e[0] - half, n[0] - half, e[0] + half, n[0] + half)
+            out.append((plan, float(np.max(top))))
     return out
 
 
@@ -329,6 +331,26 @@ def building(poly, dtm, dsm, T, ways=(), passage=None, spec=None):
     pieces += columns
     pos, tri = merge([prism(g, lo, hi, floor) for g, lo, hi, floor in pieces if not g.is_empty])
     return {"base": base, "bottom": bottom, "tiers": ts, "passage": carved, "walkway": walkway, "pos": pos, "tri": tri}
+
+
+def solids(osm, area, passage, specs=None):
+    """What buildings.glb makes solid, in EPSG:2952: the footprints in area minus their carved passage corridors, covered walkways and raised bridges
+    (facades.json), plus the columns and posts standing in those and the free-standing stacks; and, per carved passage, (way id, building node,
+    centreline inside the footprint). navcheck scores paths against the same solids."""
+    specs = massing() if specs is None else specs
+    ways = passage_ways(osm, area)
+    out, carved = [], []
+    for i, poly, _, _ in footprints(osm, area):
+        cut = corridor(poly, ways, passage)
+        solid = poly if cut is None else less(poly, cut)
+        if "massing" in specs.get(str(i), {}):
+            rec = recess(poly, specs[str(i)])
+            solid = shapely.union_all([less(solid, rec["cut"]), *rec["columns"]])
+        if "raised" in specs.get(str(i), {}):
+            solid = less(solid, raised(poly, specs[str(i)])["cut"])
+        out.append(solid)
+        carved += [(wid, f"bld:{i}", line.intersection(poly)) for wid, line, _ in through(poly, ways)] if cut is not None else []
+    return shapely.union_all([*out, *(g for g, _ in stacks(osm, area, specs))]), carved
 
 
 def unmapped(path=terrain.FACADES):

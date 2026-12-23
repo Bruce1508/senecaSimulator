@@ -2,15 +2,14 @@
 
 python -I manifest.py <sources.json> <agent.json> <campus.osm> <crossval.json> <hrdem_dir> <navcheck.json> <out_dir>
 
-Lists terrain.glb, hoarding.glb, facades.glb, ground.glb and collision.glb, and the trees.bin and shrubs.bin instances (estimated), from
-out_dir with their size, sha256 and source ids, the construction fence line, the player from agent.json, the sha256 of the bake inputs
-(terrain.bake_inputs) and the pinned sha256 and licence of each cited source (sources.json). The gameplay
-block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route acceptance of agent.json, and since
-schema 1.2 the arrival radius of the objective. It refuses a
-GLB node that records other bake inputs than this run, a bake_report.json entry whose size or sha256 is not the GLB's, a failed bake check, a
-navcheck.json that failed or was computed on other inputs or another collision.glb, a source id missing from sources.json, and a manifest the
-schema rejects. world_version is the sha256 of the rest of the manifest, so a re-bake of the same
-inputs gives the same version.
+Lists hoarding.glb, facades.glb, ground.glb, props.glb, collision.glb and, when the bake has the surroundings, context.glb, with the trees.bin, shrubs.bin and
+context_trees.bin instances (estimated; schema 1.3 names their fields and plant kinds), from out_dir with their size, sha256 and source ids, the
+construction fence line, the player from agent.json, the sha256 of the bake inputs (terrain.bake_inputs) and the pinned sha256 and licence of each
+cited source (sources.json). The gameplay block (schema 1.1) holds the spawn and goal navcheck routed between, the carved passages and the route
+acceptance of agent.json, and since schema 1.2 the arrival radius of the objective. It refuses a GLB node that records other bake inputs than this
+run, a bake_report.json entry whose size or sha256 is not the GLB's, a failed bake check, a navcheck.json that failed or was computed on other inputs
+or another collision.glb, a source id missing from sources.json, and a manifest the schema rejects. world_version is the sha256 of the rest of the
+manifest, so a re-bake of the same inputs gives the same version.
 """
 
 import hashlib
@@ -33,28 +32,30 @@ import navscene
 import osmgeom
 import terrain
 
-SCHEMA_VERSION = "1.2.0"
+SCHEMA_VERSION = "1.3.0"
 # The objective "Walk to the CITE building" is reached when the player's feet come within this of the goal (docs/PRODUCT.md, plan M10).
 ARRIVAL_M = 2.0
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts", "manifest.schema.json")
+# (id, role, file, its section of bake_report.json). terrain.glb is not listed: ground.glb covers it.
 ASSETS = (
-    ("terrain", "render", "terrain.glb"),
-    ("hoarding", "render", "hoarding.glb"),
-    ("facades", "render", "facades.glb"),
-    ("ground", "render", "ground.glb"),
-    ("collision", "collision", "collision.glb"),
-    ("trees", "instances", "trees.bin"),
-    ("shrubs", "instances", "shrubs.bin"),
+    ("hoarding", "render", "hoarding.glb", "hoarding"),
+    ("facades", "render", "facades.glb", "facades"),
+    ("ground", "render", "ground.glb", "ground"),
+    ("props", "render", "props.glb", "props"),
+    ("collision", "collision", "collision.glb", "collision"),
+    ("trees", "instances", "trees.bin", "trees"),
+    ("shrubs", "instances", "shrubs.bin", "shrubs"),
 )
+# The surroundings beyond the slice, left out of the bounds; a bake whose lidar window ends at the slice (the CI fixture) has none.
+CONTEXT = (("context", "render", "context.glb", "context"), ("context_trees", "instances", "context_trees.bin", "context"))
 
 
-def asset(out_dir, name, role, uri, report, inputs):
+def asset(out_dir, name, role, uri, stage, inputs):
     """The manifest entry of one baked file, and the world points it spans (for bounds): GLB vertices, or each plant's base and top."""
     path = f"{out_dir}/{uri}"
     with open(path, "rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     entry = {"id": name, "role": role, "uri": uri, "bytes": os.path.getsize(path), "sha256": sha}
-    stage = report[name]
     glb_file = uri.endswith(".glb")
     if stage["glb" if glb_file else "bin"] != {"file": uri, "bytes": entry["bytes"], "sha256": sha}:
         raise ValueError(f"stale {out_dir}/bake_report.json: its {name} entry does not describe {path}; re-run make bake")
@@ -63,12 +64,14 @@ def asset(out_dir, name, role, uri, report, inputs):
     if failed:
         raise ValueError(f"{path} failed its bake checks {failed}")
     if not glb_file:
+        entry |= {k: list(stage[k]) for k in ("fields", "kinds")}
         if not terrain.same_inputs(stage, inputs):
             raise ValueError(f"stale {path}: baked from other inputs than this run; re-run make bake")
         t = instances.read(path)
         return entry | {"sources": stage["sources"], "estimated": stage["estimated"]}, np.concatenate([t[:, :3], t[:, :3] + t[:, 3:4] * [0, 1, 0]])
     nodes = glb.read(path)
-    stale = [node for node, *_, extras in nodes if not terrain.same_inputs(extras, inputs)]
+    # props.glb is too tight for the inputs on each of its nodes: its report entry, tied to it by the sha256 above, holds them.
+    stale = [node for node, *_, extras in nodes if not terrain.same_inputs(extras if "inputs" in extras else stage, inputs)]
     if stale:
         raise ValueError(f"stale {path}: nodes {stale[:3]} baked from other inputs than this run; re-run make bake")
     entry |= {"sources": stage["sources"], "estimated": any(extras.get("estimated", False) for *_, extras in nodes)}
@@ -103,7 +106,7 @@ def gameplay(route, osm, crossval_path, agent):
     objective's arrival radius."""
     area = shapely.Polygon(json.load(open(crossval_path))["slice"]["geometry_2952"]["envelope"])
     passages = []
-    for wid, building, line in collision.walls(osm, area, agent["passage"])[1]:
+    for wid, building, line in buildings.solids(osm, area, agent["passage"])[1]:
         width = navscene.passage_width(osm.ways[wid][1], agent["passage"]["default_width_m"])
         for part in shapely.get_parts(line):
             e, n = np.asarray(part.coords).T
@@ -119,9 +122,13 @@ def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck
     inputs = terrain.bake_inputs(osm_path, crossval_path, hrdem_dir, agent_path)
     report = json.load(open(f"{out_dir}/bake_report.json"))
     agent = json.load(open(agent_path))
-    assets, positions = zip(*(asset(out_dir, name, role, uri, report, inputs) for name, role, uri in ASSETS), strict=True)
+    listed = ASSETS if "skipped" in report["context"] else ASSETS + CONTEXT
+    assets, positions = zip(*(asset(out_dir, name, role, uri, report[stage], inputs) for name, role, uri, stage in listed), strict=True)
     route = route_passed(navcheck_path, {**inputs, "collision": next(a["sha256"] for a in assets if a["id"] == "collision")})
     pins = {s["id"]: s for s in json.load(open(sources_path))}
+    photo = report["context"].get("ortho_sha256")
+    if photo and photo != pins["toronto_orthophoto_campus"]["sha256"]:
+        raise ValueError(f"context.glb was baked from another orthophoto ({photo[:12]}) than {sources_path} pins; run make fetch and make bake")
     cited = sorted({s for a in assets for s in a["sources"]})
     missing = [s for s in cited if s not in pins]
     if missing:
@@ -131,7 +138,7 @@ def build(sources_path, agent_path, osm_path, crossval_path, hrdem_dir, navcheck
     return seal(
         agent["player"],
         assets,
-        positions,
+        positions[: len(ASSETS)],
         fences(osm, crossval_path, agent["fence_height_m"]),
         inputs,
         sources,

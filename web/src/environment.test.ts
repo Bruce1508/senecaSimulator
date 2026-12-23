@@ -1,10 +1,8 @@
 import {
-  Box3,
+  BatchedMesh,
   BoxGeometry,
   DirectionalLight,
-  type Group,
   InstancedMesh,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -13,7 +11,6 @@ import {
 } from "three";
 import { expect, test } from "vitest";
 import {
-  forest,
   prepareMeshes,
   SHADOW_BOX_M,
   SHADOW_MAP_PX,
@@ -21,7 +18,6 @@ import {
   SUN,
   shadowCentre,
   shadowFollower,
-  shrubbery,
 } from "./environment";
 import { gpuBytes, parseStop, percentile } from "./perf";
 
@@ -66,71 +62,6 @@ test("the shadow map is marked for one re-render when the box moves a cell, not 
   expect(shadowMap.needsUpdate).toBe(true);
 });
 
-const meshes = (group: Group): InstancedMesh[] =>
-  group.children.map((m) => {
-    if (!(m instanceof InstancedMesh)) throw new Error("plants must be instanced meshes");
-    return m;
-  });
-
-const box = (mesh: InstancedMesh) => {
-  mesh.geometry.computeBoundingBox();
-  return mesh.geometry.boundingBox ?? new Box3();
-};
-
-test("forest places one trunk per tree and a crown as wide as measured, conical where it is narrow for its height", () => {
-  const records = new Float32Array(
-    [
-      [0, 2, 0, 5, 2],
-      [10, 2, -1, 10, 2],
-      [20, 2, -2, 6, 3],
-    ].flat(),
-  );
-  const [trunk, round, cone] = meshes(forest(records)) as [
-    InstancedMesh,
-    InstancedMesh,
-    InstancedMesh,
-  ];
-  expect([trunk.count, round.count, cone.count]).toEqual([3, 2, 1]);
-  expect([trunk, round, cone].every((m) => m.castShadow)).toBe(true);
-  const m = new Matrix4();
-  const at = new Vector3();
-  trunk.getMatrixAt(1, m);
-  expect(at.setFromMatrixPosition(m).toArray()).toEqual([10, 2, -1]);
-  expect(at.setFromMatrixScale(m).x).toBeCloseTo(10, 5);
-  cone.getMatrixAt(0, m);
-  expect(at.setFromMatrixPosition(m).toArray()).toEqual([10, 2, -1]);
-  round.getMatrixAt(1, m);
-  const scale = new Vector3().setFromMatrixScale(m);
-  for (const [k, v] of [3, 6, 3].entries()) expect(scale.getComponent(k)).toBeCloseTo(v, 5);
-  expect(box(trunk).min.y).toBeCloseTo(0, 6);
-  for (const crown of [round, cone]) {
-    const { min, max } = box(crown);
-    expect(max.y).toBeGreaterThan(0.9);
-    expect(max.y).toBeLessThan(1.2);
-    expect(Math.max(max.x, max.z, -min.x, -min.z)).toBeLessThan(1.4);
-  }
-});
-
-test("shrubbery draws narrow plants as grasses and the rest as shrubs, inside their recorded radius", () => {
-  const records = new Float32Array(
-    [
-      [0, 1, 0, 0.5, 0.225],
-      [4, 1, 0, 0.5, 0.4],
-      [8, 1, 0, 0.6, 0.42],
-    ].flat(),
-  );
-  const [grass, shrub] = meshes(shrubbery(records)) as [InstancedMesh, InstancedMesh];
-  expect([grass.count, shrub.count]).toEqual([1, 2]);
-  expect([grass, shrub].some((m) => m.castShadow)).toBe(false);
-  // The bake keeps the recorded radius off the paving and the walk (ground.check_shrubs); leaves drawn past it reached 1.2 radii.
-  for (const { geometry } of [grass, shrub]) {
-    const at = geometry.getAttribute("position");
-    const reach = Array.from({ length: at.count }, (_, i) => Math.hypot(at.getX(i), at.getZ(i)));
-    expect(Math.max(...reach)).toBeLessThanOrEqual(1.000001);
-    expect(Math.max(...reach)).toBeGreaterThan(0.9);
-  }
-});
-
 test("percentile is the nearest rank", () => {
   const values = Array.from({ length: 100 }, (_, i) => 100 - i);
   expect(percentile(values, 95)).toBe(95);
@@ -141,7 +72,7 @@ test("percentile is the nearest rank", () => {
   expect(percentile([], 95)).toBeNaN();
 });
 
-test("gpuBytes counts each geometry once and the instance matrices of each instanced mesh", () => {
+test("gpuBytes counts each geometry once, the matrices of instanced meshes and the data textures of batches", () => {
   const box = new BoxGeometry();
   const bytes =
     Object.values(box.attributes).reduce((n, a) => n + a.array.byteLength, 0) +
@@ -152,6 +83,10 @@ test("gpuBytes counts each geometry once and the instance matrices of each insta
     new InstancedMesh(box, material, 5),
   );
   expect(gpuBytes(root)).toEqual({ geometry: bytes + 5 * 16 * 4, shadow_maps: 0 });
+  const batch = new BatchedMesh(3, 24, 36, material);
+  batch.addInstance(batch.addGeometry(box));
+  // Per instance: a matrix and a colour of floats, and its place in the draw order.
+  expect(gpuBytes(batch)).toEqual({ geometry: bytes + 3 * (16 + 4 + 1) * 4, shadow_maps: 0 });
 });
 
 test("render meshes receive shadows; terrain and nodes with extras.shadow false cast none; only metallic materials get the sky; textures are filtered along the view", () => {

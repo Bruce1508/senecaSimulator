@@ -1,4 +1,5 @@
 import {
+  BatchedMesh,
   type BufferAttribute,
   BufferGeometry,
   DirectionalLight,
@@ -71,7 +72,11 @@ export function percentile(values: readonly number[], p: number): number {
   return sorted[rank - 1] ?? Number.NaN;
 }
 
-/** Bytes of every distinct geometry's buffers and instance matrices, and of every shadow map, under root. */
+/** A batch keeps its instances' matrices, colours and draw order in float and integer textures; three has no public way to them. */
+const batchTextures = (mesh: BatchedMesh) =>
+  mesh.maxInstanceCount * (16 + 4 + 1) * Float32Array.BYTES_PER_ELEMENT;
+
+/** Bytes of every distinct geometry's buffers, of the data of its instances, and of every shadow map, under root. */
 export function gpuBytes(root: Object3D): PerfRun["gpu_bytes"] {
   const seen = new Set<BufferGeometry>();
   let geometry = 0;
@@ -86,7 +91,10 @@ export function gpuBytes(root: Object3D): PerfRun["gpu_bytes"] {
           geometry += attribute.array.byteLength;
         geometry += object.geometry.index?.array.byteLength ?? 0;
       }
-      if (object instanceof InstancedMesh) geometry += object.instanceMatrix.array.byteLength;
+      if (object instanceof InstancedMesh)
+        geometry +=
+          object.instanceMatrix.array.byteLength + (object.instanceColor?.array.byteLength ?? 0);
+      if (object instanceof BatchedMesh) geometry += batchTextures(object);
     }
     const map = object instanceof DirectionalLight ? object.shadow.map : null;
     if (map !== null) shadowMaps += map.width * map.height * 4;

@@ -24,7 +24,7 @@
 
 **Later**, each needing its own spec:
 - the full campus;
-- façades checked against owner photos (every building has an exterior since D-24, partly estimated);
+- façades checked against owner photos (every building has an exterior since D-24, partly estimated), and trees and objects checked on site (D-26, D-29);
 - interiors, only after Seneca permission;
 - survival framing (threat and goal still undecided, research R-13);
 - a monster AI on a navmesh.

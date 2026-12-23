@@ -8,13 +8,16 @@ from test_buildings import AREA, E0, FOOT, N0, lidar, write_inputs
 
 import buildings
 import collision
+import frame
 import glb
 import osmgeom
+import props
 import terrain
 
 AGENT = json.load(open("agent.json"))
 PASSAGE = shapely.LineString([(E0 + 15, N0 - 25), (E0 + 15, N0 + 25)])
 TUNNEL = {"highway": "footway", "tunnel": "building_passage"}
+BIN = (E0 + 30, N0)
 SITE = shapely.box(E0 - 30, N0 - 70, E0 + 30, N0 - 30)
 WAYS = [
     ("7", shapely.Polygon(FOOT.exterior), {"building": "college"}),
@@ -27,10 +30,15 @@ WAYS = [
 
 
 @pytest.fixture(autouse=True, scope="module")
-def only_osm_buildings():
-    """The synthetic site covers real ground where facades.json has a building of its own."""
+def only_the_synthetic_site(tmp_path_factory):
+    """The synthetic site covers real ground where facades.json has a building of its own and props.json its objects: here it has one litter bin."""
+    plan = tmp_path_factory.mktemp("props") / "props.json"
+    x, _, z = frame.to_world(*BIN, 0.0)
+    litter = {"id": "bin-1", "model": "bin_litter", "at": [float(x), float(z)], "yaw_deg": 0, "evidence": ["photo"], "confidence": "inferred"}
+    plan.write_text(json.dumps({"objects": [litter], "lines": []}))
     with pytest.MonkeyPatch.context() as m:
         m.setattr(buildings, "unmapped", dict)
+        m.setattr(props, "LAYOUT", plan)
         yield
 
 
@@ -51,6 +59,13 @@ def carve(scene, tags=TUNNEL, passage=AGENT["passage"]):
     dtm, dsm, T, _ = lidar()
     b = buildings.building(FOOT, dtm, dsm, T, [("21", PASSAGE, tags)], passage)
     return buildings.merge([scene["terrain"], (b["pos"], b["tri"])])
+
+
+def test_furniture_check_fails_when_an_object_is_not_solid(scene):
+    assert json.load(open(scene["out"] / "bake_report.json"))["collision"]["checks"]["furniture"] == {"obstacles": 1, "open": 0, "pass": True}
+    x, _, z = frame.to_world(*BIN, 0.0)
+    box = (shapely.box(x - 0.3, z - 0.3, x + 0.3, z + 0.3), 0.0, 900.0)
+    assert not collision.check_furniture(*scene["terrain"], [box])["pass"], "nothing stands there, so the player walks through what is drawn"
 
 
 def test_hits_finds_segments_through_a_triangle_only():
@@ -97,7 +112,7 @@ def test_no_opening_has_an_invisible_wall_across_it():
     fixture = "tests/fixtures/navslice"
     osm = osmgeom.load(f"{fixture}/campus_slice.osm")
     area = shapely.Polygon(json.load(open(f"{fixture}/crossval.json"))["slice"]["geometry_2952"]["envelope"])
-    solids, carved = collision.walls(osm, area, AGENT["passage"], json.load(open(terrain.FACADES))["buildings"])
+    solids, carved = buildings.solids(osm, area, AGENT["passage"], json.load(open(terrain.FACADES))["buildings"])
     opened = solids.buffer(-0.01, join_style="mitre").buffer(0.01, join_style="mitre")
     assert carved and solids.boundary.length == pytest.approx(opened.boundary.length, abs=3.0), "only the 2 m tip of the wedge beside D is that thin"
 
@@ -105,8 +120,8 @@ def test_no_opening_has_an_invisible_wall_across_it():
 def test_only_the_raised_part_of_a_building_stops_being_solid(scene):
     """A canopy on posts is part of a building's footprint: taking the whole footprint for posts left the rest of building B out of the solids."""
     spec = {"raised": {"underside_y": 12.0, "post_m": 0.5, "posts": [[-7.0, 10.0]], "plan": [[-20.0, -20.0], [-4.0, -20.0], [-4.0, 40.0], [-20.0, 40.0]]}}
-    whole, _ = collision.walls(osmgeom.load(scene["osm"]), AREA, AGENT["passage"], {})
-    solids, _ = collision.walls(osmgeom.load(scene["osm"]), AREA, AGENT["passage"], {"7": spec})
+    whole, _ = buildings.solids(osmgeom.load(scene["osm"]), AREA, AGENT["passage"], {})
+    solids, _ = buildings.solids(osmgeom.load(scene["osm"]), AREA, AGENT["passage"], {"7": spec})
     strip = shapely.box(E0 - 20, N0 - 15, E0 - 14, N0 + 15)
     assert solids.area == pytest.approx(whole.area - whole.intersection(strip).area + 0.25, abs=0.05), "the building beside the canopy, and the post"
 
@@ -118,6 +133,15 @@ def test_an_edge_split_by_a_roof_tier_leaves_no_sliver_when_it_is_opened():
     tier = shapely.Polygon(np.vstack([corners[:1], on_edge, corners[1:]]))
     assert not tier.difference(shapely.Polygon(corners)).is_empty, "the case has slivers"
     assert buildings.less(tier, shapely.Polygon(corners)).is_empty
+
+
+def test_hoarding_texture_runs_along_the_fence_and_down_from_its_top():
+    lines = shapely.MultiLineString([[(100, 200), (110, 200)], [(110, 200), (110, 230)]])
+    at = np.array([[100, 200, 12.5], [105, 200, 9.0], [110, 220, 12.9]])
+    pos = np.stack(frame.to_world(*at.T), 1)
+    uv = collision.hoarding_uv(pos, lines, lambda e, n: np.full(len(e), 10.0), 2.5)
+    repeat = collision.PANELS * collision.PANEL_M
+    assert np.allclose(uv, [[0, 0], [5 / repeat, 1 + buildings.SKIRT_M / 2.5], [30 / repeat, 0]], atol=1e-3)
 
 
 def test_hoarding_check_fails_when_the_hoarding_is_not_the_collision_fence(scene):
@@ -158,9 +182,27 @@ def test_seam_check_fails_when_walls_stop_at_the_base_on_a_slope(scene):
     assert collision.check_seam(pos, tri, walls, ground)["open"] > 0, "walls cut at the DTM p10 leave a gap on the downhill side"
 
 
-def test_fence_top_follows_the_terrain_between_its_corners():
-    """A straight fence over a 1.5 m bump: buffer keeps only the corners, so the top must be densified or it dips below fence height."""
+def test_fence_sheets_are_level_and_clear_the_highest_ground_under_them():
+    """A straight fence over a 1.5 m bump: a sheet set by its corners alone dips below fence height, one that follows the ground bends like rubber."""
     ground = lambda e, n: 170.0 + 1.5 * np.exp(-(((np.asarray(e) - E0 - 10) / 3) ** 2))
     lines, pos, tri = collision.fence(shapely.box(E0 - 30, N0, E0 + 30, N0 + 20), shapely.box(E0 - 20, N0 - 10, E0 + 20, N0 + 10), ground, 2.5)
     r = collision.check_fence(pos, tri, lines, ground, 2.5)
-    assert r["pass"] and r["open"] == 0, f"fence wall vertices must be densified to FENCE_STEP_M: {r}"
+    assert r["pass"] and r["open"] == 0, f"a sheet must stand on the highest ground sampled every FENCE_STEP_M: {r}"
+    tops = pos[tri][:, :, 1]
+    roof = np.ptp(tops, axis=1) < 1e-6
+    assert roof.any() and all(np.ptp(t) < 1e-6 or np.ptp(t) > 2 for t in tops), "every sheet has a level top: a sloped edge would be a bent sheet"
+
+
+def test_a_site_corner_that_only_touches_the_area_is_no_fence_and_no_crash():
+    """The boundary inside the area was then a line and a point, and the point stopped the whole bake with a GEOSException."""
+    area = shapely.box(E0, N0, E0 + 40, N0 + 40)
+    site = shapely.union_all([shapely.box(E0 + 10, N0 + 10, E0 + 50, N0 + 30), shapely.Polygon([(E0 - 5, N0 + 2), (E0, N0 + 5), (E0 - 5, N0 + 8)])])
+    assert site.boundary.intersection(area).geom_type == "GeometryCollection"
+    ground = lambda e, n: np.full(np.shape(np.atleast_1d(e)), 10.0)
+    lines, pos, tri = collision.fence(site, area, ground, 2.5)
+    assert lines.length == 80 and len(tri) and np.isfinite(collision.hoarding_uv(pos, lines, ground, 2.5)).all()
+
+
+def test_no_trunk_at_all_fails_the_trunk_check():
+    none = np.zeros(0)
+    assert not collision.check_trunks(np.zeros((0, 3)), np.zeros((0, 3), int), none, none, none)["pass"]

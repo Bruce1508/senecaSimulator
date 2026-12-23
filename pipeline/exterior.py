@@ -34,6 +34,7 @@ def noise(n, cells, rng):
     return rows[:, i] * (1 - f) + rows[:, j] * f
 
 
+LAP_M = 0.003
 OWN_COLOUR = ("brick", "wood", "sedum", "shingle")
 RELIEF_MEAN = 242
 
@@ -266,10 +267,13 @@ class Builder:
                 rows[-1][1] = b
             else:
                 rows.append([a, b, gaps, skin])
+        # Neighbours meet at T-junctions, whose rounding lets single pixels of what is behind through: every piece laps LAP_M over the next one or the
+        # opening beside it.
         for a, b, gaps, skin in rows:
             if skin is not None:
+                lower, upper = a - LAP_M * (a > z0), b + LAP_M * (b < z1)
                 for s0, s1 in gaps:
-                    self.quad(path, s0, s1, a, b, 0.0, skin)
+                    self.quad(path, s0 - LAP_M * (s0 > 0), s1 + LAP_M * (s1 < path.length), lower, upper, 0.0, skin)
         for part in parts:
             holes = RECTS[part["kind"]](self, path, part) if part["kind"] in RECTS else []
             PARTS[part["kind"]](self, path, part, skin_at((holes[0][2] + holes[0][3]) / 2 if holes else (z0 + z1) / 2))
@@ -407,10 +411,17 @@ def shift(part, ds):
 
 
 def box(b, path, p, jamb):
-    """A solid box: s, d (negative stands out), z, skin; faces: letters of front, top, bottom, left, right, back (k)."""
+    """A solid box: s, d (negative stands out), z, skin; faces: letters of front, top, bottom, left, right, back (k). A pane on the wall may have a `frame`
+    "#rrggbb": a border behind it and, when it is wide enough to be two sashes, a bar before it."""
     s0, s1 = p["s"]
     z = (b.level(p["z"][0], path, s0, s1) - (0.3 if p["z"][0] == "ground" else 0.0), b.level(p["z"][1], path, s0, s1))
     b.box(path, (s0, s1), p["d"], z, skin_of(p.get("skin"), jamb), p.get("faces", "ftblr"))
+    if "frame" in p:
+        skin, t = ("paint", p["frame"]), 0.06
+        b.quad(path, s0 - t, s1 + t, z[0] - t, z[1] + t, p["d"][0] + 0.02, skin)
+        if s1 - s0 > 0.9:
+            middle = (s0 + s1) / 2
+            b.quad(path, middle - t / 2, middle + t / 2, *z, p["d"][0] - 0.05, skin)
 
 
 def columns(b, path, p, jamb):

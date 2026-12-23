@@ -6,7 +6,7 @@ check:   python -I navcheck.py check <scene.json> <paths.json> <campus.osm> <cro
 fixture: python -I navcheck.py fixture <campus.osm> <crossval.json> <hrdem_dir> <out_dir>
 
 The scene holds what Recast needs (navscene.recast_config, spawn and goal in the world frame, and their OSM node ids) and what check scores against,
-in EPSG:2952: the walls buildings.glb makes solid (collision.walls) with the ground.json walls too high to step onto, and the construction sites.
+in EPSG:2952: the walls buildings.glb makes solid (buildings.solids) with the ground.json walls too high to step onto, and the construction sites.
 Two paths are scored, and both must pass: k_cite, which goes leg by leg through the bends of ground.json's walk (the paving that carries OSM's route, traced
 on the orthophoto) and must stay on the paved surfaces, and shortest, which takes any short cut the navmesh offers and so shows whether the site and the
 buildings are closed. Spawn and goal are the slice's OSM nodes, moved one player radius off any wall (navscene.clear_point). The scene, the paths and
@@ -30,7 +30,6 @@ from rasterio.transform import Affine
 from shapely import wkt
 
 import buildings
-import collision
 import fetch
 import frame
 import glb
@@ -67,7 +66,7 @@ def build(osm_path, crossval_path, agent_path, hrdem_dir, collision_path, out_pa
     layout = json.load(open(ground.LAYOUT))
     walls = ground.blocking(layout, ground.to_plan(area), agent["player"]["step_height_m"])
     to_bake = lambda c: np.stack(frame.from_world(c[:, 0], np.zeros(len(c)), c[:, 1])[:2], 1)
-    solids = shapely.union(collision.walls(osm, area, agent["passage"])[0], shapely.transform(walls, to_bake))
+    solids = shapely.union(buildings.solids(osm, area, agent["passage"])[0], ground.from_plan(walls))
     dtm, T, _ = terrain.load_dtm(hrdem_dir)
 
     def world(e, n, name):

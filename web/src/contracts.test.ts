@@ -89,6 +89,28 @@ test.each([
   expect(isManifest(manifest)).toBe(false);
 });
 
+test("accepts plant records with kinds (schema 1.3) on instances only, their five measures first and a name for every kind", () => {
+  const fields = ["x", "y", "z", "height", "radius", "kind"];
+  const kinds = ["maple", "blue_spruce"];
+  const asset = (over: object) => ({
+    ...example,
+    assets: [{ ...example.assets[0], role: "instances", ...over }, ...example.assets.slice(1)],
+  });
+  expect(isManifest(asset({}))).toBe(true);
+  expect(isManifest(asset({ fields, kinds }))).toBe(true);
+  expect(isManifest(asset({ fields: fields.slice(0, 5) }))).toBe(true);
+  for (const bad of [
+    { fields },
+    { kinds },
+    { fields, kinds: [] },
+    { fields, kinds: ["maple", "maple"] },
+    { fields: fields.slice(0, 5), kinds },
+    { fields: ["y", "x", "z", "height", "radius", "kind"], kinds },
+    { fields: [...fields, "x"], kinds },
+    { fields, kinds, role: "render" },
+  ])
+    expect(isManifest(asset(bad))).toBe(false);
+});
 test("refuses values that are not objects", () => {
   for (const value of [null, undefined, "manifest", 1, [example]]) {
     expect(isManifest(value)).toBe(false);
