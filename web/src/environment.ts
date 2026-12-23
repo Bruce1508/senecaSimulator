@@ -6,10 +6,10 @@ import {
   CubeCamera,
   type CubeTexture,
   CylinderGeometry,
+  DataUtils,
   DepthFormat,
   DepthTexture,
   DirectionalLight,
-  FloatType,
   Fog,
   HalfFloatType,
   LessEqualCompare,
@@ -130,15 +130,17 @@ function horizon(renderer: WebGLRenderer, scene: Scene, towards: Vector3): Color
       .normalize()
       .setY(Math.tan(3 * (Math.PI / 180))),
   );
-  const target = new WebGLRenderTarget(PX, PX, { type: FloatType });
+  // Half floats, as the sky itself: a GPU that draws those may not draw full ones, which would read as black.
+  const target = new WebGLRenderTarget(PX, PX, { type: HalfFloatType });
   renderer.setRenderTarget(target);
   renderer.render(only, camera);
   renderer.setRenderTarget(null);
-  const texels = new Float32Array(4 * PX * PX);
+  const texels = new Uint16Array(4 * PX * PX);
   renderer.readRenderTargetPixels(target, 0, 0, PX, PX, texels);
   target.dispose();
   const mean = (c: number) =>
-    texels.reduce((sum, value, i) => (i % 4 === c ? sum + value : sum), 0) / (PX * PX);
+    texels.reduce((sum, half, i) => (i % 4 === c ? sum + DataUtils.fromHalfFloat(half) : sum), 0) /
+    (PX * PX);
   return new Color(mean(0), mean(1), mean(2));
 }
 
@@ -229,7 +231,8 @@ export function environment(
   const undimmed = skyCube(renderer, CAPTURE_PX, false);
   scene.environment = reflections(renderer, undimmed);
   scene.environmentIntensity = SKY_LIGHT;
-  undimmed.dispose();
+  // The target, not its texture: three frees a drawn texture only with its target.
+  undimmed.renderTarget?.dispose();
   // Before the first draw of anything fogged: this changes shader source.
   hazeTowardsHorizon(
     horizon(renderer, scene, SUN.direction),
