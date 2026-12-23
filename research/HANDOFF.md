@@ -202,6 +202,8 @@ From Phase 2.5 (measured unless marked):
 - **Left out because no source settles it:** an unidentified light-blue object at (−117, −2), the repair station, banners on the parking lights, the designs of two flags, a third-party mural, Odeyto's cedars (absent on the 2025 orthophoto).
 - **Known cosmetic limits:** a faint line at sill height on some walls within 2 m; slightly serrated shadow edges under sills; one tree hides the letters from some points on Finch.
 
+**Graphics 3.0 and 3A (2026-12-23; D-32 to D-34).** Done: [spec](../docs/superpowers/specs/2026-12-23-graphics-phase3-design.md), [plan](../docs/superpowers/plans/2026-12-23-graphics-3.0-3A.md); figures in [PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md). Open: the owner's review of `data/shots/baseline` against `data/shots/3a`, the M1 check, and one missed target: time to playable grew by 0.6 s, not 0.3 s, in a software renderer (0.02 s on the M4 Pro GPU). Left to 3B as planned: shade under soffits is too bright and glass is flat. **3B, 3C and 3D are not started.**
+
 ## Next steps, in order
 
 1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged) → M12 (merged).** Next action, the owner's: the M1 perf report and the 3-tester playtest, then the `v0.1.0` tag.

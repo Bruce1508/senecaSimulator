@@ -38,3 +38,30 @@ test("the near map shades what is near the view and follows it, and the far map 
   );
   expect(luminance(late_shadows.far), "the far map was drawn again").toBeCloseTo(luminance(lit), 0);
 });
+
+test("shade shows where light comes from: the sky above, and its bright side towards the sun", async ({
+  page,
+}) => {
+  const { shade, lit } = await readings(page);
+  expect(luminance(shade.up)).toBeLessThan(0.75 * luminance(lit));
+  expect(luminance(shade.up)).toBeGreaterThan(luminance(shade.down) + 8);
+  expect(luminance(shade.sunward)).toBeGreaterThan(luminance(shade.leeward) + 4);
+});
+
+test("the sky that lights the scene has no sun in it: that is the sun lamp's to give", async ({
+  page,
+}) => {
+  // The halo around the sun reads about 243; its disc in the capture reads 254.
+  expect(luminance((await readings(page)).mirror)).toBeLessThan(249);
+});
+
+test("at most 1 % of the sky is burnt white, the sun apart", async ({ page }) => {
+  expect((await readings(page)).sky_clipped).toBeLessThanOrEqual(0.01);
+});
+
+test("what the fog hides takes the colour of the sky behind it, towards the sun and away", async ({
+  page,
+}) => {
+  for (const { wall, sky } of (await readings(page)).haze)
+    for (const c of [0, 1, 2] as const) expect(Math.abs(wall[c] - sky[c])).toBeLessThanOrEqual(8);
+});

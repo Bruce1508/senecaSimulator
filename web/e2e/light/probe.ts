@@ -3,8 +3,11 @@ import {
   BoxGeometry,
   DoubleSide,
   Group,
+  Light,
   Mesh,
   MeshLambertMaterial,
+  MeshStandardMaterial,
+  type Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
@@ -23,6 +26,14 @@ export interface LightReadings {
   readonly post_shadows: readonly Rgb[];
   /** The same behind posts added after the first frame, when only the near map is drawn again: 6 m and 60 m away. */
   readonly late_shadows: { readonly near: Rgb; readonly far: Rgb };
+  /** Share of the sky, outside 3° of the sun, burnt to white. */
+  readonly sky_clipped: number;
+  /** A wall beyond the fog's end and the sky it hides, towards the sun and away from it. */
+  readonly haze: readonly { readonly wall: Rgb; readonly sky: Rgb }[];
+  /** A grey cube in full shade, by the way each face looks. */
+  readonly shade: Readonly<Record<"up" | "down" | "sunward" | "leeward", Rgb>>;
+  /** A mirror in the same shade, turned to show the eye where the sun stands. */
+  readonly mirror: Rgb;
 }
 
 declare global {
@@ -61,6 +72,20 @@ render.add(ground);
 const POSTS = [6, 21, 60, 120].map((d) => across.clone().multiplyScalar(d));
 const post = (at: Vector3) => block(4, 8, 4, at.clone().setY(4));
 for (const at of POSTS) render.add(post(at));
+/** In the shade of a wall 12 m towards the sun, above the ground; far to one side, so neither stands in another reading. */
+const CUBE = across.clone().multiplyScalar(-100).setY(6);
+const cube = block(2, 2, 2, CUBE);
+cube.lookAt(CUBE.clone().add(sunward));
+const wall = block(30, 60, 1, CUBE.clone().addScaledVector(sunward, 12).setY(30));
+wall.lookAt(wall.position.clone().add(sunward));
+const MIRROR = CUBE.clone().addScaledVector(across, 5);
+const mirror = new Mesh(
+  new BoxGeometry(2, 2, 0.2),
+  new MeshStandardMaterial({ metalness: 1, roughness: 0.1 }),
+);
+mirror.position.copy(MIRROR);
+mirror.lookAt(MIRROR.clone().add(sunward));
+render.add(cube, wall, mirror);
 render.updateMatrixWorld(true);
 scene.add(render);
 
@@ -105,9 +130,79 @@ for (const at of [lateNear, lateFar]) {
 // Into the next cell of the near box, which draws the near map again.
 follow(across.clone().multiplyScalar((-NEAR_STEP_TEXELS * NEAR_BOX_M) / NEAR_MAP_PX));
 
+/** Reads with nothing but the sky (and `extra`) in the scene, the late posts and plants out of the way too. */
+function alone<T>(read: () => T, ...extra: Object3D[]): T {
+  const hidden = scene.children.filter((child) => child.visible && !(child instanceof Light));
+  for (const child of hidden) child.visible = false;
+  if (extra.length > 0) scene.add(...extra);
+  const out = read();
+  scene.remove(...extra);
+  for (const child of hidden) child.visible = true;
+  return out;
+}
+
+/** Eight views around, from the horizon to 50° up. */
+function clippedSky(): number {
+  camera.fov = 50;
+  camera.updateProjectionMatrix();
+  camera.up.set(0, 1, 0);
+  camera.position.set(0, 2, 0);
+  let [white, all] = [0, 0];
+  const ray = new Vector3();
+  for (let turn = 0; turn < 8; turn++) {
+    const yaw = (turn * Math.PI) / 4;
+    camera.lookAt(Math.sin(yaw), 2 + Math.tan(Math.PI / 7.2), Math.cos(yaw));
+    const seen = pixels();
+    for (let i = 0; i < PX * PX; i++) {
+      ray.set((2 * ((i % PX) + 0.5)) / PX - 1, (2 * (Math.floor(i / PX) + 0.5)) / PX - 1, 0.5);
+      if (ray.unproject(camera).sub(camera.position).angleTo(SUN.direction) < Math.PI / 60)
+        continue;
+      all++;
+      if ([0, 1, 2].every((c) => (seen[4 * i + c] ?? 0) >= 250)) white++;
+    }
+  }
+  camera.fov = 20;
+  camera.updateProjectionMatrix();
+  return white / all;
+}
+
+/** Called last: whichever frame is drawn first after `follow` redraws the near map with what the scene then holds. */
+const hazeWalls = () =>
+  [1, -1].map((side) => {
+    const far = block(
+      400,
+      400,
+      1,
+      sunward
+        .clone()
+        .multiplyScalar(1000 * side)
+        .setY(50),
+    );
+    far.lookAt(0, 50, 0);
+    const eye = new Vector3(0, 2, 0);
+    // 3° up: the middle of the band the fog takes its colour from.
+    const at = far.position.clone().setY(2 + 1000 * Math.tan(Math.PI / 60));
+    return { wall: alone(() => colour(eye, at), far), sky: alone(() => colour(eye, at)) };
+  });
+
 window.light = {
   lit,
   post_shadows,
   late_shadows: { near: above(behind(lateNear)), far: above(behind(lateFar)) },
+  shade: {
+    up: colour(CUBE.clone().add(new Vector3(0, 5, 0)), CUBE),
+    down: colour(CUBE.clone().add(new Vector3(0, -5, 0)), CUBE),
+    sunward: colour(CUBE.clone().addScaledVector(sunward, 5), CUBE),
+    leeward: colour(CUBE.clone().addScaledVector(sunward, -5), CUBE),
+  },
+  // The sun's direction mirrored in an upright face: as far towards the sun, and as much below as the sun is above.
+  mirror: colour(
+    MIRROR.clone()
+      .addScaledVector(sunward, 5)
+      .setY(MIRROR.y - 5 * slope),
+    MIRROR,
+  ),
+  sky_clipped: alone(clippedSky),
+  haze: hazeWalls(),
 };
 document.body.dataset.light = "done";

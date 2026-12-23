@@ -1,5 +1,5 @@
-import { ShaderChunk } from "three";
-import { FAR_FADE } from "./sun";
+import { type Color, ShaderChunk, Vector2 } from "three";
+import { FAR_FADE, SUN } from "./sun";
 
 /** The one place of `text` in a shader (as in three's build, which has fewer blank lines than its sources) replaced; throws when three changed it, which would otherwise drop the patch silently. */
 export function once(source: string, text: string, replacement: string): string {
@@ -53,5 +53,37 @@ export function joinSunShadows(): void {
     #if UNROLLED_LOOP_INDEX == 0
     ${LIT}
     #endif`,
+  );
+}
+
+const glsl = ({ r, g, b }: Color) => `vec3(${[r, g, b].map((v) => v.toFixed(5)).join(", ")})`;
+
+/**
+ * Fog that ends in the horizon's colour: `towards` the sun or `away` from it, in the scene's linear light. three mixes
+ * fog after tone mapping, where a sky colour is no longer the sky's; and by depth along the view, so fog would shift as
+ * the camera turns. This mixes it before, by distance. Every material whose shader ends in `opaque_fragment` takes it,
+ * which is all that three fogs but `ShadowMaterial`.
+ */
+export function hazeTowardsHorizon(towards: Color, away: Color): void {
+  if (!ShaderChunk.fog_fragment.includes("vFogDepth"))
+    throw new Error("three's shader no longer has its fog in fog_fragment");
+  const { x, y } = new Vector2(SUN.direction.x, SUN.direction.z).normalize();
+  ShaderChunk.fog_pars_vertex = "#ifdef USE_FOG\nvarying vec3 vFogRay;\n#endif\n";
+  ShaderChunk.fog_vertex = "#ifdef USE_FOG\nvFogRay = mvPosition.xyz * mat3(viewMatrix);\n#endif\n";
+  ShaderChunk.fog_pars_fragment =
+    "#ifdef USE_FOG\nvarying vec3 vFogRay;\nuniform float fogNear;\nuniform float fogFar;\n#endif\n";
+  ShaderChunk.fog_fragment = "";
+  const colour = "gl_FragColor = vec4( outgoingLight, diffuseColor.a );";
+  ShaderChunk.opaque_fragment = once(
+    ShaderChunk.opaque_fragment,
+    colour,
+    `${colour}
+#ifdef USE_FOG
+{
+  float sunSide = 0.5 + 0.5 * dot(normalize(vFogRay.xz + vec2(1e-5, 0.0)), vec2(${x.toFixed(5)}, ${y.toFixed(5)}));
+  vec3 haze = mix(${glsl(away)}, ${glsl(towards)}, sunSide * sunSide);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, haze, smoothstep(fogNear, fogFar, length(vFogRay)));
+}
+#endif`,
   );
 }
