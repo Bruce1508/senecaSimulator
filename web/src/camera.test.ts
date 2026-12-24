@@ -146,3 +146,26 @@ test("a wall close behind the player leaves their head in the view, or hides it"
     expect(Math.abs(head.y)).toBeLessThan(0.75);
   }
 });
+
+test("running past a post does not throw the view in, but the camera does not stay in one", () => {
+  const post = (z: number) =>
+    scene(FLOOR, [
+      [0.38, 1.5, z],
+      [0.25, 3, 0.25],
+    ]);
+  const sight = new PlayerCamera(true);
+  const camera = settle(sight, open);
+  const view = { eye: EYE, yaw: 0, pitch: 0 };
+  let was = camera.position.z;
+  // The post goes by at a run, from beside the player to behind the camera.
+  for (let z = 0.8; z < 6; z += 8 * DT) {
+    sight.update(camera, view, post(z), DT);
+    expect(Math.abs(camera.position.z - was), `with the post ${z.toFixed(1)} m back`).toBeLessThan(
+      0.15,
+    );
+    was = camera.position.z;
+  }
+  const inside = post(settle(new PlayerCamera(true), open).position.z);
+  const { position } = settle(sight, inside);
+  expect(inside.closestPointToPoint(position)?.distance).toBeGreaterThan(0.12);
+});

@@ -4,6 +4,7 @@ import {
   CROUCH_MPS,
   CROUCHED,
   GRAVITY_MPS2,
+  JOG_MPS,
   JUMP_MPS,
   RUN_MPS,
   type State,
@@ -539,4 +540,31 @@ it("keeps its feet planted through a crouched walk, with the hips well under a s
   }
   expect(highest).toBeLessThan(0.68);
   expect(slide).toBeLessThan(1e-6);
+});
+
+it("keeps its knees ahead of its hips' sides however steep the stairs it runs up or down", () => {
+  const [hip, knee, ankle, chest] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  for (const speed of [WALK_MPS, JOG_MPS, RUN_MPS])
+    for (const slope of [0.45, 0.6, -0.45, -0.6])
+      for (const start of [0, 0.1, 0.2, 0.3]) {
+        const stair = (z: number) => Math.ceil((-z - 3 - start) / 0.3) * 0.3 * slope;
+        const ground = (_: number, z: number) => (z > -3 - start ? 0 : stair(z));
+        const { animator, rig: r } = walker(ground);
+        for (let i = 0; i < 100; i++) {
+          const feet = new Vector3(0, 0, -speed * i * DT);
+          feet.y = ground(0, feet.z);
+          animator.update({ feet, yaw: 0, pitch: 0, grounded: true }, DT);
+          r.root.updateWorldMatrix(true, true);
+          r.bones.get("chest")?.getWorldPosition(chest);
+          for (const side of ["L", "R"] as const) {
+            r.bones.get(`thigh${side}`)?.getWorldPosition(hip);
+            r.bones.get(`shin${side}`)?.getWorldPosition(knee);
+            r.bones.get(`foot${side}`)?.getWorldPosition(ankle);
+            expect(
+              Math.abs(knee.x - hip.x),
+              `knee ${side} out sideways at ${speed} m/s, slope ${slope}, frame ${i}`,
+            ).toBeLessThan(0.16);
+          }
+        }
+      }
 });

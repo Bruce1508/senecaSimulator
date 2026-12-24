@@ -84,8 +84,8 @@ const SQUAT = 0.37;
 const SIT_BACK = 0.1;
 const STOOP = 0.62;
 /** Crossing an obstacle on one hand, the body comes down to it by this and leans over it by this. */
-const VAULT_DROP = 0.2;
-const VAULT_LEAN = 0.35;
+const VAULT_DROP = 0.17;
+const VAULT_LEAN = 0.42;
 const VAULT_ROLL = 0.32;
 /** Lower than this an obstacle is stepped onto without the hands, metres. */
 const HANDS_FROM_M = 0.62;
@@ -103,6 +103,8 @@ const STRIKE_S = 0.09;
 const SHOULDER_DROP = 0.15;
 /** The heel behind the ankle. */
 const HEEL = 0.05;
+/** An ankle's distance from its hip with the leg folded as far as it goes. */
+const FOLDED = 0.31;
 /** The furthest an ankle and hip turn a foot from the body's heading, radians. */
 const TWIST = 0.5;
 /** The furthest a foot rolls onto its ball, radians. */
@@ -1045,10 +1047,18 @@ export class Animator {
     const l1 = restKnee.distanceTo(restHip);
     const l2 = restAnkle.distanceTo(restKnee);
     const reach = ankle.clone().sub(hip);
+    // A heel comes no closer to its hip than a folded leg lets it: it hangs lower instead.
+    const across = Math.hypot(reach.x, reach.z);
+    if (across < FOLDED) reach.y = Math.min(reach.y, -Math.sqrt(FOLDED ** 2 - across ** 2));
     const d = clamp(reach.length(), 0.05, (l1 + l2) * 0.9995);
     const dir = reach.normalize();
-    const forward = new Vector3(sign(side) * 0.08, 0, 1).applyQuaternion(hipsQ);
-    const pole = forward.addScaledVector(dir, -forward.dot(dir)).normalize();
+    // The knee points ahead under a hanging leg, and turns with the leg: projected across it instead, a heel drawn up
+    // level behind the hip would leave no way ahead, and the knee would swing out sideways.
+    const hang = new Vector3(0, -1, 0).applyQuaternion(hipsQ);
+    const pole = new Vector3(sign(side) * 0.08, 0, 1)
+      .normalize()
+      .applyQuaternion(hipsQ)
+      .applyQuaternion(new Quaternion().setFromUnitVectors(hang, dir));
     const a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
     const knee = hip
       .clone()

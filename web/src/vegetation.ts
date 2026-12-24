@@ -103,6 +103,8 @@ export function shares(reach: Reach, height: number, distance: number) {
 interface Shared {
   readonly uTime: { value: number };
   readonly uWind: { value: number };
+  /** The player drawn in third person, in the camera's frame; w is 0 when there is none to keep in sight. */
+  readonly uShown: { value: Vector4 };
 }
 
 const PARS = /* glsl */ `
@@ -162,6 +164,7 @@ const COVERAGE = /* glsl */ `
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
+uniform vec4 uShown;
 varying vec4 vPlant;
 varying vec3 vWash;
 varying float vGreen;
@@ -191,6 +194,15 @@ const DISSOLVE = /* glsl */ `
   if (vGrain < vKeep.x || vGrain >= vKeep.y) discard;
   // Leaves right before the eye would cover the view.
   if (vPlant.z > 0.01 && vGrain > smoothstep(0.5, 1.1, vViewPosition.z)) discard;
+#ifndef FIELD
+  // Nor may a crown hide the player from a camera behind it: it opens around the line of sight.
+  if (uShown.w > 0.0) {
+    float along = dot(-vViewPosition, uShown.xyz) / dot(uShown.xyz, uShown.xyz);
+    vec3 aside = -vViewPosition - along * uShown.xyz;
+    float opening = length(aside * vec3(1.2, 0.85, 1.0)) / mix(0.7, 1.3, min(along, 1.0));
+    if (along < 1.0 + 0.4 / length(uShown.xyz) && (vPlant.z > 0.01 ? vGrain >= smoothstep(0.7, 1.25, opening) : opening < 0.8)) discard;
+  }
+#endif
 `;
 /** A far tree's picture takes over in patches the size of a spray of leaves. */
 const FAR_DISSOLVE = /* glsl */ `
@@ -821,8 +833,8 @@ export interface Vegetation {
   readonly group: Group;
   /** Whether the plants move, so a still view must be drawn again. */
   readonly moves: boolean;
-  /** Chooses what is drawn around the eye; `time` in seconds moves the wind. */
-  update(camera: Camera, time: number): void;
+  /** Chooses what is drawn around the eye; `time` in seconds moves the wind; no crown hides `shown` from the camera. */
+  update(camera: Camera, time: number, shown?: Vector3): void;
 }
 
 /** Every model the records use, once. */
@@ -874,7 +886,11 @@ export function vegetation(
   atlas.magFilter = LinearFilter;
   atlas.anisotropy = 4;
   atlas.needsUpdate = true;
-  const shared: Shared = { uTime: { value: 0 }, uWind: { value: wind ? 1 : 0 } };
+  const shared: Shared = {
+    uTime: { value: 0 },
+    uWind: { value: wind ? 1 : 0 },
+    uShown: { value: new Vector4() },
+  };
   const group = new Group();
   group.name = "vegetation";
   const updates: ((eye: Vector3) => void)[] = [];
@@ -1051,10 +1067,12 @@ export function vegetation(
   return {
     group,
     moves: wind && group.children.length > 0,
-    update(camera, time) {
+    update(camera, time, shown) {
       camera.updateMatrixWorld();
       eye.setFromMatrixPosition(camera.matrixWorld);
       shared.uTime.value = time;
+      if (shown === undefined) shared.uShown.value.w = 0;
+      else shared.uShown.value.set(...shown.toArray(), 1).applyMatrix4(camera.matrixWorldInverse);
       for (const update of updates) update(eye);
     },
   };

@@ -118,6 +118,12 @@ function view(
   const drawnFrom = new Matrix4();
   /** Seconds the plants have moved in the wind. */
   let time = 0;
+  /** The middle of the figure's body. */
+  const middle = () => {
+    const at = figure?.avatar.group.position.clone() ?? new Vector3();
+    at.y += manifest.agent.height_m / 2;
+    return at;
+  };
   /** Renders a frame with the shadow box on what the view shows: ahead of the walker, or around the orbit target. */
   const draw = () => {
     if (walk === undefined) follow(controls.target);
@@ -132,9 +138,10 @@ function view(
       if (creator?.open || sight.showsAvatar) camera.layers.enable(AVATAR_LAYER);
       else camera.layers.disable(AVATAR_LAYER);
       // Out of walk mode too: its map keeps the last shadow drawn into it.
-      shadeAvatar(group.position.clone().setY(group.position.y + manifest.agent.height_m / 2));
+      shadeAvatar(middle());
     }
-    plants.update(camera, time);
+    const shown = walk !== undefined && !creator?.open && sight.showsAvatar;
+    plants.update(camera, time, shown ? middle() : undefined);
     renderer.render(scene, camera);
     drawnFrom.copy(camera.matrixWorld);
   };
