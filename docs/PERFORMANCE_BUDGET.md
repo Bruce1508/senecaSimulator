@@ -232,6 +232,20 @@ Measured 2026-12-24 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the 
 
 **Building the character**, also measured before that rework: it appears 5.8 to 5.9 s after the page opens, about 5.1 s after the walk is playable (three loads of the production build from localhost), in a worker; the visitor walks meanwhile without a body.
 
+### Movement (Phase 5, D-37 to D-39)
+Measured 2026-12-24 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the reference M1**, Chromium 161 headless with ANGLE Metal, 1440×900 at DPR 2, world `416c61115416842b`, on mains power. "Main" is `520a063`. Command: `cd web && npm run perf`, the two builds in turn, then Phase 5 with the review's fixes; `web/perf_report.json` is that last run. Each run is three replays and the south-wall stop; the worst counts.
+
+| | Phase 5, first | Main, first | Main, second | Phase 5, second | Main, last | Phase 5, reviewed | Budget |
+|---|---|---|---|---|---|---|---|
+| Frame p95, ms | **50.00** | **33.34** | 16.67 | 16.67 | 16.67 | 16.67 | 16.7 |
+| Frame p99, ms | **116.67** | **83.33** | 16.67 | 16.67 | 16.67 | 16.67 | 25 |
+| Step p95, ms | 0.42 | 0.38 | 0.37 | 0.42 | 0.38 | 0.44 | 1 |
+| Step max, ms | 1.98 | 1.14 | 1.51 | 1.78 | 1.37 | 1.65 | none |
+
+**The first run of each build missed the frame budget**, both in their first replay and stop, with other programs running (load average 10 to 20) and the battery at 5 %; the later runs of both met it. Two more runs of Phase 5 failed and are left out because the lid was closed during them: the system log has the Mac asleep from 14:54:55 to 15:10:33 and from 15:15:59 to 15:22:30, and the replay timed out. No difference in frame time between the builds shows above that noise. GPU p50 on the route was 4.4 to 5.4 ms, main's 4.3 to 5.2 ms, in the last pair, and 4.4 to 5.4 ms with the fixes.
+
+Draw calls (99), shadow calls (33), GPU memory (262,728,465 B) and world bytes are main's; triangles are 984,033 (main 984,065); the heap was at most 123 MB in both; JS is 404,150 B gzipped, 4,478 B more. The second BVH (`World.seen`) shows in neither the heap nor the frame time.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.

@@ -58,3 +58,41 @@ test("Space jumps on the next step only, once per press however long it is held"
   input.key("Space", true);
   expect(input.sample().jump).toBe(true);
 });
+
+test("a held Space says so on every step, for the height of the jump", () => {
+  const input = new Input();
+  input.key("Space", true);
+  expect(input.sample()).toMatchObject({ jump: true, hold: true });
+  expect(input.sample().hold).toBe(true);
+  input.key("Space", false);
+  expect(input.sample().hold).toBeUndefined();
+});
+
+test("R changes between a walk and a jog, once per press, and losing the mouse keeps it", () => {
+  const input = new Input();
+  input.key("KeyR", true);
+  input.key("KeyR", true);
+  expect(input.sample().jog).toBe(true);
+  input.clear();
+  expect(input.sample().jog).toBe(true);
+  input.key("KeyR", true);
+  expect(input.sample().jog).toBeUndefined();
+});
+
+test("X crouches and stands up again; a jump and a run stand up too", () => {
+  const input = new Input();
+  const tap = (code: string) => {
+    input.key(code, true);
+    input.key(code, false);
+  };
+  tap("KeyX");
+  expect(input.sample().crouch).toBe(true);
+  tap("KeyX");
+  expect(input.sample().crouch).toBeUndefined();
+  for (const code of ["Space", "ShiftLeft"]) {
+    tap("KeyX");
+    expect(input.sample().crouch).toBe(true);
+    tap(code);
+    expect(input.sample().crouch).toBeUndefined();
+  }
+});

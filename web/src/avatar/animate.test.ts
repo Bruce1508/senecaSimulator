@@ -1,9 +1,20 @@
 import { Group, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { GRAVITY_MPS2, JUMP_MPS, RUN_MPS, WALK_MPS } from "../sim";
+import {
+  CROUCH_MPS,
+  CROUCHED,
+  GRAVITY_MPS2,
+  JOG_MPS,
+  JUMP_MPS,
+  RUN_MPS,
+  type State,
+  step,
+  WALK_MPS,
+} from "../sim";
+import { box, feetOf, level, standing, syntheticWorld } from "../testworld";
 import { Animator, type Footing } from "./animate";
 import { DEFAULT } from "./appearance";
-import { BALL_AHEAD, body, proportions } from "./body";
+import { BALL_AHEAD, type BoneName, body, proportions } from "./body";
 import { rig } from "./build";
 
 const DT = 1 / 60;
@@ -423,5 +434,168 @@ it("points its toes in a running jump whatever the stride: a heel just landed mu
       const toes = r.bones.get(`toes${side}`)?.getWorldPosition(new Vector3()).y ?? 0;
       expect(heel - toes, `jump at ${jump}: the toes of ${side} are up`).toBeGreaterThan(0.078);
     }
+  }
+});
+
+/** Runs or walks the player at a wall `high` and `deep`, presses jump, and hands every frame of it to `look`. */
+function cross(
+  input: { run: boolean; z: number; speed: number; presses: number },
+  high: number,
+  deep: number,
+  look: (r: ReturnType<typeof rig>, s: State, frame: number) => void,
+): State[] {
+  const world = syntheticWorld(level(0, -50, 50, -50, 50), box([-5, 0, -1 - deep], [5, high, -1]));
+  const { animator, rig: r } = walker((_, z) => (z <= -1 && z >= -1 - deep ? high : 0));
+  let state: State = { ...standing([0, 0, input.z]), vz: -input.speed };
+  const states: State[] = [];
+  const keys = { forward: 1, right: 0, run: input.run, yaw: 0, pitch: 0 };
+  for (let i = 0; i < 110; i++) {
+    const press = i === input.presses;
+    state = step(state, { ...keys, forward: i < 70 ? 1 : 0, jump: press, hold: press }, DT, world);
+    states.push(state);
+    animator.update(
+      {
+        feet: new Vector3(...feetOf(state)),
+        yaw: 0,
+        pitch: 0,
+        grounded: state.grounded,
+        crouch: (1 - state.height) / (1 - CROUCHED),
+        traverse: state.traverse,
+      },
+      DT,
+    );
+    r.root.updateWorldMatrix(true, true);
+    look(r, state, i);
+  }
+  return states;
+}
+
+describe.each([
+  ["vault", { run: true, z: 4, speed: RUN_MPS, presses: 26 }, 0.92, 0.12],
+  ["vault", { run: true, z: 4, speed: RUN_MPS, presses: 26 }, 0.6, 0.5],
+  ["climb", { run: false, z: -0.4, speed: 0, presses: 3 }, 1.1, 2],
+  ["climb", { run: false, z: 0.5, speed: WALK_MPS, presses: 20 }, 0.47, 2],
+] as const)("a %s (%o) over %f m", (kind, input, high, deep) => {
+  it("takes no foot, knee or hand through the obstacle, and jolts nothing", () => {
+    const at = new Vector3();
+    const was = new Map<string, Vector3>();
+    let through = 0;
+    let where = "";
+    let fastest = 0;
+    let jolt = 0;
+    let rate: number | undefined;
+    const states = cross(input, high, deep, (r, s, i) => {
+      for (const name of ["footL", "footR", "toesL", "toesR", "shinL", "shinR", "handL", "handR"]) {
+        r.bones.get(name as BoneName)?.getWorldPosition(at);
+        const inside = Math.min(high - at.y, -1 - at.z, at.z + 1 + deep);
+        if (inside > through) [through, where] = [inside, `${name} at frame ${i}`];
+        const from = was.get(name);
+        if (from !== undefined && s.traverse !== undefined)
+          fastest = Math.max(fastest, from.distanceTo(at) / DT);
+        was.set(name, at.clone());
+      }
+      r.bones.get("hips")?.getWorldPosition(at);
+      const hips = was.get("hips");
+      const now = hips === undefined ? 0 : at.y - hips.y;
+      if (rate !== undefined && i > 1 && !s.grounded) jolt = Math.max(jolt, Math.abs(now - rate));
+      rate = now;
+      was.set("hips", at.clone());
+    });
+    expect(states.some((s) => s.traverse?.kind === kind)).toBe(true);
+    expect(through, `inside the obstacle: ${where}`).toBeLessThan(0.05);
+    expect(fastest, "a limb snapped from one place to another, m/s").toBeLessThan(16);
+    expect(jolt, "the hips changed speed at once, metres a frame").toBeLessThan(0.05);
+  });
+
+  it("bears on the obstacle with a hand, or steps over one too low to need it", () => {
+    const at = new Vector3();
+    let nearest = Number.POSITIVE_INFINITY;
+    cross(input, high, deep, (r, s) => {
+      const over = s.traverse;
+      if (over === undefined) return;
+      for (const name of ["handL", "handR"] as const) {
+        r.bones.get(name)?.getWorldPosition(at);
+        nearest = Math.min(nearest, Math.hypot(at.y - high, at.z - over.grip[2]));
+      }
+    });
+    if (high > 0.62) expect(nearest).toBeLessThan(0.13);
+    else expect(nearest).toBeGreaterThan(0.13);
+  });
+});
+
+it("keeps its feet planted through a crouched walk, with the hips well under a standing walk's", () => {
+  const { animator, rig: r } = walker();
+  const [hip, was] = [new Vector3(), [undefined, undefined] as (Vector3 | undefined)[]];
+  let [highest, slide] = [0, 0];
+  for (let i = 0; i < 180; i++) {
+    const feet = new Vector3(0, 0, -CROUCH_MPS * i * DT);
+    animator.update({ feet, yaw: 0, pitch: 0, grounded: true, crouch: 1 }, DT);
+    r.root.updateWorldMatrix(true, true);
+    r.bones.get("hips")?.getWorldPosition(hip);
+    if (i > 30) highest = Math.max(highest, hip.y);
+    animator.feet.forEach((f, k) => {
+      const p = was[k];
+      if (f.down && p !== undefined) slide = Math.max(slide, f.ankle.distanceTo(p));
+      was[k] = f.down ? (p ?? f.ankle.clone()) : undefined;
+    });
+  }
+  expect(highest).toBeLessThan(0.68);
+  expect(slide).toBeLessThan(1e-6);
+});
+
+it("keeps its knees ahead of its hips' sides however steep the stairs it runs up or down", () => {
+  const [hip, knee, ankle, chest] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  for (const speed of [WALK_MPS, JOG_MPS, RUN_MPS])
+    for (const slope of [0.45, 0.6, -0.45, -0.6])
+      for (const start of [0, 0.1, 0.2, 0.3]) {
+        const stair = (z: number) => Math.ceil((-z - 3 - start) / 0.3) * 0.3 * slope;
+        const ground = (_: number, z: number) => (z > -3 - start ? 0 : stair(z));
+        const { animator, rig: r } = walker(ground);
+        for (let i = 0; i < 100; i++) {
+          const feet = new Vector3(0, 0, -speed * i * DT);
+          feet.y = ground(0, feet.z);
+          animator.update({ feet, yaw: 0, pitch: 0, grounded: true }, DT);
+          r.root.updateWorldMatrix(true, true);
+          r.bones.get("chest")?.getWorldPosition(chest);
+          for (const side of ["L", "R"] as const) {
+            r.bones.get(`thigh${side}`)?.getWorldPosition(hip);
+            r.bones.get(`shin${side}`)?.getWorldPosition(knee);
+            r.bones.get(`foot${side}`)?.getWorldPosition(ankle);
+            expect(
+              Math.abs(knee.x - hip.x),
+              `knee ${side} out sideways at ${speed} m/s, slope ${slope}, frame ${i}`,
+            ).toBeLessThan(0.16);
+          }
+        }
+      }
+});
+
+it("lets go of the obstacle without a flick when a vault is cut short", () => {
+  const run = { run: true, z: 4, speed: RUN_MPS, presses: 26 };
+  const states = cross(run, 0.92, 0.12, () => {});
+  const over = states.filter((s) => s.traverse !== undefined);
+  for (let cut = 2; cut < over.length; cut++) {
+    const { animator, rig: r } = walker((_, z) => (z <= -1 && z >= -1.12 ? 0.92 : 0));
+    const was = { handL: new Vector3(), handR: new Vector3() };
+    const show = (s: State, traverse: State["traverse"]) => {
+      animator.update(
+        { feet: new Vector3(...feetOf(s)), yaw: 0, pitch: 0, grounded: false, crouch: 0, traverse },
+        DT,
+      );
+      r.root.updateWorldMatrix(true, true);
+      return (["handL", "handR"] as const).map((name) => {
+        const at = r.bones.get(name)?.getWorldPosition(new Vector3()) ?? new Vector3();
+        const moved = at.distanceTo(was[name]);
+        was[name].copy(at);
+        return moved;
+      });
+    };
+    for (const s of over.slice(0, cut)) show(s, s.traverse);
+    const last = over[cut - 1] as State;
+    for (let i = 0; i < 10; i++)
+      expect(
+        Math.max(...show(last, undefined)),
+        `a hand's way in frame ${i} after step ${cut} of the vault, the last`,
+      ).toBeLessThan(0.15);
   }
 });

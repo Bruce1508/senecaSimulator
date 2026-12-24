@@ -146,3 +146,79 @@ test("a wall close behind the player leaves their head in the view, or hides it"
     expect(Math.abs(head.y)).toBeLessThan(0.75);
   }
 });
+
+test("running past a post does not throw the view in, but the camera does not stay in one", () => {
+  const post = (z: number) =>
+    scene(FLOOR, [
+      [0.38, 1.5, z],
+      [0.25, 3, 0.25],
+    ]);
+  const sight = new PlayerCamera(true);
+  const camera = settle(sight, open);
+  const view = { eye: EYE, yaw: 0, pitch: 0 };
+  let was = camera.position.z;
+  // The post goes by at a run, from beside the player to behind the camera.
+  for (let z = 0.8; z < 6; z += 8 * DT) {
+    sight.update(camera, view, post(z), DT);
+    expect(Math.abs(camera.position.z - was), `with the post ${z.toFixed(1)} m back`).toBeLessThan(
+      0.15,
+    );
+    was = camera.position.z;
+  }
+  const inside = post(settle(new PlayerCamera(true), open).position.z);
+  const { position } = settle(sight, inside);
+  expect(inside.closestPointToPoint(position)?.distance).toBeGreaterThan(0.12);
+});
+
+test("a wall beside the player stays between them and what is behind it, however slightly the view turns into it", () => {
+  for (const x of [0.3, 0.5, 0.8])
+    for (const beside of [-1, 1]) {
+      const wall = scene(FLOOR, [
+        [beside * (x + 0.05), 1.5, 0],
+        [0.1, 3, 60],
+      ]);
+      for (let turn = 0; turn < 0.6; turn += 0.01) {
+        const { position } = settle(new PlayerCamera(true), wall, { yaw: beside * turn, pitch: 0 });
+        expect(
+          beside * position.x,
+          `a wall ${x} m to the side, the view turned ${turn.toFixed(2)} rad into it`,
+        ).toBeLessThan(x - 0.12);
+      }
+      const sight = new PlayerCamera(true);
+      const camera = settle(sight, wall);
+      for (let turn = 0; turn < 0.6; turn += 0.01) {
+        sight.update(camera, { eye: EYE, yaw: beside * turn, pitch: 0 }, wall, DT);
+        expect(beside * camera.position.x, "while turning into it").toBeLessThan(x - 0.12);
+      }
+    }
+}, 30_000);
+
+test("a wall that ends behind the player, or is lower than their eye, is no post: the camera stays on their side", () => {
+  const walls = [
+    ...[0.31, 0.45, 0.7].flatMap((x) => [
+      { x, start: 0.3, high: 3, pitch: 0 },
+      { x: -x, start: 0.3, high: 3, pitch: 0 },
+      { x: -x, start: 1.5, high: 3, pitch: 0 },
+    ]),
+    ...[-1, 1].map((beside) => ({ x: beside * 0.31, start: -15, high: 1.5, pitch: 0.4 })),
+  ];
+  for (const { x, start, high, pitch } of walls) {
+    const wall = scene(FLOOR, [
+      [x + Math.sign(x) * 0.05, high / 2, start + 15],
+      [0.1, high, 30],
+    ]);
+    // Turned further, the camera looks round the wall's end from over the shoulder, as it does without the post rule.
+    for (let turn = 0; turn < 0.46; turn += 0.02) {
+      const { position } = settle(new PlayerCamera(true), wall, {
+        yaw: Math.sign(x) * turn,
+        pitch,
+      });
+      const to = position.clone().sub(EYE);
+      const reach = to.length();
+      expect(
+        wall.raycastFirst(new Ray(EYE, to.normalize()), DoubleSide, 0, reach),
+        `a ${high} m wall from ${start} m behind, ${x} m aside, the view turned ${turn.toFixed(2)} rad`,
+      ).toBeNull();
+    }
+  }
+}, 30_000);

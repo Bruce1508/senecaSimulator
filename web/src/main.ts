@@ -16,6 +16,7 @@ import { type Avatar, createAvatar, workerBuilder } from "./avatar/build";
 import { Creator } from "./avatar/creator";
 import { Figure } from "./avatar/figure";
 import { PlayerCamera } from "./camera";
+import { groundCos, type SimWorld } from "./capsule";
 import type { Vec3 } from "./contracts";
 import { environment } from "./environment";
 import { byId, hud } from "./hud";
@@ -32,7 +33,7 @@ import {
   shadowPassCalls,
 } from "./perf";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
-import { groundCos, type InputFrame, interpolate, type SimWorld, type State } from "./sim";
+import { atRest, CROUCHED, type InputFrame, interpolate, type State } from "./sim";
 import { AVATAR_LAYER, NEAR_BOX_M } from "./sun";
 import { loadWorld, type World } from "./world";
 
@@ -58,7 +59,7 @@ document.body.dataset.state = "loading";
  * person (V or the wheel switches), and dressed in the creator (C), which pauses the steps while it is open.
  */
 function view(
-  { manifest, render, collider, plants: records }: World,
+  { manifest, render, collider, seen, plants: records }: World,
   recording: readonly InputFrame[] | undefined,
   avatar: Avatar | Promise<Avatar> | undefined,
 ): number {
@@ -117,6 +118,12 @@ function view(
   const drawnFrom = new Matrix4();
   /** Seconds the plants have moved in the wind. */
   let time = 0;
+  /** The middle of the figure's body. */
+  const middle = () => {
+    const at = figure?.avatar.group.position.clone() ?? new Vector3();
+    at.y += manifest.agent.height_m / 2;
+    return at;
+  };
   /** Renders a frame with the shadow box on what the view shows: ahead of the walker, or around the orbit target. */
   const draw = () => {
     if (walk === undefined) follow(controls.target);
@@ -131,9 +138,10 @@ function view(
       if (creator?.open || sight.showsAvatar) camera.layers.enable(AVATAR_LAYER);
       else camera.layers.disable(AVATAR_LAYER);
       // Out of walk mode too: its map keeps the last shadow drawn into it.
-      shadeAvatar(group.position.clone().setY(group.position.y + manifest.agent.height_m / 2));
+      shadeAvatar(middle());
     }
-    plants.update(camera, time);
+    const shown = walk !== undefined && !creator?.open && sight.showsAvatar;
+    plants.update(camera, time, shown ? middle() : undefined);
     renderer.render(scene, camera);
     drawnFrom.copy(camera.matrixWorld);
   };
@@ -171,7 +179,7 @@ function view(
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     raycaster.setFromCamera(ndc, camera);
-    const hit = collider.raycastFirst(raycaster.ray, DoubleSide);
+    const hit = seen.raycastFirst(raycaster.ray, DoubleSide);
     const normal = hit?.face?.normal.clone();
     if (hit === null || normal === undefined) return undefined;
     if (normal.dot(raycaster.ray.direction) > 0) normal.negate();
@@ -182,11 +190,15 @@ function view(
     yaw: state.yaw,
     pitch: state.pitch,
     grounded: state.grounded,
+    crouch: (1 - state.height) / (1 - CROUCHED),
+    traverse: state.traverse,
   });
   /** Puts the camera, and the avatar, where `state` is, `elapsed` seconds after the last frame. */
   const pose = (state: State, elapsed = 0) => {
     const { yaw, pitch } = state;
-    sight.update(camera, { eye: new Vector3(...state.position), yaw, pitch }, collider, elapsed);
+    const eye = new Vector3(...state.position);
+    eye.y += state.lag - (1 - state.height) * manifest.agent.height_m;
+    sight.update(camera, { eye, yaw, pitch }, seen, elapsed);
     figure?.follow(motion(state), elapsed);
   };
   const enterWalk = (state: State) => {
@@ -240,7 +252,7 @@ function view(
     if (at === undefined) return;
     const { y: yaw } = new Euler().setFromQuaternion(camera.quaternion, "YXZ");
     const eye = at.y + manifest.agent.eye_height_m;
-    enterWalk({ position: [at.x, eye, at.z], yaw, pitch: 0, vy: 0, grounded: false });
+    enterWalk(atRest([at.x, eye, at.z], yaw));
     lock();
   });
   document.addEventListener("pointerlockchange", () => {
@@ -268,8 +280,7 @@ function view(
       const at = left === undefined ? groundAt(clientWidth / 2, clientHeight / 2) : undefined;
       const eye = manifest.agent.eye_height_m;
       if (left !== undefined) enterWalk(left.player);
-      else if (at !== undefined)
-        enterWalk({ position: [at.x, at.y + eye, at.z], yaw: 0, pitch: 0, vy: 0, grounded: true });
+      else if (at !== undefined) enterWalk(atRest([at.x, at.y + eye, at.z], 0, 0, true));
       else return;
     }
     if (walk === undefined) return;
@@ -387,7 +398,7 @@ function view(
     if (walk === undefined || document.body.dataset.route === "done") return;
     if (creator?.open) {
       time += elapsed;
-      creator.frame(camera, collider, manifest.agent.height_m, elapsed);
+      creator.frame(camera, seen, manifest.agent.height_m, elapsed);
       return draw();
     }
     let alpha = 0;
