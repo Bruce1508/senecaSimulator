@@ -45,33 +45,40 @@ export function inlineBuilder(): Builder {
   return (look) => pieces(look, cache);
 }
 
-/** A builder that meshes in a worker; replies are matched to their requests by id. */
+/**
+ * A builder that meshes in a worker, one look at a time. Looks asked for meanwhile are not queued: only the latest is
+ * made next, and those it overtook settle with it.
+ */
 export function workerBuilder(): Builder & { dispose(): void } {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  const waiting = new Map<
-    number,
-    { resolve: (p: readonly Piece[]) => void; reject: (e: Error) => void }
-  >();
-  let next = 0;
+  type Job = PromiseWithResolvers<readonly Piece[]> & { look: Appearance };
+  let making: Job | undefined;
+  let next: Job | undefined;
   let broken: Error | undefined;
+  const start = () => {
+    making = next;
+    next = undefined;
+    if (making !== undefined) worker.postMessage({ look: making.look } satisfies BuildRequest);
+  };
   worker.onmessage = ({ data }: MessageEvent<BuildReply>) => {
-    const w = waiting.get(data.id);
-    waiting.delete(data.id);
-    if ("error" in data) w?.reject(new Error(data.error));
-    else w?.resolve(data.pieces);
+    if ("error" in data) making?.reject(new Error(data.error));
+    else making?.resolve(data.pieces);
+    start();
   };
   worker.onerror = (event) => {
     broken = new Error(event.message || "its worker did not load");
-    for (const w of waiting.values()) w.reject(broken);
-    waiting.clear();
+    making?.reject(broken);
+    next?.reject(broken);
+    making = next = undefined;
   };
-  const build = (look: Appearance) =>
-    new Promise<readonly Piece[]>((resolve, reject) => {
-      if (broken !== undefined) return reject(broken);
-      const id = next++;
-      waiting.set(id, { resolve, reject });
-      worker.postMessage({ id, look } satisfies BuildRequest);
-    });
+  const build = (look: Appearance): Promise<readonly Piece[]> => {
+    if (broken !== undefined) return Promise.reject(broken);
+    if (next === undefined) next = { ...Promise.withResolvers<readonly Piece[]>(), look };
+    else next.look = look;
+    const { promise } = next;
+    if (making === undefined) start();
+    return promise;
+  };
   return Object.assign(build, { dispose: () => worker.terminate() });
 }
 
