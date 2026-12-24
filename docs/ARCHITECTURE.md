@@ -43,17 +43,22 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 
 ## 6. First-person controller
 - A custom capsule: radius 0.30 m, height 1.75 m, eye 1.62 m (from `agent.json`).
-- Walk 2.0 m/s, run 8.0 m/s, gravity 9.81 m/s².
-- Speeds apply at once, with no acceleration or friction; the constants live in `web/src/sim.ts`. Fall speed is capped at 55 m/s.
+- Walk 2.0, jog 4.5, run 8.0 and crouch 1.2 m/s; gravity 9.81 m/s²; fall speed capped at 55 m/s. The constants live in `web/src/sim.ts` and `web/src/traverse.ts` (D-37, D-38).
+- **Momentum.** The horizontal velocity closes on the wanted one by a steady part plus a share of what is missing. It moves on the step a key goes down, walks within 0.2 s, runs within 0.6 s, and stops from a run within 0.35 s and 1.1 m. The velocity kept is the one the world allowed, so none builds up against a wall. A climb costs up to 55 % of the pace per metre risen per metre forward, a descent 20 %.
+- **Jump.** Take-off at 3.4 m/s: held to the top the feet rise 0.59 m, a tap gives about half. A press up to 0.12 s before landing or 0.1 s after walking off an edge still counts. In the air the player can lean (5 m/s²), not turn about, and not jump again. Landing faster than 6 m/s staggers for up to 0.5 s.
+- **Crouch.** The capsule shrinks to 0.64 of its height from the top; it stands up only where the full capsule fits.
+- **Vault and climb.** A jump pressed in front of an obstacle whose top is 0.36–1.30 m over the feet looks for a way over in the collision mesh: a face turned at most 50° away, a top, room for the capsule above it, and ground behind (vault: at most 0.95 m deep and 1.15 m high, a drop of at most 1.6 m) or on it (climb: at least 0.35 m to stand on). The way over goes through the same `move` as walking, so it cannot pass through anything, and it stops if something is in the way. Without a way over it is a plain jump. In the runtime collider the construction fence reaches from the bottom to the top of the world, so no climb or roof leads over it.
+- **Controls.** WASD or arrows walk, Shift runs, R switches between walking and jogging, Space jumps, vaults or climbs, X switches the crouch, V or the wheel changes the view, C opens the creator, Escape returns to orbit.
 - Mouse look via Pointer Lock. Escape pauses.
 - No physics engine. The reference studied in research shipped without one, and three-mesh-bvh `shapecast` already gives capsule–triangle contacts. Revisit only if rigid-body props become a requirement ([DECISIONS.md](DECISIONS.md) D-04).
 
 ### Avatar and third person (D-35, D-36)
-- `sim.ts` stays the only owner of movement. `Space` sets `jump` on an input frame, and `step` lifts a grounded player at 3.0 m/s; recordings without the field replay as before.
+- `sim.ts` stays the only owner of movement. `jump`, `hold`, `jog` and `crouch` are optional fields of an input frame, so a recording without them is still valid.
+- `State.lag` is what a stair or kerb moved the feet by in one step; it wears off in tenths of a second and only the drawn eye uses it.
 - `web/src/avatar/`: `appearance.ts` (the catalogue of choices, its code and storage), `sdf.ts` (fields and meshing), `body.ts`, `head.ts` (the baked head in `contracts/avatar/head.json`, from `pipeline/avatar_head.py`, fitted to the sculpted body), `wardrobe.ts`, `paint.ts` (what is sculpted, worn and drawn), `pieces.ts` (meshes, colours, weights), `worker.ts` and `build.ts` (from an appearance to a skinned mesh), `animate.ts` (motion from feet, yaw and `grounded`), `figure.ts` (the avatar in the world), `creator.ts` (the panel). Nothing in it writes to the simulation.
-- `web/src/camera.ts` places the view: at the eye, or over the shoulder with every ray against `collision.glb`.
+- `web/src/camera.ts` places the view: at the eye, or over the shoulder with every ray against `collision.glb`. What is no wider than a post does not pull it in, but it does not stay inside one. Tree crowns do not collide, so the plant shader opens them around the line from the camera to the player.
 - The world is playable before the avatar is built. If the build fails the page says so and stays in first person. `?replay=` without `?perf`, and `?stop=`, draw no avatar; `?perf&replay=` waits for it. `?view=first` starts in first person.
-- Another player would be a `Motion` (feet, yaw, pitch, grounded) and an appearance code. Neither is sent anywhere now.
+- Another player would be a `Motion` (feet, yaw, pitch, grounded, crouch, the vault or climb under way) and an appearance code. Neither is sent anywhere now.
 
 ## 7. Collision, slopes, stairs, passages, fences
 - **Collision mesh.** A separate, merged, simplified GLB: terrain, building prisms, fence walls and passage roofs. Nothing decorative collides.
