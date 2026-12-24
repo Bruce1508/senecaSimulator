@@ -33,7 +33,7 @@ import {
   shadowPassCalls,
 } from "./perf";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
-import { atRest, type InputFrame, interpolate, type State } from "./sim";
+import { atRest, CROUCHED, type InputFrame, interpolate, type State } from "./sim";
 import { AVATAR_LAYER, NEAR_BOX_M } from "./sun";
 import { loadWorld, type World } from "./world";
 
@@ -183,11 +183,15 @@ function view(
     yaw: state.yaw,
     pitch: state.pitch,
     grounded: state.grounded,
+    crouch: (1 - state.height) / (1 - CROUCHED),
+    traverse: state.traverse,
   });
   /** Puts the camera, and the avatar, where `state` is, `elapsed` seconds after the last frame. */
   const pose = (state: State, elapsed = 0) => {
     const { yaw, pitch } = state;
-    sight.update(camera, { eye: new Vector3(...state.position), yaw, pitch }, collider, elapsed);
+    const eye = new Vector3(...state.position);
+    eye.y += state.lag - (1 - state.height) * manifest.agent.height_m;
+    sight.update(camera, { eye, yaw, pitch }, collider, elapsed);
     figure?.follow(motion(state), elapsed);
   };
   const enterWalk = (state: State) => {

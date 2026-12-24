@@ -45,6 +45,11 @@ export interface State {
   readonly recover: number;
   /** The share of the full height the player has now: 1 standing, CROUCHED crouching. */
   readonly height: number;
+  /**
+   * How far the player is drawn over (+) or under (−) their feet, metres: a stair or kerb moves the feet in one step,
+   * and what it moved them by wears off here over the next tenths of a second.
+   */
+  readonly lag: number;
   /** The vault or climb the player is in the middle of. */
   readonly traverse?: Traverse;
 }
@@ -65,6 +70,7 @@ export const atRest = (position: Vec3, yaw = 0, pitch = 0, grounded = false): St
   wanted: 0,
   recover: 0,
   height: 1,
+  lag: 0,
 });
 
 /** Speeds and gravity, docs/ARCHITECTURE.md §6. */
@@ -75,6 +81,8 @@ export const CROUCH_MPS = 1.2;
 /** The share of the player's height a crouch leaves: 1.12 m of 1.75, and a crouch and a rise take 0.12 s. */
 export const CROUCHED = 0.64;
 const CROUCH_PER_S = 3;
+/** How fast a stair's lag wears off: by half in 0.05 s. */
+const LAG_PER_S = 13;
 export const GRAVITY_MPS2 = 9.81;
 /** Take-off speed of a jump: held to the top the feet rise 0.59 m. */
 export const JUMP_MPS = 3.4;
@@ -205,6 +213,10 @@ export function step(state: State, input: InputFrame, dt: number, full: SimWorld
     }
   }
   const risen = next.feet.y - feet.y;
+  // Straightening up in the air reaches down with the legs: the head stays on its way.
+  const longer = (height - state.height) * tall;
+  if (!state.grounded && longer > 0 && next.ground === undefined)
+    next = move(next.feet, new Vector3(0, -longer, 0), world);
   // Wedged between slopes too steep to stand on, a falling player stands: held by both, there is nowhere to slide.
   const held = next.ground === undefined && vy < 0 && risen > 0.2 * vy * dt;
   // A slope rises faster under a running jump than the jump does at first: touching it does not end the jump.
@@ -215,6 +227,13 @@ export function step(state: State, input: InputFrame, dt: number, full: SimWorld
     vx = gone.x;
     vz = gone.z;
   }
+  // What the ground's own slope does not explain is a stair or a kerb.
+  const rise = next.ground ?? state.slope;
+  const stair =
+    grounded && state.grounded
+      ? risen - rise[0] * (next.feet.x - feet.x) - rise[1] * (next.feet.z - feet.z)
+      : 0;
+  const lag = state.lag * (1 - LAG_PER_S * dt) - stair;
   const impact = grounded && !state.grounded ? -vy : 0;
   if (grounded) vy = 0;
   // Kept, the speed of a jump under a ceiling would hold the head against it until gravity had used it up.
@@ -245,14 +264,20 @@ export function step(state: State, input: InputFrame, dt: number, full: SimWorld
         ? Math.min(MAX_STAGGER_S, (impact - HARD_MPS) * STAGGER_S_PER_MPS + 0.15)
         : Math.max(0, state.recover - dt),
     height,
+    lag,
   };
 }
 
 /** The step of a player in the middle of a vault or climb: along its path, and out of it at its end. */
 function traverse(state: State, over: Traverse, feet: Vector3, dt: number, full: SimWorld): State {
-  const { eye_height_m: eye } = full.agent;
+  const { eye_height_m: eye, height_m: tall } = full.agent;
   const next = along(over, feet, dt, full);
-  const height = Math.max(TUCKED, state.height - CROUCH_PER_S * dt);
+  // A climb straightens up as it comes over the edge, if there is room; the rest is done with the legs drawn up.
+  const straightens =
+    over.kind === "climb" && over.time > over.rise_s && fits(next.feet, tall, full);
+  const height = straightens
+    ? Math.min(1, state.height + CROUCH_PER_S * dt)
+    : Math.max(TUCKED, state.height - CROUCH_PER_S * dt);
   const { traverse: _, ...rest } = state;
   const { x, y, z } = next.feet;
   const climbed = next.over && over.kind === "climb";
@@ -268,6 +293,7 @@ function traverse(state: State, over: Traverse, feet: Vector3, dt: number, full:
     air: climbed ? 0 : state.air + dt,
     jumped: !climbed,
     height,
+    lag: state.lag * (1 - LAG_PER_S * dt),
     ...(next.over || next.blocked ? {} : { traverse: next.traverse }),
   };
 }
@@ -283,5 +309,15 @@ export function interpolate(previous: State, current: State, alpha: number): Sta
     position: [mix(px, cx, alpha), mix(py, cy, alpha), mix(pz, cz, alpha)],
     yaw: mix(previous.yaw, current.yaw, alpha),
     pitch: mix(previous.pitch, current.pitch, alpha),
+    height: mix(previous.height, current.height, alpha),
+    lag: mix(previous.lag, current.lag, alpha),
+    ...(previous.traverse !== undefined && current.traverse !== undefined
+      ? {
+          traverse: {
+            ...current.traverse,
+            time: mix(previous.traverse.time, current.traverse.time, alpha),
+          },
+        }
+      : {}),
   };
 }

@@ -20,6 +20,7 @@ export interface Traverse {
   /** The way over, as a unit (x, z), and the point of the obstacle's near edge the hands reach for. */
   readonly dir: Vec2;
   readonly grip: Vec3;
+  readonly enter_mps: number;
   readonly exit_mps: number;
 }
 
@@ -55,9 +56,19 @@ const smooth = (t: number): number => t * t * (3 - 2 * t);
 
 /** Where the feet are `time` seconds into it. */
 function placeAt(t: Traverse, time: number): Vector3 {
-  if (time >= t.rise_s) return lerp(t.edge, t.to, Math.min(1, (time - t.rise_s) / t.over_s));
+  if (time >= t.rise_s) {
+    const share = (time - t.rise_s) / t.over_s;
+    // A step that ends a vault carries on past its end at the same speed: stopping there would falter for a frame.
+    return lerp(t.edge, t.to, t.kind === "vault" ? share : Math.min(1, share));
+  }
   const share = time / t.rise_s;
-  const at = lerp(t.from, t.edge, share);
+  // Up to the edge the speed eases from the run's into the way over's (a cubic; slopes over 3 would overshoot).
+  const run = Math.hypot(t.edge[0] - t.from[0], t.edge[2] - t.from[2]);
+  const pace = Math.hypot(t.to[0] - t.edge[0], t.to[2] - t.edge[2]) / t.over_s;
+  const slope = (mps: number) => (run > 0 ? Math.min(3, (mps * t.rise_s) / run) : 1);
+  const bend = share * (1 - share);
+  const gone = smooth(share) + bend * ((1 - share) * slope(t.enter_mps) - share * slope(pace));
+  const at = lerp(t.from, t.edge, gone);
   at.y = t.from[1] + (t.edge[1] - t.from[1]) * smooth(share);
   return at;
 }
@@ -148,6 +159,7 @@ export function findTraverse(
       to: ground(end, top + (kind === "vault" ? ROOM_M : 0)),
       dir: [dir.x, dir.z],
       grip: ground(face, top),
+      enter_mps: speed,
       exit_mps: kind === "vault" ? pace : Math.min(speed, 1.5),
     };
   };

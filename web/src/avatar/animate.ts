@@ -1,6 +1,15 @@
 import { Euler, Matrix4, type Object3D, Quaternion, Vector3 } from "three";
-import { JUMP_MPS } from "../sim";
-import { BALL_AHEAD as BALL, type BoneName, SIDES, type Side, sign, smoothstep } from "./body";
+import { CROUCHED, JUMP_MPS } from "../sim";
+import type { Traverse } from "../traverse";
+import {
+  BALL_AHEAD as BALL,
+  type BoneName,
+  REFERENCE_HEIGHT_M,
+  SIDES,
+  type Side,
+  sign,
+  smoothstep,
+} from "./body";
 import type { Rig } from "./build";
 
 /** The walkable ground under a point, world frame. */
@@ -21,6 +30,10 @@ export interface Motion {
   readonly yaw: number;
   readonly pitch: number;
   readonly grounded: boolean;
+  /** How far the player is into a crouch, 0 to 1. */
+  readonly crouch?: number;
+  /** The vault or climb the player is in the middle of. */
+  readonly traverse?: Traverse | undefined;
 }
 
 /** The gait cycle's rate by speed, cycles a second: a walk at 2 m/s takes 0.9 m steps, a run at 8 m/s 2 m. */
@@ -66,6 +79,19 @@ const TURNING = 0.37;
 const ASKEW = 0.8;
 /** Once the front foot is no further ahead of the hips than this, the back one steps. */
 const AHEAD_M = 0.05;
+/** In a full crouch the hips come down and back by these, metres of the rig, and the trunk leans by this, radians. */
+const SQUAT = 0.37;
+const SIT_BACK = 0.1;
+const STOOP = 0.62;
+/** Crossing an obstacle on one hand, the body comes down to it by this and leans over it by this. */
+const VAULT_DROP = 0.2;
+const VAULT_LEAN = 0.35;
+const VAULT_ROLL = 0.32;
+/** Lower than this an obstacle is stepped onto without the hands, metres. */
+const HANDS_FROM_M = 0.62;
+/** Speeding up and slowing down lean the trunk by this, radians per m/s², at most by the second. */
+const PUSH_LEAN = 0.013;
+const MAX_PUSH = 0.17;
 /** The most one update moves the figure on, seconds, however long the frame took. */
 export const MAX_STEP_S = 0.1;
 /** The hips settle towards a leg's full reach without ever quite arriving, so short of it by this is on the ground. */
@@ -213,6 +239,15 @@ export class Animator {
   #seed = 1;
   readonly #tail = { pitch: new Spring(), roll: new Spring() };
   readonly #pack = new Spring();
+  /** How far the body is into a crouch, and the trunk into speeding up (+) or slowing down (−). */
+  #crouch = 0;
+  /** The crouch the player was in at the last update. */
+  #asked = 0;
+  readonly #push = new Spring();
+  /** The traverse the limbs were in last, how far the body is into its pose, and how far each hand is. */
+  #over: Traverse | undefined;
+  readonly #mounted = new Spring();
+  readonly #grip = [0, 0];
   #started = false;
   #turning = false;
   #moving = false;
@@ -277,6 +312,14 @@ export class Animator {
     this.#velocity.set(0, 0, 0);
     this.#speed = 0;
     this.#airborne = m.grounded ? 0 : 1;
+    this.#crouch = m.crouch ?? 0;
+    this.#asked = this.#crouch;
+    this.#over = undefined;
+    this.#mounted.value = 0;
+    this.#mounted.velocity = 0;
+    this.#push.value = 0;
+    this.#push.velocity = 0;
+    this.#grip.fill(0);
     for (const f of this.#feet) {
       this.#restSpot(f, f.plant);
       this.#ground(f.plant, f.normal);
@@ -291,14 +334,23 @@ export class Animator {
     if (!this.#started || m.feet.distanceTo(this.#last) > 3) this.reset(m);
     const dt = clamp(elapsed, 0, MAX_STEP_S);
     if (this.#idles) this.#time += dt;
-    const climb = dt > 0 ? (m.feet.y - this.#lastY) / dt : 0;
+    // Legs reaching down out of a tuck lower the feet but not the body.
+    const crouch = m.crouch ?? 0;
+    const reached = m.grounded ? 0 : Math.max(0, this.#asked - crouch);
+    const longer = reached * (1 - CROUCHED) * REFERENCE_HEIGHT_M * this.#scale;
+    this.#asked = crouch;
+    const climb = dt > 0 ? (m.feet.y - this.#lastY + longer) / dt : 0;
     let going = 0;
     if (dt > 0) {
       const v = m.feet.clone().sub(this.#last).divideScalar(dt).setY(0);
       going = v.length();
-      // The controller stops within one step: eased like a turn, the feet would still reach out ahead of a body that
+      const was = this.#velocity.clone();
+      // A wall stops the player within one step: eased like a turn, the feet would still reach out ahead of a body that
       // no longer comes after them.
       this.#velocity.lerp(v, damp(going > MOVING_MPS ? 14 : 45, dt));
+      const ahead = new Vector3(Math.sin(this.#facing), 0, Math.cos(this.#facing));
+      const gain = m.grounded ? this.#velocity.clone().sub(was).dot(ahead) / dt : 0;
+      this.#push.step(clamp(gain * PUSH_LEAN, -MAX_PUSH, MAX_PUSH), 14, dt);
     }
     this.#last.copy(m.feet);
     this.#lastY = m.feet.y;
@@ -310,7 +362,20 @@ export class Animator {
 
     const before = this.#facing;
     const look = wrap(m.yaw + Math.PI);
-    if (moving) {
+    const over = m.traverse;
+    // A low step up takes no squat.
+    const deep = over?.kind === "climb" ? clamp((over.grip[1] - over.from[1]) / 1.1, 0, 1) : 1;
+    // In the air the feet move with the crouch, so the body must too, at once.
+    this.#crouch = lerp(
+      this.#crouch,
+      crouch * deep,
+      over ? damp(16, dt) : m.grounded ? damp(28, dt) : 1,
+    );
+    this.#mounted.step(over?.kind === "vault" ? 1 : 0, over ? 22 : 10, dt);
+    if (over !== undefined) {
+      const turn = wrap(Math.atan2(over.dir[0], over.dir[1]) - this.#facing);
+      this.#facing = wrap(this.#facing + turn * damp(14, dt));
+    } else if (moving) {
       this.#turning = false;
       const turn = wrap(Math.atan2(this.#velocity.x, this.#velocity.z) - this.#facing);
       const max = 9 * dt;
@@ -364,7 +429,15 @@ export class Animator {
 
     this.#gait = lerp(this.#gait, smoothstep(RUN_FROM_MPS, RUN_FULL_MPS, this.#speed), damp(8, dt));
     this.#swingAmp = lerp(this.#swingAmp, Math.min(1, this.#speed / 1.2), damp(6, dt));
-    this.#stepFeet(m.grounded, dt);
+    if (this.#over !== undefined && over === undefined) {
+      // What follows starts from where the limbs are now: a fall like a jump's, or standing on the top.
+      this.#airborne = 0;
+      this.#fallSpeed = 0;
+      if (m.grounded) this.#standFrom(this.#feet);
+    }
+    if (over !== undefined) this.#overFeet(over);
+    else this.#stepFeet(m.grounded, dt);
+    this.#over = over;
     this.#pose(m, dt);
     this.#group.position.copy(this.#root);
     this.#group.rotation.set(0, this.#facing, 0);
@@ -602,6 +675,103 @@ export class Animator {
     f.from.z = start(from.z - this.#root.z, f.target.z - this.#velocity.z * ahead - this.#root.z);
   }
 
+  /** Sets the feet down on the ground under where they are now. */
+  #standFrom(feet: readonly Foot[]): void {
+    for (const f of feet) {
+      f.plant.copy(f.ankle);
+      this.#ground(f.plant, f.normal);
+      f.ankle.copy(f.plant);
+      f.swing = -1;
+      f.strike = 0;
+    }
+  }
+
+  /**
+   * The feet in a vault or a climb. Up a climb the leading foot rises in front of the obstacle, then steps onto its
+   * top and stays there while the body comes over it and the other foot follows. In a vault both legs are drawn up and
+   * pass over beside the hand that holds. No foot goes in over the obstacle before it is above its top.
+   */
+  #overFeet(over: Traverse): void {
+    const [l, r] = this.#feet;
+    if (l === undefined || r === undefined) return;
+    if (this.#over === undefined) {
+      // The leg already swinging goes first, off the one that stands.
+      this.#lead = sign(l.ankle.y > r.ankle.y ? "L" : "R");
+      for (const f of this.#feet) f.from.copy(f.ankle);
+    }
+    const s = this.#scale;
+    const u = clamp(over.time / over.rise_s, 0, 1);
+    const v = clamp((over.time - over.rise_s) / over.over_s, 0, 1);
+    const way = new Vector3(over.dir[0], 0, over.dir[1]);
+    const right = new Vector3(-way.z, 0, way.x);
+    const [gx, top, gz] = over.grip;
+    for (const f of this.#feet) {
+      const leads = sign(f.side) === this.#lead;
+      // Rightward on the page's axes is the left side's negative: the rig's left is +X as it faces +Z.
+      const side = -sign(f.side) * HIP_WIDTH * s;
+      const at = f.ankle;
+      const down = f.from.y;
+      if (over.kind === "climb") {
+        const goal = new Vector3(gx, top + ANKLE * s, gz).addScaledVector(right, side);
+        const start = f.from.clone();
+        if (leads) {
+          goal.addScaledVector(way, 0.14 * s);
+          const up = smoothstep(0.05, 0.72, u);
+          // In front of the face until it is over the top.
+          const before = goal.clone().addScaledVector(way, -0.45 * s);
+          at.lerpVectors(start, before, smoothstep(0, 0.65, u));
+          at.lerp(goal, smoothstep(0.5, 1, u));
+          at.y = lerp(down, goal.y + 0.1 * s * (1 - smoothstep(0.8, 1, u)), up);
+        } else {
+          const end = new Vector3(...over.to)
+            .addScaledVector(right, side)
+            .addScaledVector(way, -0.02 * s);
+          // Pushes off the ground, hangs in front of the face, and is drawn up over the edge.
+          const hang = Math.max(down, this.#root.y - 0.24 * s + ANKLE * s);
+          const lifted = lerp(hang, top + (ANKLE + 0.13) * s, smoothstep(0, 0.5, v));
+          at.lerpVectors(start, end, smoothstep(0.4, 1, v));
+          at.y = lerp(lifted, top + ANKLE * s, smoothstep(0.75, 1, v));
+        }
+      } else {
+        const out = leads ? sweep(0.08, 0.34, 0.42, v) : sweep(-0.3, -0.12, 0.2, v);
+        const aside = this.#lead * 0.17 * Math.sin(Math.PI * clamp(0.35 * u + 0.65 * v, 0, 1));
+        const goal = this.#root
+          .clone()
+          .addScaledVector(right, side - aside * s)
+          .addScaledVector(way, Math.min(out, u < 1 ? 0.08 : 1) * s);
+        goal.y = this.#root.y + (ANKLE + (leads ? 0.1 : 0.05)) * s;
+        at.copy(f.from).lerp(goal, smoothstep(leads ? 0 : 0.25, leads ? 0.7 : 1, u));
+      }
+      f.yaw = this.#facing;
+      f.swing = -1;
+      f.strike = 0;
+      f.plant.copy(at);
+      f.normal.copy(UP);
+    }
+    this.#airborne = 1;
+    this.#flight = 0.5;
+  }
+
+  /** Where a hand holds the obstacle in the rig's frame, and how firmly, 0 to 1. */
+  #hold(side: Side, over: Traverse | undefined): { at: Vector3; share: number } {
+    const at = new Vector3();
+    if (over === undefined) return { at, share: 0 };
+    const u = clamp(over.time / over.rise_s, 0, 1);
+    const v = clamp((over.time - over.rise_s) / over.over_s, 0, 1);
+    const vaults = over.kind === "vault";
+    const k = -sign(side);
+    at.set(...over.grip);
+    at.x += -over.dir[1] * k * 0.22 * this.#scale + over.dir[0] * 0.07;
+    at.z += over.dir[0] * k * 0.22 * this.#scale + over.dir[1] * 0.07;
+    at.y += 0.03 * this.#scale;
+    at.sub(this.#root).applyAxisAngle(UP, -this.#facing).divideScalar(this.#scale);
+    if (over.grip[1] - over.from[1] < HANDS_FROM_M) return { at, share: 0 };
+    if (vaults && sign(side) === this.#lead) return { at, share: 0 };
+    const on = smoothstep(vaults ? 0.25 : 0.1, vaults ? 0.7 : 0.45, u);
+    const off = vaults ? smoothstep(0.35, 1, v) : smoothstep(0.2, 0.6, v);
+    return { at, share: on * (1 - off) };
+  }
+
   /** How far a foot stands ahead of the body, the way it is going, times the speed. */
   #along(f: Foot): number {
     const v = this.#velocity;
@@ -663,7 +833,8 @@ export class Animator {
     this.#beat += this.#hz * (this.#moving ? dt : 0);
     this.#beat += wrap((this.#phase - this.#beat) * Math.PI * 2) * damp(8, dt) * (0.5 / Math.PI);
     const cycle = this.#beat * Math.PI * 2;
-    this.#aloft = lerp(this.#aloft, smoothstep(0, 1, this.#airborne), damp(16, dt));
+    const flying = this.#over?.kind === "climb" ? 0 : this.#airborne;
+    this.#aloft = lerp(this.#aloft, smoothstep(0, 1, flying), damp(16, dt));
     this.#falling = lerp(this.#falling, smoothstep(0.3, 2.8, this.#fallSpeed), damp(12, dt));
     const airborne = this.#aloft;
 
@@ -691,7 +862,9 @@ export class Animator {
 
     const hipRest = this.rest("hips");
     const bob = amp * lerp(0.012, 0.035, gait) * Math.cos(2 * cycle - 0.8);
-    const crouch = amp * lerp(0.004, 0.01, gait);
+    const squat = this.#crouch;
+    const mounted = this.#mounted.value;
+    const crouch = amp * lerp(0.004, 0.01, gait) + squat * SQUAT + mounted * VAULT_DROP;
     const dip = this.#dip.step(0, 11, dt);
     const legLength = 0.985 * (this.rest("thighL").y - this.rest("footL").y);
     let needed = 0;
@@ -716,7 +889,7 @@ export class Animator {
     const hipsAt = new Vector3(
       0,
       hipRest.y + bob - crouch - lower + dip + airborne * 0.02,
-      hipRest.z,
+      hipRest.z - squat * SIT_BACK,
     );
 
     // How far the left foot is ahead of the right, −1 to 1: the pelvis and arms follow the feet, so they never drift
@@ -726,10 +899,14 @@ export class Animator {
     const lean =
       lerp(0.03, 0.27, gait) * amp +
       airborne * lerp(0.1, sweep(-0.1, -0.02, 0.1, this.#flight), gait) -
-      dip * 1.6;
+      dip * 1.6 +
+      this.#push.value +
+      squat * STOOP +
+      mounted * VAULT_LEAN;
     // A runner banks into a turn; a walker turns round upright.
     const bank = lerp(0.04, 0.2, gait);
-    const roll = clamp(-this.#yawRate * this.#speed * 0.035, -bank, bank);
+    const roll =
+      clamp(-this.#yawRate * this.#speed * 0.035, -bank, bank) + mounted * this.#lead * VAULT_ROLL;
     const hipsQ = new Quaternion()
       .setFromAxisAngle(UP, sway)
       .multiply(
@@ -781,15 +958,32 @@ export class Animator {
       this.#leg(side, hip, foot.a, foot.pitch, hipsQ, ground, this.#toes(f));
     });
 
-    SIDES.forEach((side) => {
+    SIDES.forEach((side, i) => {
       const k = sign(side);
       const swing =
         -k * amp * lerp(0.5, 0.8, gait) * split * (1 - 0.35 * this.#falling) +
-        airborne * lerp(0.5, sweep(0.3, 0.35, 0, this.#flight), gait);
+        airborne * lerp(0.5, sweep(0.3, 0.35, 0, this.#flight), gait) +
+        // Arms hang from a stooped trunk, and a crouch carries them in front.
+        squat * (STOOP + 0.25);
       const abduct = 0.17 + gait * 0.05 + airborne * 0.2 + this.#falling * 0.2;
       const bent = airborne * 0.65 * (1 - gait);
-      const elbow = lerp(0.22, 1.5, gait * amp) + Math.max(0, swing) * 0.2 + breath + bent;
-      this.#arm(side, k, swing, abduct, elbow, chestWorld);
+      const elbow =
+        lerp(0.22, 1.5, gait * amp) + Math.max(0, swing) * 0.2 + breath + bent + squat * 0.55;
+      // Hands grasp and let go over a few frames, also when a vault ends early.
+      const { at, share } = this.#hold(side, this.#over);
+      this.#grip[i] = lerp(this.#grip[i] ?? 0, share, damp(30, dt));
+      const shoulder = hipsAt.clone();
+      const turn = hipsQ.clone();
+      for (const [name, q] of [
+        ["spine", spineQ],
+        ["chest", chestQ],
+      ] as const) {
+        shoulder.add((this.#rig.rest.get(name) ?? new Vector3()).clone().applyQuaternion(turn));
+        turn.multiply(q);
+      }
+      shoulder.add(this.rest(`arm${side}`).clone().sub(this.rest("chest")).applyQuaternion(turn));
+      const holds = { from: shoulder, at, share: this.#grip[i] ?? 0 };
+      this.#arm(side, k, swing, abduct, elbow, chestWorld, holds);
     });
 
     const lid = this.#blink();
@@ -879,6 +1073,7 @@ export class Animator {
     abduct: number,
     elbow: number,
     chest: Quaternion,
+    holds: { readonly from: Vector3; readonly at: Vector3; readonly share: number },
   ): void {
     const bones = this.#rig.bones;
     const upper = bones.get(`arm${side}`);
@@ -893,6 +1088,22 @@ export class Animator {
       .applyAxisAngle(X, -swing)
       .applyQuaternion(chest);
     const bend = Z.clone().applyAxisAngle(X, -swing).applyQuaternion(chest);
+    if (holds.share > 0.001) {
+      const l1 = restElbow.distanceTo(restShoulder);
+      const l2 = restWrist.distanceTo(restElbow);
+      const way = holds.at.clone().sub(holds.from);
+      const d = clamp(way.length(), 0.12, (l1 + l2) * 0.998);
+      way.normalize();
+      // The elbow of an arm that bears weight points out and back.
+      const out = new Vector3(k * 0.8, 0.1, -0.7);
+      out.addScaledVector(way, -out.dot(way)).normalize();
+      const a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+      const b = Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+      const held = way.clone().multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a));
+      upperDir.lerp(held, holds.share).normalize();
+      bend.lerp(out.negate(), holds.share);
+      elbow = lerp(elbow, Math.PI - b, holds.share);
+    }
     const pole = bend.addScaledVector(upperDir, -bend.dot(upperDir)).normalize();
     const foreDir = upperDir
       .clone()

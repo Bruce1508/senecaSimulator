@@ -543,3 +543,32 @@ test("no input leads through a wall, out of the world, or to a speed nothing gav
     }
   }
 });
+
+test("a stair's lag takes up what the stair moved the eye, and wears off, but a slope or a jump leaves none", () => {
+  const stairs = syntheticWorld(level(0, -50, 50, -50, 50), box([-5, 0, -20], [5, 0.17, -1]));
+  let state = standing([0, 0, 0]);
+  let [largest, most] = [0, 0];
+  let drawn = state.position[1] + state.lag;
+  for (let i = 0; i < 90; i++) {
+    state = step(state, { forward: 1, right: 0, run: false, yaw: 0, pitch: 0 }, DT, stairs);
+    const now = state.position[1] + state.lag;
+    most = Math.max(most, Math.abs(now - drawn));
+    largest = Math.max(largest, Math.abs(state.lag));
+    drawn = now;
+  }
+  expect(state.position[1]).toBeCloseTo(AGENT.eye_height_m + 0.17, 6);
+  expect(largest, "the stair moved the feet at once").toBeGreaterThan(0.1);
+  expect(most, "the drawn eye jumped with the stair").toBeLessThan(0.04);
+  expect(Math.abs(state.lag)).toBeLessThan(0.002);
+
+  let jumper = step(
+    standing([0, 0, 5]),
+    { forward: 0, right: 0, run: false, yaw: 0, pitch: 0, jump: true, hold: true },
+    DT,
+    stairs,
+  );
+  for (let i = 0; i < 60; i++) {
+    expect(Math.abs(jumper.lag)).toBeLessThan(1e-9);
+    jumper = step(jumper, { forward: 0, right: 0, run: false, yaw: 0, pitch: 0 }, DT, stairs);
+  }
+});
