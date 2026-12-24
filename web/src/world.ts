@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh } from "three";
+import { BufferAttribute, BufferGeometry, Group, Mesh, type Object3D } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshBVH, StaticGeometryGenerator } from "three-mesh-bvh";
@@ -15,8 +15,10 @@ export interface PlantRecords {
 export interface World {
   readonly manifest: Manifest;
   readonly render: Group;
-  /** A BVH over every collision asset, merged in the world frame. */
+  /** What stops the player: a BVH over every collision asset, merged in the world frame, and the unseen walls over the fences. */
   readonly collider: MeshBVH;
+  /** The same without the unseen walls: what stops the camera and a click. */
+  readonly seen: MeshBVH;
   readonly plants: PlantRecords;
 }
 
@@ -49,7 +51,7 @@ function aboveFences({ fences, bounds }: Manifest): Mesh[] {
 /**
  * Fetches `manifest.json` under `base` and refuses anything `isManifest` rejects (another schema major included),
  * then loads each render and collision asset, and the plant instances, after checking its size and sha256 against
- * the manifest, and builds one BVH over the collision assets (timed as the `bvh` performance measure).
+ * the manifest, and builds the BVHs over the collision assets (timed as the `bvh` performance measure).
  */
 export async function loadWorld(base: URL): Promise<World> {
   const manifest: unknown = await (await fetchOk(new URL("manifest.json", base))).json();
@@ -107,10 +109,15 @@ export async function loadWorld(base: URL): Promise<World> {
 
   performance.mark("bvh-start");
   for (const scene of collision) scene.updateMatrixWorld(true);
-  const generator = new StaticGeometryGenerator([...collision, ...aboveFences(manifest)]);
-  generator.attributes = ["position"];
-  generator.useGroups = false;
-  const collider = new MeshBVH(generator.generate());
+  const bvh = (objects: Object3D[]) => {
+    const generator = new StaticGeometryGenerator(objects);
+    generator.attributes = ["position"];
+    generator.useGroups = false;
+    return new MeshBVH(generator.generate());
+  };
+  const seen = bvh(collision);
+  const walls = aboveFences(manifest);
+  const collider = walls.length === 0 ? seen : bvh([...collision, ...walls]);
   performance.measure("bvh", "bvh-start");
-  return { manifest, render, collider, plants: { trees, context_trees, shrubs } };
+  return { manifest, render, collider, seen, plants: { trees, context_trees, shrubs } };
 }

@@ -169,3 +169,26 @@ test("running past a post does not throw the view in, but the camera does not st
   const { position } = settle(sight, inside);
   expect(inside.closestPointToPoint(position)?.distance).toBeGreaterThan(0.12);
 });
+
+test("a wall beside the player stays between them and what is behind it, however slightly the view turns into it", () => {
+  for (const x of [0.3, 0.5, 0.8])
+    for (const beside of [-1, 1]) {
+      const wall = scene(FLOOR, [
+        [beside * (x + 0.05), 1.5, 0],
+        [0.1, 3, 60],
+      ]);
+      for (let turn = 0; turn < 0.6; turn += 0.01) {
+        const { position } = settle(new PlayerCamera(true), wall, { yaw: beside * turn, pitch: 0 });
+        expect(
+          beside * position.x,
+          `a wall ${x} m to the side, the view turned ${turn.toFixed(2)} rad into it`,
+        ).toBeLessThan(x - 0.12);
+      }
+      const sight = new PlayerCamera(true);
+      const camera = settle(sight, wall);
+      for (let turn = 0; turn < 0.6; turn += 0.01) {
+        sight.update(camera, { eye: EYE, yaw: beside * turn, pitch: 0 }, wall, DT);
+        expect(beside * camera.position.x, "while turning into it").toBeLessThan(x - 0.12);
+      }
+    }
+}, 30_000);

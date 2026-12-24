@@ -250,6 +250,8 @@ export class Animator {
   #over: Traverse | undefined;
   readonly #mounted = new Spring();
   readonly #grip = [0, 0];
+  /** Where each hand holds the obstacle, or last did, in the figure's frame. */
+  readonly #holds = [new Vector3(), new Vector3()] as const;
   #started = false;
   #turning = false;
   #moving = false;
@@ -756,7 +758,7 @@ export class Animator {
 
   /** Where a hand holds the obstacle in the rig's frame, and how firmly, 0 to 1. */
   #hold(side: Side, over: Traverse | undefined): { at: Vector3; share: number } {
-    const at = new Vector3();
+    const at = this.#holds[side === "L" ? 0 : 1];
     if (over === undefined) return { at, share: 0 };
     const u = clamp(over.time / over.rise_s, 0, 1);
     const v = clamp((over.time - over.rise_s) / over.over_s, 0, 1);

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { DoubleSide, Ray, Vector3 } from "three";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import recording from "../e2e/route.json";
 import type { SimWorld } from "./capsule";
@@ -144,6 +145,17 @@ describe("the slice route", () => {
     };
     await expect(`${JSON.stringify(node)}\n`).toMatchFileSnapshot("../e2e/route.node.json");
   }, 60_000);
+
+  test("a click and the camera pass over the fence, where the player's boundary is unseen", () => {
+    const [a, b] = world.manifest.fences[0]?.polyline ?? [];
+    if (a === undefined || b === undefined) throw new Error("the slice has no fence");
+    const [x, z] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const across = new Vector3(b[1] - a[1], 0, a[0] - b[0]).normalize();
+    const top = world.manifest.bounds.max[1] - 1;
+    const ray = new Ray(new Vector3(x, top, z).addScaledVector(across, -1), across);
+    expect(world.collider.raycastFirst(ray, DoubleSide, 0, 2)).not.toBeNull();
+    expect(world.seen.raycastFirst(ray, DoubleSide, 0, 2)).toBeNull();
+  });
 
   test("a player already above the fence cannot get over it: it is a boundary up to the sky", () => {
     const fence = world.manifest.fences[0];

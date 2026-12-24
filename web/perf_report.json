@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-24T20:26:57.955Z",
+  "date": "2026-12-24T20:58:30.922Z",
   "command": "npm run perf",
   "device": {
     "cpu": "Apple M4 Pro",
@@ -23,12 +23,90 @@
   "note": "World bytes are manifest.json and its assets uncompressed, an upper bound on the compressed download.",
   "runs": [
     {
+      "frames": 1926,
+      "frame_ms": {
+        "p50": 16.665000000000873,
+        "p95": 16.67000000000189,
+        "p99": 16.67000000000553,
+        "max": 749.9679999999998
+      },
+      "gpu_ms": {
+        "shadows_kept": {
+          "frames": 0,
+          "p50": null,
+          "p95": null
+        },
+        "shadows_redrawn": {
+          "frames": 1925,
+          "p50": 5.028875,
+          "p95": 7.916708
+        }
+      },
+      "step_ms": {
+        "p95": 0.41499996185302734,
+        "max": 1.7249999046325684
+      },
+      "draw_calls_max": 99,
+      "shadow_calls_max": 33,
+      "load_shadow_calls": 56,
+      "triangles_max": 984033,
+      "gpu_bytes": {
+        "geometry": 26676378,
+        "shadow_maps": 38535168,
+        "textures": 59543543,
+        "render_targets": 32997376,
+        "canvas": 104976000
+      },
+      "textures": 47,
+      "geometries": 72,
+      "js_heap_bytes": 116000000
+    },
+    {
+      "frames": 1928,
+      "frame_ms": {
+        "p50": 16.665000000000873,
+        "p95": 16.67000000000189,
+        "p99": 16.67000000000553,
+        "max": 616.6390000000001
+      },
+      "gpu_ms": {
+        "shadows_kept": {
+          "frames": 0,
+          "p50": null,
+          "p95": null
+        },
+        "shadows_redrawn": {
+          "frames": 1927,
+          "p50": 4.845583,
+          "p95": 8.065666
+        }
+      },
+      "step_ms": {
+        "p95": 0.4200000762939453,
+        "max": 1.625
+      },
+      "draw_calls_max": 99,
+      "shadow_calls_max": 33,
+      "load_shadow_calls": 56,
+      "triangles_max": 984033,
+      "gpu_bytes": {
+        "geometry": 26676378,
+        "shadow_maps": 38535168,
+        "textures": 59543543,
+        "render_targets": 32997376,
+        "canvas": 104976000
+      },
+      "textures": 47,
+      "geometries": 72,
+      "js_heap_bytes": 116000000
+    },
+    {
       "frames": 1927,
       "frame_ms": {
         "p50": 16.665000000000873,
         "p95": 16.67000000000189,
         "p99": 16.67000000000553,
-        "max": 783.3000000000002
+        "max": 683.3040000000001
       },
       "gpu_ms": {
         "shadows_kept": {
@@ -38,91 +116,13 @@
         },
         "shadows_redrawn": {
           "frames": 1926,
-          "p50": 4.383624,
-          "p95": 7.6405
+          "p50": 5.125541,
+          "p95": 8.189791
         }
       },
       "step_ms": {
-        "p95": 0.4049999713897705,
-        "max": 1.7750000953674316
-      },
-      "draw_calls_max": 99,
-      "shadow_calls_max": 33,
-      "load_shadow_calls": 56,
-      "triangles_max": 984033,
-      "gpu_bytes": {
-        "geometry": 26676378,
-        "shadow_maps": 38535168,
-        "textures": 59543543,
-        "render_targets": 32997376,
-        "canvas": 104976000
-      },
-      "textures": 47,
-      "geometries": 72,
-      "js_heap_bytes": 116000000
-    },
-    {
-      "frames": 1928,
-      "frame_ms": {
-        "p50": 16.665000000000873,
-        "p95": 16.67000000000189,
-        "p99": 16.67000000000553,
-        "max": 583.3050000000003
-      },
-      "gpu_ms": {
-        "shadows_kept": {
-          "frames": 0,
-          "p50": null,
-          "p95": null
-        },
-        "shadows_redrawn": {
-          "frames": 1927,
-          "p50": 5.44475,
-          "p95": 8.369999
-        }
-      },
-      "step_ms": {
-        "p95": 0.4200000762939453,
-        "max": 1.6600000858306885
-      },
-      "draw_calls_max": 99,
-      "shadow_calls_max": 33,
-      "load_shadow_calls": 56,
-      "triangles_max": 984033,
-      "gpu_bytes": {
-        "geometry": 26676378,
-        "shadow_maps": 38535168,
-        "textures": 59543543,
-        "render_targets": 32997376,
-        "canvas": 104976000
-      },
-      "textures": 47,
-      "geometries": 72,
-      "js_heap_bytes": 116000000
-    },
-    {
-      "frames": 1928,
-      "frame_ms": {
-        "p50": 16.665000000000873,
-        "p95": 16.67000000000189,
-        "p99": 16.67000000000553,
-        "max": 649.9740000000002
-      },
-      "gpu_ms": {
-        "shadows_kept": {
-          "frames": 0,
-          "p50": null,
-          "p95": null
-        },
-        "shadows_redrawn": {
-          "frames": 1927,
-          "p50": 5.376958,
-          "p95": 7.420625
-        }
-      },
-      "step_ms": {
-        "p95": 0.4200000762939453,
-        "max": 1.625
+        "p95": 0.42999982833862305,
+        "max": 1.744999885559082
       },
       "draw_calls_max": 99,
       "shadow_calls_max": 33,
@@ -147,7 +147,7 @@
         "frames": 300,
         "frame_ms": {
           "p50": 16.665000000000873,
-          "p95": 16.669999999998254,
+          "p95": 16.67000000000553,
           "p99": 16.67000000000553,
           "max": 16.67000000000553
         },
@@ -159,8 +159,8 @@
           },
           "shadows_redrawn": {
             "frames": 299,
-            "p50": 7.799791,
-            "p95": 9.109333
+            "p50": 5.049833,
+            "p95": 8.461166
           }
         },
         "step_ms": {
@@ -198,8 +198,8 @@
           },
           "shadows_redrawn": {
             "frames": 299,
-            "p50": 5.627749,
-            "p95": 6.833333
+            "p50": 4.886791,
+            "p95": 6.980333
           }
         },
         "step_ms": {
@@ -237,8 +237,8 @@
           },
           "shadows_redrawn": {
             "frames": 299,
-            "p50": 5.455083,
-            "p95": 7.736625
+            "p50": 7.090583,
+            "p95": 7.863083
           }
         },
         "step_ms": {
@@ -275,8 +275,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 3.297666,
-          "p95": 9.07475
+          "p50": 6.86275,
+          "p95": 8.059
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -315,8 +315,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 4.422749,
-          "p95": 7.253499
+          "p50": 7.401249,
+          "p95": 8.660083
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -355,8 +355,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 3.944916,
-          "p95": 7.641833
+          "p50": 3.675749,
+          "p95": 9.1625
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -395,8 +395,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 3.564374,
-          "p95": 8.185916
+          "p50": 3.785666,
+          "p95": 8.932583
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -435,8 +435,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 3.562666,
-          "p95": 6.308916
+          "p50": 6.282,
+          "p95": 7.355124
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -475,8 +475,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 5.180625,
-          "p95": 8.214625
+          "p50": 8.6475,
+          "p95": 10.053874
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -515,8 +515,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 4.925166,
-          "p95": 6.910625
+          "p50": 5.180625,
+          "p95": 9.771124
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -555,8 +555,8 @@
       "gpu_ms": {
         "shadows_kept": {
           "frames": 299,
-          "p50": 3.605375,
-          "p95": 6.524874
+          "p50": 6.469249,
+          "p95": 7.17075
         },
         "shadows_redrawn": {
           "frames": 0,
@@ -596,7 +596,7 @@
       "pass": true
     },
     "step_p95_ms": {
-      "measured": 0.4200000762939453,
+      "measured": 0.42999982833862305,
       "budget": 1,
       "pass": true
     },
@@ -626,7 +626,7 @@
       "pass": true
     },
     "js_gz_bytes": {
-      "measured": 403978,
+      "measured": 404039,
       "budget": 1000000,
       "pass": true
     },

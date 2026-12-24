@@ -69,7 +69,10 @@ export function clearance(
   return Math.max(0, free);
 }
 
-/** Whether what is in the way along unit `dir` is no wider than a post or a trunk: the view is free on both sides of it. */
+/**
+ * Whether what is in the way along unit `dir` is no wider than a post or a trunk: the view is free on both sides of it.
+ * Each side is looked along from just this side of any wall there: farther out or in, a wall the view turns into is missed.
+ */
 function passes(
   collider: MeshBVH,
   origin: Vector3,
@@ -77,8 +80,12 @@ function passes(
   right: Vector3,
   distance: number,
 ) {
-  return [-POST_M, POST_M].every((aside) => {
-    ray.set(from.copy(origin).addScaledVector(right, aside), dir);
+  return [-1, 1].every((sign) => {
+    const out = right.clone().multiplyScalar(sign);
+    ray.set(origin, out);
+    const wall = collider.raycastFirst(ray, DoubleSide, 0, POST_M);
+    const aside = wall === null ? POST_M : wall.distance - 0.02;
+    ray.set(from.copy(origin).addScaledVector(out, aside), dir);
     return collider.raycastFirst(ray, DoubleSide, 0, distance + CLEARANCE_M) === null;
   });
 }

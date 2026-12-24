@@ -569,3 +569,33 @@ it("keeps its knees ahead of its hips' sides however steep the stairs it runs up
         }
       }
 });
+
+it("lets go of the obstacle without a flick when a vault is cut short", () => {
+  const run = { run: true, z: 4, speed: RUN_MPS, presses: 26 };
+  const states = cross(run, 0.92, 0.12, () => {});
+  const over = states.filter((s) => s.traverse !== undefined);
+  for (let cut = 2; cut < over.length; cut++) {
+    const { animator, rig: r } = walker((_, z) => (z <= -1 && z >= -1.12 ? 0.92 : 0));
+    const was = { handL: new Vector3(), handR: new Vector3() };
+    const show = (s: State, traverse: State["traverse"]) => {
+      animator.update(
+        { feet: new Vector3(...feetOf(s)), yaw: 0, pitch: 0, grounded: false, crouch: 0, traverse },
+        DT,
+      );
+      r.root.updateWorldMatrix(true, true);
+      return (["handL", "handR"] as const).map((name) => {
+        const at = r.bones.get(name)?.getWorldPosition(new Vector3()) ?? new Vector3();
+        const moved = at.distanceTo(was[name]);
+        was[name].copy(at);
+        return moved;
+      });
+    };
+    for (const s of over.slice(0, cut)) show(s, s.traverse);
+    const last = over[cut - 1] as State;
+    for (let i = 0; i < 10; i++)
+      expect(
+        Math.max(...show(last, undefined)),
+        `a hand's way in frame ${i} after step ${cut} of the vault, the last`,
+      ).toBeLessThan(0.15);
+  }
+});

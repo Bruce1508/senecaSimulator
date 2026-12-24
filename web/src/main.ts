@@ -59,7 +59,7 @@ document.body.dataset.state = "loading";
  * person (V or the wheel switches), and dressed in the creator (C), which pauses the steps while it is open.
  */
 function view(
-  { manifest, render, collider, plants: records }: World,
+  { manifest, render, collider, seen, plants: records }: World,
   recording: readonly InputFrame[] | undefined,
   avatar: Avatar | Promise<Avatar> | undefined,
 ): number {
@@ -179,7 +179,7 @@ function view(
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     raycaster.setFromCamera(ndc, camera);
-    const hit = collider.raycastFirst(raycaster.ray, DoubleSide);
+    const hit = seen.raycastFirst(raycaster.ray, DoubleSide);
     const normal = hit?.face?.normal.clone();
     if (hit === null || normal === undefined) return undefined;
     if (normal.dot(raycaster.ray.direction) > 0) normal.negate();
@@ -198,7 +198,7 @@ function view(
     const { yaw, pitch } = state;
     const eye = new Vector3(...state.position);
     eye.y += state.lag - (1 - state.height) * manifest.agent.height_m;
-    sight.update(camera, { eye, yaw, pitch }, collider, elapsed);
+    sight.update(camera, { eye, yaw, pitch }, seen, elapsed);
     figure?.follow(motion(state), elapsed);
   };
   const enterWalk = (state: State) => {
@@ -398,7 +398,7 @@ function view(
     if (walk === undefined || document.body.dataset.route === "done") return;
     if (creator?.open) {
       time += elapsed;
-      creator.frame(camera, collider, manifest.agent.height_m, elapsed);
+      creator.frame(camera, seen, manifest.agent.height_m, elapsed);
       return draw();
     }
     let alpha = 0;

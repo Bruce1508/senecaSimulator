@@ -4,6 +4,7 @@ import { Input, LOOK_RAD_PER_PX } from "./input";
 import { DT, FixedStep, MAX_STEPS } from "./loop";
 import { atRest, type InputFrame, interpolate, type State, step } from "./sim";
 import { level, standing, syntheticWorld } from "./testworld";
+import type { Traverse } from "./traverse";
 
 const WORLD: SimWorld = syntheticWorld(level(0, -500, 500, -500, 500));
 const START: State = { ...standing([10, 0, -20]), yaw: 0.3 };
@@ -114,6 +115,30 @@ test("interpolation is linear in alpha", () => {
   expect(mid.yaw).toBe(1.5);
   expect(mid.pitch).toBeCloseTo(0, 15);
   expect(mid.grounded).toBe(true);
+});
+
+test("a crouch, the lag of the view and a traverse are drawn between steps too", () => {
+  const over: Traverse = {
+    kind: "vault",
+    time: 0.1,
+    rise_s: 0.2,
+    over_s: 0.3,
+    from: [0, 0, 0],
+    edge: [0, 1, -1],
+    to: [0, 0, -2],
+    dir: [0, -1],
+    grip: [0, 1, -1],
+    enter_mps: 3,
+    exit_mps: 3,
+  };
+  const a: State = { ...START, height: 1, lag: 0.2, traverse: over };
+  const b: State = { ...START, height: 0.8, lag: 0.1, traverse: { ...over, time: 0.2 } };
+  const mid = interpolate(a, b, 0.5);
+  expect(mid.height).toBeCloseTo(0.9, 12);
+  expect(mid.lag).toBeCloseTo(0.15, 12);
+  expect(mid.traverse?.time).toBeCloseTo(0.15, 12);
+  expect(interpolate({ ...START }, b, 0.5).traverse).toEqual(b.traverse);
+  expect(interpolate(a, START, 0.5).traverse).toBeUndefined();
 });
 
 test("step reads no clock and no randomness", () => {
