@@ -32,7 +32,12 @@ export default defineConfig({
       name: "avatar",
       testMatch: "avatar.e2e.ts",
       dependencies: ["chromium"],
-      use: { ...devices["Desktop Chrome"], baseURL: url },
+      // Drawn in software, a full window leaves too little of a CI runner to build characters with.
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 800, height: 500 },
+        baseURL: url,
+      },
     },
     // A small scene lit by `environment`, served from source: the product carries no test hook.
     {

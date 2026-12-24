@@ -13,6 +13,13 @@ function errorsOf(page: Page): string[] {
   return errors;
 }
 
+/** Draws twice a second at most: drawing in software without a pause leaves a CI runner no core to build with. */
+const drawSeldom = (page: Page) =>
+  page.addInitScript(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) => window.setTimeout(() => frame(draw), 500);
+  });
+
 /** Opens the page and stands on the ground with the character built. */
 async function walking(page: Page) {
   await page.goto("/");
@@ -38,6 +45,7 @@ test("the creator changes the figure at once, Done keeps the look after a reload
 }) => {
   test.setTimeout(400_000);
   const errors = errorsOf(page);
+  await drawSeldom(page);
   await walking(page);
   await page.getByRole("button", { name: "Character" }).click();
   const panel = creator(page);
@@ -95,6 +103,7 @@ test("every option on the panel can be chosen by keyboard or pointer and is show
 }) => {
   test.setTimeout(600_000);
   const errors = errorsOf(page);
+  await drawSeldom(page);
   await walking(page);
   await page.keyboard.press("KeyC");
   const panel = creator(page);
@@ -107,10 +116,11 @@ test("every option on the panel can be chosen by keyboard or pointer and is show
       const radio = radios.nth(i);
       if (!(await radio.isVisible())) continue;
       await radio.check();
-      await fitted(page);
       await expect(radio).toBeChecked();
-      await expect(panel.getByRole("status"), "the look could not be shown").toHaveText("");
     }
+    // A choice overtaken by the next is not made: that every shape can be is pieces.test.ts's to show.
+    await fitted(page);
+    await expect(panel.getByRole("status"), "the look could not be shown").toHaveText("");
   }
   for (const name of ["Surprise me", "Reset"]) {
     await panel.getByRole("button", { name }).click();
