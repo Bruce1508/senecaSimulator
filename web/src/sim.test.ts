@@ -1,5 +1,6 @@
+import { Vector3 } from "three";
 import { expect, test } from "vitest";
-import type { SimWorld } from "./capsule";
+import { fits, type SimWorld } from "./capsule";
 import type { Vec3 } from "./contracts";
 import { DT } from "./loop";
 import {
@@ -540,6 +541,9 @@ test("no input leads through a wall, out of the world, or to a speed nothing gav
       expect(y, at).toBeGreaterThan(-2e-3);
       expect(y, at).toBeLessThan(4);
       expect(speedOf(state), at).toBeLessThanOrEqual(RUN_MPS * 1.01);
+      // A step is shorter than the capsule is wide, so one that overlaps nothing has crossed no wall either.
+      const clear = fits(new Vector3(x, y, z), AGENT.height_m * state.height, world);
+      expect(clear, `${at}: inside something`).toBe(true);
     }
   }
 });

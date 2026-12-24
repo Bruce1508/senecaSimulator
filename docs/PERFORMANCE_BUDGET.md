@@ -239,12 +239,12 @@ Measured 2026-12-24 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the 
 |---|---|---|---|---|---|---|---|
 | Frame p95, ms | **50.00** | **33.34** | 16.67 | 16.67 | 16.67 | 16.67 | 16.7 |
 | Frame p99, ms | **116.67** | **83.33** | 16.67 | 16.67 | 16.67 | 16.67 | 25 |
-| Step p95, ms | 0.42 | 0.38 | 0.37 | 0.42 | 0.38 | 0.43 | 1 |
-| Step max, ms | 1.98 | 1.14 | 1.51 | 1.78 | 1.37 | 1.74 | none |
+| Step p95, ms | 0.42 | 0.38 | 0.37 | 0.42 | 0.38 | 0.44 | 1 |
+| Step max, ms | 1.98 | 1.14 | 1.51 | 1.78 | 1.37 | 1.65 | none |
 
-**The first run of each build missed the frame budget**, both in their first replay and stop, with other programs running (load average 10 to 20) and the battery at 5 %; the later runs of both met it. Two more runs of Phase 5 failed and are left out because the lid was closed during them: the system log has the Mac asleep from 14:54:55 to 15:10:33 and from 15:15:59 to 15:22:30, and the replay timed out. No difference in frame time between the builds shows above that noise. GPU p50 on the route was 4.4 to 5.4 ms, main's 4.3 to 5.2 ms, in the last pair, and 4.8 to 5.1 ms with the fixes.
+**The first run of each build missed the frame budget**, both in their first replay and stop, with other programs running (load average 10 to 20) and the battery at 5 %; the later runs of both met it. Two more runs of Phase 5 failed and are left out because the lid was closed during them: the system log has the Mac asleep from 14:54:55 to 15:10:33 and from 15:15:59 to 15:22:30, and the replay timed out. No difference in frame time between the builds shows above that noise. GPU p50 on the route was 4.4 to 5.4 ms, main's 4.3 to 5.2 ms, in the last pair, and 4.4 to 5.4 ms with the fixes.
 
-Draw calls (99), shadow calls (33), GPU memory (262,728,465 B) and world bytes are main's; triangles are 984,033 (main 984,065); the heap was at most 123 MB in both; JS is 404,039 B gzipped, 4,367 B more. The second BVH (`World.seen`) shows in neither the heap nor the frame time.
+Draw calls (99), shadow calls (33), GPU memory (262,728,465 B) and world bytes are main's; triangles are 984,033 (main 984,065); the heap was at most 123 MB in both; JS is 404,150 B gzipped, 4,478 B more. The second BVH (`World.seen`) shows in neither the heap nor the frame time.
 
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.

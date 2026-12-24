@@ -12,7 +12,7 @@ export const CLEARANCE_M = 0.2;
 /** The camera looks past this side of the head, so the figure does not cover what is ahead. */
 const SHOULDER_M = 0.38;
 const RISE_M = 0.22;
-/** Past something narrower than this on both sides of the line of sight the camera is not pulled in. */
+/** What is in the way and narrower than this does not pull the camera in. */
 const POST_M = 0.45;
 /** In third person the view tips down by this, radians, to show the feet and the ground ahead. */
 const TILT = 0.15;
@@ -46,47 +46,50 @@ export function clearance(
   dir: Vector3,
   distance: number,
 ): number {
-  side.set(-dir.z, 0, dir.x);
-  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
-  side.normalize();
-  up.crossVectors(side, dir).normalize();
   let free = distance;
-  for (const [a, b] of [
-    [0, 0],
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ] as const) {
-    from
-      .copy(origin)
-      .addScaledVector(side, a * CLEARANCE_M * 0.9)
-      .addScaledVector(up, b * CLEARANCE_M * 0.9);
-    ray.set(from, dir);
+  for (const offset of around(dir)) {
+    ray.set(from.copy(origin).add(offset), dir);
     const hit = collider.raycastFirst(ray, DoubleSide, 0, distance + CLEARANCE_M);
     if (hit !== null) free = Math.min(free, hit.distance - CLEARANCE_M);
   }
   return Math.max(0, free);
 }
 
-/**
- * Whether what is in the way along unit `dir` is no wider than a post or a trunk: the view is free on both sides of it.
- * Each side is looked along from just this side of any wall there: farther out or in, a wall the view turns into is missed.
- */
-function passes(
-  collider: MeshBVH,
-  origin: Vector3,
-  dir: Vector3,
-  right: Vector3,
-  distance: number,
-) {
-  return [-1, 1].every((sign) => {
-    const out = right.clone().multiplyScalar(sign);
-    ray.set(origin, out);
-    const wall = collider.raycastFirst(ray, DoubleSide, 0, POST_M);
-    const aside = wall === null ? POST_M : wall.distance - 0.02;
-    ray.set(from.copy(origin).addScaledVector(out, aside), dir);
-    return collider.raycastFirst(ray, DoubleSide, 0, distance + CLEARANCE_M) === null;
+/** The five lines that make a ball of CLEARANCE_M swept along unit `dir`, as offsets from its centre's. */
+function around(dir: Vector3): Vector3[] {
+  side.set(-dir.z, 0, dir.x);
+  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+  side.normalize().multiplyScalar(CLEARANCE_M * 0.9);
+  up.crossVectors(side, dir);
+  return [new Vector3(), side.clone(), side.clone().negate(), up.clone(), up.clone().negate()];
+}
+
+/** Whether what has its surface at `point` goes on for POST_M to a side or behind: a wall, a roof or the ground, and not a post or a trunk. */
+function wide(collider: MeshBVH, point: Vector3, normal: Vector3): boolean {
+  const flat = Math.abs(normal.y) > Math.SQRT1_2;
+  const inward = normal.clone().negate();
+  ray.set(from.copy(point).addScaledVector(inward, 1e-3), inward);
+  // The end of a wall is no wider than a post, but the wall goes on behind it.
+  if (!flat && collider.raycastFirst(ray, DoubleSide, 0, POST_M) === null) return true;
+  const level = flat ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0);
+  const along = level.cross(normal).normalize();
+  const ways = flat ? [along, along.clone().cross(normal)] : [along];
+  return ways.some((way) =>
+    [-POST_M, POST_M].some((aside) => {
+      from.copy(point).addScaledVector(way, aside).addScaledVector(normal, CLEARANCE_M);
+      ray.set(from, inward);
+      return collider.raycastFirst(ray, DoubleSide, 0, 2 * CLEARANCE_M) !== null;
+    }),
+  );
+}
+
+/** Whether all that is in the way of the camera along unit `dir` is posts and trunks. */
+function onlyPosts(collider: MeshBVH, origin: Vector3, dir: Vector3, distance: number): boolean {
+  return around(dir).every((offset) => {
+    const line = new Ray(origin.clone().add(offset), dir);
+    return collider
+      .raycast(line, DoubleSide, 0, distance + CLEARANCE_M)
+      .every(({ point, face }) => face != null && !wide(collider, point, face.normal));
   });
 }
 
@@ -187,7 +190,7 @@ export class PlayerCamera {
     };
     const limit = this.#distance * glide;
     let free = behind(1, limit);
-    if (free < limit && passes(collider, over, back, right, limit)) {
+    if (free < limit && onlyPosts(collider, over, back, limit)) {
       // Pulled in by every trunk and post, the view would jump at each one passed. One the camera itself would be in
       // moves it only slowly: running past, it is behind again before that shows.
       const end = from.copy(over).addScaledVector(back, limit);

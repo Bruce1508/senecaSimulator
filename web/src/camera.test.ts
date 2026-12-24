@@ -192,3 +192,33 @@ test("a wall beside the player stays between them and what is behind it, however
       }
     }
 }, 30_000);
+
+test("a wall that ends behind the player, or is lower than their eye, is no post: the camera stays on their side", () => {
+  const walls = [
+    ...[0.31, 0.45, 0.7].flatMap((x) => [
+      { x, start: 0.3, high: 3, pitch: 0 },
+      { x: -x, start: 0.3, high: 3, pitch: 0 },
+      { x: -x, start: 1.5, high: 3, pitch: 0 },
+    ]),
+    ...[-1, 1].map((beside) => ({ x: beside * 0.31, start: -15, high: 1.5, pitch: 0.4 })),
+  ];
+  for (const { x, start, high, pitch } of walls) {
+    const wall = scene(FLOOR, [
+      [x + Math.sign(x) * 0.05, high / 2, start + 15],
+      [0.1, high, 30],
+    ]);
+    // Turned further, the camera looks round the wall's end from over the shoulder, as it does without the post rule.
+    for (let turn = 0; turn < 0.46; turn += 0.02) {
+      const { position } = settle(new PlayerCamera(true), wall, {
+        yaw: Math.sign(x) * turn,
+        pitch,
+      });
+      const to = position.clone().sub(EYE);
+      const reach = to.length();
+      expect(
+        wall.raycastFirst(new Ray(EYE, to.normalize()), DoubleSide, 0, reach),
+        `a ${high} m wall from ${start} m behind, ${x} m aside, the view turned ${turn.toFixed(2)} rad`,
+      ).toBeNull();
+    }
+  }
+}, 30_000);
