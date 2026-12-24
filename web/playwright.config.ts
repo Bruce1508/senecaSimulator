@@ -36,6 +36,8 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 800, height: 500 },
+        // An action that never gets through fails by name instead of using up its test's time.
+        actionTimeout: 60_000,
         baseURL: url,
       },
     },
