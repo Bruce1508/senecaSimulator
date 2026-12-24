@@ -14,7 +14,7 @@ const LIT =
   "RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );";
 
 const SUN_SHADOW = /* glsl */ `
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS >= 2
 float withinBox(const in vec4 at, const in float fade) {
   vec2 edge = min(at.xy, 1.0 - at.xy);
   return smoothstep(0.0, fade, min(edge.x, edge.y));
@@ -30,21 +30,26 @@ float sunShadow() {
   float lit = 1.0;
   if (inNear < 1.0 && inFar > 0.0) lit = mix(1.0, mapShadow(1, vDirectionalShadowCoord[ 1 ]), inFar);
   if (inNear > 0.0) lit = mix(lit, mapShadow(0, vDirectionalShadowCoord[ 0 ]), inNear);
+  #if NUM_DIR_LIGHT_SHADOWS == 3
+  float inAvatar = withinBox(vDirectionalShadowCoord[ 2 ], 0.02);
+  if (inAvatar > 0.0 && lit > 0.0) lit = min(lit, mix(1.0, getShadow(directionalShadowMap[ 2 ], directionalLightShadows[ 2 ].shadowMapSize, directionalLightShadows[ 2 ].shadowIntensity, directionalLightShadows[ 2 ].shadowBias, directionalLightShadows[ 2 ].shadowRadius, vDirectionalShadowCoord[ 2 ]), inAvatar));
+  #endif
   return lit;
 }
 #endif
 `;
 
 /**
- * One sun with two shadow maps: directional light 0 is shaded by its own map near the view and by light 1's map beyond
- * it, and light 1 only carries that map. A scene with one light keeps three's shading.
+ * One sun with several shadow maps: directional light 0 is shaded by its own map near the view, by light 1's map beyond
+ * it, and by light 2's map of the avatar alone where there is one; lights 1 and 2 only carry those maps. A scene with
+ * one light keeps three's shading.
  */
 export function joinSunShadows(): void {
   ShaderChunk.shadowmap_pars_fragment += SUN_SHADOW;
   ShaderChunk.lights_fragment_begin = once(
     ShaderChunk.lights_fragment_begin,
     `${SHADOW}\n\t\t#endif\n\t\t${LIT}`,
-    `#if NUM_DIR_LIGHT_SHADOWS == 2
+    `#if NUM_DIR_LIGHT_SHADOWS >= 2
     directLight.color *= ( directLight.visible && receiveShadow ) ? sunShadow() : 1.0;
     #else
     ${SHADOW}

@@ -1,7 +1,16 @@
 import { expect, test } from "vitest";
 import type { Vec3 } from "./contracts";
 import { DT } from "./loop";
-import { type InputFrame, RUN_MPS, type SimWorld, type State, step, WALK_MPS } from "./sim";
+import {
+  GRAVITY_MPS2,
+  type InputFrame,
+  JUMP_MPS,
+  RUN_MPS,
+  type SimWorld,
+  type State,
+  step,
+  WALK_MPS,
+} from "./sim";
 import { AGENT, box, feetOf, level, standing, syntheticWorld, wall } from "./testworld";
 
 const IDLE: InputFrame = { forward: 0, right: 0, run: false, yaw: 0, pitch: 0 };
@@ -45,7 +54,7 @@ test("the cases below are written for agent.json's player", () => {
   });
 });
 
-test("walks north (−Z) at 1.4 m/s and runs at 6.0 m/s, grounded", () => {
+test("walks north (−Z) at 2.0 m/s and runs at 8.0 m/s, grounded", () => {
   const walked = hold(FLAT, WALK, 60);
   expectFeet(walked, [0, 0, -WALK_MPS]);
   expect(walked.grounded).toBe(true);
@@ -232,4 +241,53 @@ test("a fall at 55 m/s (0.92 m a step) stops on a roof of no thickness from ever
     expectFeet(landed, [0, 0, 0]);
     expect(landed.grounded).toBe(true);
   }
+});
+
+test("a jump from the ground rises 0.46 m and lands where it took off, grounded, after 0.61 s", () => {
+  let state = standing([0, 0, 0]);
+  state = step(state, { ...IDLE, jump: true }, DT, FLAT);
+  expect(state.grounded).toBe(false);
+  let apex = 0;
+  let steps = 1;
+  while (!state.grounded && steps < 120) {
+    state = step(state, IDLE, DT, FLAT);
+    apex = Math.max(apex, feetOf(state)[1]);
+    steps++;
+  }
+  expect(apex).toBeCloseTo((JUMP_MPS * JUMP_MPS) / (2 * GRAVITY_MPS2), 1);
+  expect(steps * DT).toBeCloseTo((2 * JUMP_MPS) / GRAVITY_MPS2, 1);
+  expectFeet(state, [0, 0, 0], 6);
+  expect(state.vy).toBe(0);
+});
+
+test("a running jump up the steepest walkable slope leaves the ground", () => {
+  const ramp = rampOf(40);
+  const halfway = hold(ramp, WALK, seconds(1.5));
+  expect(halfway.grounded).toBe(true);
+  expect(feetOf(halfway)[1]).toBeGreaterThan(0.3);
+  const off = step(halfway, { ...RUN, jump: true }, DT, ramp);
+  expect(off.grounded, "the slope took the jump away").toBe(false);
+  expect(off.vy).toBeGreaterThan(0);
+  const landed = hold(ramp, IDLE, seconds(1), off);
+  expect(landed.grounded).toBe(true);
+});
+
+test("jump does nothing in the air, and a jump at run speed keeps the run's pace", () => {
+  const falling = standing([0, 3, 0], false);
+  expect(step(falling, { ...IDLE, jump: true }, DT, FLAT).vy).toBeLessThan(0);
+  const run = step(standing([0, 0, 0]), { ...RUN, jump: true }, DT, FLAT);
+  expect(-feetOf(run)[2] / DT).toBeCloseTo(RUN_MPS, 6);
+});
+
+test("a jump that meets a ceiling falls at once: keeping its speed, it would hang there by the head", () => {
+  const under = syntheticWorld([...FLOOR, ...level(1.9, -5, 5, -5, 5)]);
+  let state = step(standing([0, 0, 0]), { ...IDLE, jump: true }, DT, under);
+  let steps = 1;
+  while (!state.grounded && steps < 120) {
+    state = step(state, IDLE, DT, under);
+    steps++;
+  }
+  // Up 0.15 m at 3 m/s and down again takes a quarter of a second.
+  expect(steps * DT, "the head stuck to the ceiling").toBeLessThan(0.3);
+  expectFeet(state, [0, 0, 0], 6);
 });

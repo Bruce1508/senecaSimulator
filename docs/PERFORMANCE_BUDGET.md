@@ -212,6 +212,26 @@ Measured 2026-12-23 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the 
 
 The difference is in drawing the sky at load: the 512² cube has four times the pixels of the former 256², and a second 256² capture is drawn without the sun disc. Budget 5,000 ms.
 
+### The player's character (Phase 4, D-35, D-36)
+Measured 2026-12-24 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the reference M1**, Chromium 161 headless with ANGLE Metal, 1440×900 at DPR 2 (canvas 2160×1350), world `416c61115416842b`, uncommitted work on top of `dac8f43`. "Before" is `dac8f43`, measured 2026-12-23 with the same command. Command: `cd web && SHOTS=p4-after npm run perf`; `web/perf_report.json` is that run. Every budget passes and none was changed. Other programs were running (load average about 17 as it ended), so read the times as upper readings, not as a quiet machine's.
+
+| | Before | After | Budget |
+|---|---|---|---|
+| Draw calls | 90 | 99 | 150 |
+| Shadow pass, after the first frame | 29 | 33 | 60 |
+| Triangles | 889,787 | 984,065 | 1,500,000 |
+| GPU memory, B | 257,641,623 | 262,728,465 | 268,435,456 |
+| JS heap, MB | 92 | 103 | 314 |
+| JS, B gzipped (the head's data is 106 kB of it) | 228,875 | 399,643 | 1,000,000 |
+| Frame p95 / p99, ms (vsync-locked, a ceiling reading) | 16.67 / 16.67 | 16.67 / 16.67 | 16.7 / 25 |
+| Step p95, ms | 0.31 | 0.36 | 1 |
+
+**GPU memory has 5,706,991 B (5.4 MiB) left**: little more can be added without freeing some. The route was recorded again for the new speeds (2.0 and 8.0 m/s), so a replay has about 1,730 frames against 2,290.
+
+**GPU time**, measured earlier the same day, before the hair and the running jump were reworked, under a load average of 43 to 64: old and new in turn, three interleaved rounds on the new route; "old" is `dac8f43` rebuilt with only the two speeds and the route changed. Medians of the three, p50 / p95 ms: old 5.43 / 8.95, new third-person 5.49 / 9.54, new first-person 5.82 / 8.30. Rounds of one build differ by up to 1.1 ms at p50 and 2.2 ms at p95, so the difference is within the noise. The main thread's work per frame rose from 1.53 to 1.96 ms at p50 in third person. p99 frame time was 16.67 ms in all nine runs.
+
+**Building the character**, also measured before that rework: it appears 5.8 to 5.9 s after the page opens, about 5.1 s after the walk is playable (three loads of the production build from localhost), in a worker; the visitor walks meanwhile without a body.
+
 ## Profiling
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.

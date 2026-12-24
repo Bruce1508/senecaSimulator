@@ -3,8 +3,8 @@ import { ExtendedTriangle, type MeshBVH } from "three-mesh-bvh";
 import type { Agent, Vec3 } from "./contracts";
 
 /**
- * One simulation step's input: held movement keys (each axis −1, 0 or 1) and the mouse-look change for this step,
- * in radians. A recording is a JSON array of these, one per step.
+ * One simulation step's input: held movement keys (each axis −1, 0 or 1), the mouse-look change for this step in
+ * radians, and whether jump was pressed this step (absent means no). A recording is a JSON array of these, one per step.
  */
 export interface InputFrame {
   readonly forward: number;
@@ -12,6 +12,7 @@ export interface InputFrame {
   readonly run: boolean;
   readonly yaw: number;
   readonly pitch: number;
+  readonly jump?: boolean;
 }
 
 /**
@@ -33,9 +34,11 @@ export interface SimWorld {
 }
 
 /** Walk and run speeds and gravity, docs/ARCHITECTURE.md §6. */
-export const WALK_MPS = 1.4;
-export const RUN_MPS = 6.0;
+export const WALK_MPS = 2.0;
+export const RUN_MPS = 8.0;
 export const GRAVITY_MPS2 = 9.81;
+/** Take-off speed of a jump from the ground: the feet rise 0.46 m, and the round foot of the capsule clears a little more. */
+export const JUMP_MPS = 3.0;
 /** How far a grounded capsule follows the ground down, so slopes and kerbs do not leave it floating (§7). */
 export const SNAP_M = 0.4;
 /** Caps the fall speed, so a fall off the world does not grow the number of sub-moves without bound. */
@@ -170,7 +173,8 @@ function climb(feet: Vector3, walk: Vector3, world: SimWorld): Moved | undefined
 }
 
 /**
- * Advances the player by `dt` seconds: walks (or runs) horizontally along the view's yaw, falls under gravity,
+ * Advances the player by `dt` seconds: walks (or runs) horizontally along the view's yaw, jumps if asked on the ground,
+ * falls under gravity,
  * collides as a capsule with `world` (agent.json's radius and height), climbs steps up to the step height, treats
  * surfaces steeper than the slope limit as walls and follows the ground down while grounded.
  * Pure and deterministic: no clock, randomness or DOM.
@@ -187,13 +191,17 @@ export function step(state: State, input: InputFrame, dt: number, world: SimWorl
     0,
     (-cosYaw * input.forward - sinYaw * input.right) * scale,
   );
-  const vy = Math.max((state.grounded ? 0 : state.vy) - GRAVITY_MPS2 * dt, -TERMINAL_MPS);
+  const jumps = state.grounded && input.jump === true;
+  const vy = Math.max(
+    (jumps ? JUMP_MPS : state.grounded ? 0 : state.vy) - GRAVITY_MPS2 * dt,
+    -TERMINAL_MPS,
+  );
   const eye = world.agent.eye_height_m;
   const [x, y, z] = state.position;
   const feet = new Vector3(x, y - eye, z);
 
   let next = move(feet, new Vector3(walk.x, vy * dt, walk.z), world);
-  if (state.grounded) {
+  if (state.grounded && !jumps) {
     const wanted = walk.lengthSq();
     const progress = (next.feet.x - feet.x) * walk.x + (next.feet.z - feet.z) * walk.z;
     if (wanted > 0 && (!next.ground || progress < 0.99 * wanted)) {
@@ -204,12 +212,16 @@ export function step(state: State, input: InputFrame, dt: number, world: SimWorl
       if (snapped.ground) next = snapped;
     }
   }
+  // A slope rises faster under a running jump than the jump does at first: touching it does not end the jump.
+  const grounded = next.ground && vy <= 0;
+  // Kept, the speed of a jump under a ceiling would hold the head against it until gravity had used it up.
+  const bumped = vy > 0 && next.feet.y - feet.y < 0.5 * vy * dt;
   return {
     position: [next.feet.x, next.feet.y + eye, next.feet.z],
     yaw,
     pitch,
-    vy: next.ground ? 0 : vy,
-    grounded: next.ground,
+    vy: grounded || bumped ? 0 : vy,
+    grounded,
   };
 }
 

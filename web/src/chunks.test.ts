@@ -15,6 +15,12 @@ test("the two sun maps are joined in three's own light loop, and the second ligh
   expect(ShaderChunk.lights_fragment_begin).toMatch(/#if UNROLLED_LOOP_INDEX == 0\s+RE_Direct\(/);
 });
 
+test("the avatar's own map darkens the sun's light only where there is a third map and only inside its box", () => {
+  const { shadowmap_pars_fragment: glsl } = ShaderChunk;
+  expect(glsl).toMatch(/#if NUM_DIR_LIGHT_SHADOWS == 3\s+float inAvatar = withinBox\(/);
+  expect(glsl).toMatch(/lit = min\(lit, mix\(1\.0, getShadow\(directionalShadowMap\[ 2 \]/);
+});
+
 test("fog is mixed by distance in linear light before tone mapping, and three's own fog is gone", () => {
   const [towards, away] = [new Color(1, 0.5, 0.25), new Color(0.25, 0.5, 1)];
   hazeTowardsHorizon(towards, away);

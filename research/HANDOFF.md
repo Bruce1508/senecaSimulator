@@ -140,6 +140,10 @@ The files:
 | [CAMPUS_PREVIEW.html](CAMPUS_PREVIEW.html) | 2.5 | Offline 3D view: 16 toggleable layers, building and map labels, Massing layer, height-discrepancy colouring, conflict markers, slice outline and route, estimated (wireframe) vs measured (solid) geometry, attribution |
 | [validation/](validation/) | 2–3 | Evidence only (`results/`). The code now lives in [../pipeline/](../pipeline/). |
 
+**Phase 4, the player's character (2026-12-24; D-35, D-36; branch `phase4-character`, pull request open, merging is the owner's call).** An avatar sculpted in code, with a head baked from MakeHuman's CC0 mesh (approved by the owner on 2026-12-24), 18 categories and 83 options, a creator panel with a live preview, planted-foot animation, and a third-person camera beside the first-person one (V or the wheel). Physics and collision are unchanged; a jump (Space) is new. On 2026-12-24 the owner raised the walk to 2.0 m/s and the run to 8.0 m/s, and the route was recorded again for them. Figures in [PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md). All 10 findings of the technical review are fixed. No independent visual review has passed the character as a whole. The last one, after the hair and the running jump were reworked, failed both again (cap-like hairlines, a moulded look to every style, a flight that still reads as one split); earlier ones passed the camera and, narrowly, the difference between the three faces, and failed the faces (hollow cheeks on Defined), the body and clothes, the options and the motion. The owner decided on 2026-12-24 to keep this version with those defects and to stop the visual work. Building the character takes about 6 s on an M4 Pro; the M1 is not measured. Previews, videos and findings: `data/phase4_character_review.zip` (local, not in Git).
+- **Open:** the owner's review of that package, the M1 check, and Safari itself.
+- **Not included:** other players. The state they would need exists already: `Motion` (feet, yaw, pitch, grounded) and the appearance code, about 20 characters.
+
 ## Findings that should shape the build
 
 From Phase 1 (the reference):

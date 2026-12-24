@@ -31,6 +31,13 @@ export const NEAR_STEP_TEXELS = 160;
 /** The far shadow map: the whole slice, drawn once. Its shadows fade out over this share of each side. */
 export const FAR_MAP_PX = [4096, 2048] as const;
 export const FAR_FADE = 0.05;
+/** The avatar's own shadow map: this square around the figure, redrawn every frame with nothing else in it. */
+export const AVATAR_BOX_M = 2.8;
+export const AVATAR_MAP_PX = 512;
+/** How far down-sun the avatar's shadow falls: from a jump onto the ground at this sun's 28°, and onto a near wall. */
+export const AVATAR_CAST_M = 8;
+/** The avatar's layer: its own shadow camera sees only this, and the campus shadow maps, which stay static, do not. */
+export const AVATAR_LAYER = 1;
 
 /**
  * The near box's centre for a view centred on `at`, on a grid along the light's axes: shadow edges stay put while the
