@@ -507,7 +507,7 @@ describe.each([
     expect(jolt, "the hips changed speed at once, metres a frame").toBeLessThan(0.05);
   });
 
-  it.runIf(high > 0.62)("bears on the obstacle with a hand", () => {
+  it("bears on the obstacle with a hand, or steps over one too low to need it", () => {
     const at = new Vector3();
     let nearest = Number.POSITIVE_INFINITY;
     cross(input, high, deep, (r, s) => {
@@ -518,7 +518,8 @@ describe.each([
         nearest = Math.min(nearest, Math.hypot(at.y - high, at.z - over.grip[2]));
       }
     });
-    expect(nearest).toBeLessThan(0.13);
+    if (high > 0.62) expect(nearest).toBeLessThan(0.13);
+    else expect(nearest).toBeGreaterThan(0.13);
   });
 });
 
