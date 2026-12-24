@@ -1,19 +1,14 @@
 import { Box3, Line3 } from "three";
+import type { SimWorld } from "./capsule";
 import type { Agent, Fence, Gameplay, Vec2, Vec3 } from "./contracts";
 import { DT } from "./loop";
-import { type InputFrame, type SimWorld, type State, step } from "./sim";
+import { atRest, type InputFrame, type State, step } from "./sim";
 
 /** The player standing at the gameplay spawn, facing the goal; the first steps settle it on the ground. */
 export function spawnState(gameplay: Gameplay, agent: Agent): State {
   const [x, y, z] = gameplay.spawn.position;
   const [gx, , gz] = gameplay.goal.position;
-  return {
-    position: [x, y + agent.eye_height_m, z],
-    yaw: Math.atan2(x - gx, z - gz),
-    pitch: 0,
-    vy: 0,
-    grounded: false,
-  };
+  return atRest([x, y + agent.eye_height_m, z], Math.atan2(x - gx, z - gz));
 }
 
 const isAxis = (v: unknown): boolean => v === -1 || v === 0 || v === 1;
@@ -37,7 +32,12 @@ export function isRecording(value: unknown): value is InputFrame[] {
         typeof f.run === "boolean" &&
         isAngle(f.yaw) &&
         isAngle(f.pitch) &&
-        (!("jump" in f) || typeof f.jump === "boolean"),
+        [
+          "jump" in f && f.jump,
+          "hold" in f && f.hold,
+          "jog" in f && f.jog,
+          "crouch" in f && f.crouch,
+        ].every((v) => typeof v === "boolean"),
     )
   );
 }

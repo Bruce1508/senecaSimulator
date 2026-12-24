@@ -1,7 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
+import type { SimWorld } from "./capsule";
 import { Input, LOOK_RAD_PER_PX } from "./input";
 import { DT, FixedStep, MAX_STEPS } from "./loop";
-import { type InputFrame, interpolate, type SimWorld, type State, step } from "./sim";
+import { atRest, type InputFrame, interpolate, type State, step } from "./sim";
 import { level, standing, syntheticWorld } from "./testworld";
 
 const WORLD: SimWorld = syntheticWorld(level(0, -500, 500, -500, 500));
@@ -12,6 +13,8 @@ const RECORDING: readonly InputFrame[] = Array.from({ length: 1200 }, (_, i) => 
   forward: [1, 1, 1, 0, -1][Math.floor(i / 97) % 5] ?? 0,
   right: [0, 1, -1][Math.floor(i / 61) % 3] ?? 0,
   run: Math.floor(i / 233) % 2 === 1,
+  ...(i % 131 === 0 ? { jump: true } : {}),
+  ...(i % 131 < 9 ? { hold: true } : {}),
   yaw: 0.01 * Math.sin(i / 17),
   pitch: 0.004 * Math.cos(i / 29),
 }));
@@ -62,6 +65,10 @@ test("a long frame runs at most 5 steps and drops the excess", () => {
   expect(loop.current).toBe(MAX_STEPS);
 });
 
+test.each([30, 60, 120, 144])("a %i Hz screen plays the recording to the identical state", (hz) => {
+  expect(playThroughLoop([1 / hz])).toStrictEqual(replay(RECORDING));
+});
+
 test("a frame of 7.25 steps runs 5 and keeps only the quarter step", () => {
   const loop = new FixedStep(0);
   expect(loop.advance(DT * 7.25, (state) => state + 1)).toBeCloseTo(0.25, 9);
@@ -93,15 +100,15 @@ test("a frame that runs 5 steps turns the view by the mouse movement once", () =
   loop.advance(DT * 5.5, (state) => step(state, input.sample(), DT, WORLD));
   expect(loop.current.yaw).toBe(START.yaw - 100 * LOOK_RAD_PER_PX);
   expect(loop.current.pitch).toBe(START.pitch + 50 * LOOK_RAD_PER_PX);
-  const once = step(START, { forward: 1, right: 0, run: false, yaw: 0, pitch: 0 }, DT, WORLD);
-  expect(
-    Math.hypot(...loop.current.position.map((v, i) => v - (START.position[i] ?? 0))),
-  ).toBeCloseTo(5 * Math.hypot(...once.position.map((v, i) => v - (START.position[i] ?? 0))), 12);
+  const walk = { forward: 1, right: 0, run: false, yaw: 0, pitch: 0 } as const;
+  const look = { yaw: -100 * LOOK_RAD_PER_PX, pitch: 50 * LOOK_RAD_PER_PX };
+  const frames: InputFrame[] = [{ ...walk, ...look }, walk, walk, walk, walk];
+  expect(loop.current).toStrictEqual(replay(frames));
 });
 
 test("interpolation is linear in alpha", () => {
-  const a: State = { position: [0, 2, -4], yaw: 1, pitch: -0.2, vy: -1, grounded: false };
-  const b: State = { position: [2, 4, 0], yaw: 2, pitch: 0.2, vy: 0, grounded: true };
+  const a: State = { ...atRest([0, 2, -4], 1, -0.2), vy: -1 };
+  const b: State = atRest([2, 4, 0], 2, 0.2, true);
   const mid = interpolate(a, b, 0.5);
   expect(mid.position).toEqual([1, 3, -2]);
   expect(mid.yaw).toBe(1.5);
@@ -140,7 +147,8 @@ test("the drawn pose stays between the previous and current states", () => {
       expect(v).toBeGreaterThanOrEqual(Math.min(a, b));
       expect(v).toBeLessThanOrEqual(Math.max(a, b));
     }
-    expect(interpolate(previous, current, 0)).toStrictEqual(previous);
+    const { position, yaw, pitch } = previous;
+    expect(interpolate(previous, current, 0)).toMatchObject({ position, yaw, pitch });
   });
   expect(frames).toBeGreaterThan(100);
 });

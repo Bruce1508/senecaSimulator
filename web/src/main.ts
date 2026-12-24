@@ -16,6 +16,7 @@ import { type Avatar, createAvatar, workerBuilder } from "./avatar/build";
 import { Creator } from "./avatar/creator";
 import { Figure } from "./avatar/figure";
 import { PlayerCamera } from "./camera";
+import { groundCos, type SimWorld } from "./capsule";
 import type { Vec3 } from "./contracts";
 import { environment } from "./environment";
 import { byId, hud } from "./hud";
@@ -32,7 +33,7 @@ import {
   shadowPassCalls,
 } from "./perf";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
-import { groundCos, type InputFrame, interpolate, type SimWorld, type State } from "./sim";
+import { atRest, type InputFrame, interpolate, type State } from "./sim";
 import { AVATAR_LAYER, NEAR_BOX_M } from "./sun";
 import { loadWorld, type World } from "./world";
 
@@ -240,7 +241,7 @@ function view(
     if (at === undefined) return;
     const { y: yaw } = new Euler().setFromQuaternion(camera.quaternion, "YXZ");
     const eye = at.y + manifest.agent.eye_height_m;
-    enterWalk({ position: [at.x, eye, at.z], yaw, pitch: 0, vy: 0, grounded: false });
+    enterWalk(atRest([at.x, eye, at.z], yaw));
     lock();
   });
   document.addEventListener("pointerlockchange", () => {
@@ -267,8 +268,7 @@ function view(
       const at = left === undefined ? groundAt(clientWidth / 2, clientHeight / 2) : undefined;
       const eye = manifest.agent.eye_height_m;
       if (left !== undefined) enterWalk(left.player);
-      else if (at !== undefined)
-        enterWalk({ position: [at.x, at.y + eye, at.z], yaw: 0, pitch: 0, vy: 0, grounded: true });
+      else if (at !== undefined) enterWalk(atRest([at.x, at.y + eye, at.z], 0, 0, true));
       else return;
     }
     if (walk === undefined) return;

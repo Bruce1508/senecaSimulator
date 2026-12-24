@@ -1,4 +1,4 @@
-import { Group } from "three";
+import { BufferAttribute, BufferGeometry, Group, Mesh } from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshBVH, StaticGeometryGenerator } from "three-mesh-bvh";
@@ -28,6 +28,23 @@ async function fetchOk(url: URL): Promise<Response> {
 
 const hex = (digest: ArrayBuffer): string =>
   Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/**
+ * Unseen walls that carry the fences up to the sky: a fence is a boundary, and a player who climbs something beside one
+ * could jump or climb over its top.
+ */
+function aboveFences({ fences, bounds }: Manifest): Mesh[] {
+  const low = bounds.min[1];
+  const high = bounds.max[1];
+  return fences.map(({ polyline }) => {
+    const geometry = new BufferGeometry();
+    const corners = polyline.flatMap(([x, z]) => [x, low, z, x, high, z]);
+    geometry.setAttribute("position", new BufferAttribute(new Float32Array(corners), 3));
+    const panels = polyline.slice(1).map((_, i) => i * 2);
+    geometry.setIndex(panels.flatMap((i) => [i, i + 1, i + 3, i, i + 3, i + 2]));
+    return new Mesh(geometry);
+  });
+}
 
 /**
  * Fetches `manifest.json` under `base` and refuses anything `isManifest` rejects (another schema major included),
@@ -90,7 +107,7 @@ export async function loadWorld(base: URL): Promise<World> {
 
   performance.mark("bvh-start");
   for (const scene of collision) scene.updateMatrixWorld(true);
-  const generator = new StaticGeometryGenerator(collision);
+  const generator = new StaticGeometryGenerator([...collision, ...aboveFences(manifest)]);
   generator.attributes = ["position"];
   generator.useGroups = false;
   const collider = new MeshBVH(generator.generate());

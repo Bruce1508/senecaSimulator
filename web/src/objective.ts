@@ -1,6 +1,7 @@
+import type { SimWorld } from "./capsule";
 import type { Agent, Gameplay, Vec3 } from "./contracts";
 import { feet } from "./route";
-import { type InputFrame, type SimWorld, type State, step } from "./sim";
+import { type InputFrame, type State, step } from "./sim";
 
 /**
  * The player on the objective "Walk to the CITE building" (docs/PRODUCT.md): the steps run so far, the feet's

@@ -3,11 +3,12 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import recording from "../e2e/route.json";
+import type { SimWorld } from "./capsule";
 import type { Fence, Gameplay, Vec2, Vec3 } from "./contracts";
 import { DT } from "./loop";
 import { begin, type Play, play } from "./objective";
 import { checkpoints, feet, isRecording, replay, scoreRoute, spawnState } from "./route";
-import { type InputFrame, type SimWorld, type State, step } from "./sim";
+import { atRest, type InputFrame, type State, step } from "./sim";
 import { box, level, syntheticWorld } from "./testworld";
 import { loadWorld, type World } from "./world";
 
@@ -143,6 +144,28 @@ describe("the slice route", () => {
     };
     await expect(`${JSON.stringify(node)}\n`).toMatchFileSnapshot("../e2e/route.node.json");
   }, 60_000);
+
+  test("a player already above the fence cannot get over it: it is a boundary up to the sky", () => {
+    const fence = world.manifest.fences[0];
+    if (fence === undefined) throw new Error("the slice has no fence");
+    fence.polyline.slice(1).forEach(([bx, bz], i) => {
+      const [ax, az] = fence.polyline[i] as Vec2;
+      const length = Math.hypot(bx - ax, bz - az);
+      const [nx, nz] = [(bz - az) / length, (ax - bx) / length];
+      const side = (x: number, z: number) => (x - ax) * nx + (z - az) * nz;
+      for (const from of [1, -1]) {
+        const x = (ax + bx) / 2 + nx * from;
+        const z = (az + bz) / 2 + nz * from;
+        let state: State = atRest([x, 40, z], Math.atan2(nx * from, nz * from));
+        for (let n = 0; n < 60; n++)
+          state = step(state, { forward: 1, right: 0, run: true, yaw: 0, pitch: 0 }, DT, sim);
+        const [sx, , sz] = state.position;
+        expect(side(sx, sz) * from, `crossed panel ${i}`).toBeGreaterThan(
+          sim.agent.radius_m - 0.01,
+        );
+      }
+    });
+  });
 });
 
 describe("scoreRoute", () => {

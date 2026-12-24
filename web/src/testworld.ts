@@ -1,8 +1,9 @@
 import { BufferAttribute, BufferGeometry } from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import fixture from "../../contracts/fixtures/synthetic/manifest.json";
+import type { SimWorld } from "./capsule";
 import type { Agent, Vec3 } from "./contracts";
-import type { SimWorld, State } from "./sim";
+import { atRest, type State } from "./sim";
 
 /** The player of the committed synthetic world, which pipeline/webfixture.py seals from agent.json. */
 export const AGENT: Agent = fixture.agent;
@@ -46,13 +47,8 @@ export function syntheticWorld(...shapes: Vec3[][]): SimWorld {
 }
 
 /** A player standing with its feet at `feet`, looking north, level. */
-export const standing = (feet: Vec3, grounded = true): State => ({
-  position: [feet[0], feet[1] + AGENT.eye_height_m, feet[2]],
-  yaw: 0,
-  pitch: 0,
-  vy: 0,
-  grounded,
-});
+export const standing = (feet: Vec3, grounded = true): State =>
+  atRest([feet[0], feet[1] + AGENT.eye_height_m, feet[2]], 0, 0, grounded);
 
 /** The feet of a player state. */
 export const feetOf = (state: State): Vec3 => [
