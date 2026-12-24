@@ -39,3 +39,22 @@ test("clear forgets held keys and pending look", () => {
   input.clear();
   expect(input.sample()).toEqual({ forward: 0, right: 0, run: false, yaw: 0, pitch: 0 });
 });
+
+test("a jump pressed before the input is cleared is forgotten", () => {
+  const input = new Input();
+  input.key("Space", true);
+  input.clear();
+  expect(input.sample().jump).toBeUndefined();
+});
+
+test("Space jumps on the next step only, once per press however long it is held", () => {
+  const input = new Input();
+  input.key("Space", true);
+  expect(input.sample().jump).toBe(true);
+  expect(input.sample().jump).toBeUndefined();
+  input.key("Space", true);
+  expect(input.sample().jump).toBeUndefined();
+  input.key("Space", false);
+  input.key("Space", true);
+  expect(input.sample().jump).toBe(true);
+});

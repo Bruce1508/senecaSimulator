@@ -36,7 +36,8 @@ export function isRecording(value: unknown): value is InputFrame[] {
         isAxis(f.right) &&
         typeof f.run === "boolean" &&
         isAngle(f.yaw) &&
-        isAngle(f.pitch),
+        isAngle(f.pitch) &&
+        (!("jump" in f) || typeof f.jump === "boolean"),
     )
   );
 }

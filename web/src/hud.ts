@@ -2,7 +2,8 @@ import type { Manifest, Source } from "./contracts";
 import { DT } from "./loop";
 import { formatDistance, formatTime, type Play } from "./objective";
 
-function byId<T extends HTMLElement>(id: string, kind: new () => T): T {
+/** The element `index.html` gives this id. */
+export function byId<T extends HTMLElement>(id: string, kind: new () => T): T {
   const element = document.getElementById(id);
   if (!(element instanceof kind)) throw new Error(`index.html has no #${id}`);
   return element;

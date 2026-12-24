@@ -74,7 +74,8 @@ test("the spawn→goal replay on the real bake, measured against the performance
   // Cross-origin isolation gives rAF timestamps 5 µs resolution instead of 100 µs, which reads a 16.67 ms vsync
   // interval as 16.6 or 16.8 ms. The page's assets are all same-origin, so it renders the same.
   await page.route(
-    (url) => url.pathname === "/",
+    // An isolated page may only start a worker whose script is isolated too.
+    (url) => url.pathname === "/" || /\/worker-[^/]*\.js$/.test(url.pathname),
     async (route) => {
       const response = await route.fetch();
       await route.fulfill({

@@ -43,10 +43,17 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 
 ## 6. First-person controller
 - A custom capsule: radius 0.30 m, height 1.75 m, eye 1.62 m (from `agent.json`).
-- Walk 1.4 m/s, run 6.0 m/s, gravity 9.81 m/s².
+- Walk 2.0 m/s, run 8.0 m/s, gravity 9.81 m/s².
 - Speeds apply at once, with no acceleration or friction; the constants live in `web/src/sim.ts`. Fall speed is capped at 55 m/s.
 - Mouse look via Pointer Lock. Escape pauses.
 - No physics engine. The reference studied in research shipped without one, and three-mesh-bvh `shapecast` already gives capsule–triangle contacts. Revisit only if rigid-body props become a requirement ([DECISIONS.md](DECISIONS.md) D-04).
+
+### Avatar and third person (D-35, D-36)
+- `sim.ts` stays the only owner of movement. `Space` sets `jump` on an input frame, and `step` lifts a grounded player at 3.0 m/s; recordings without the field replay as before.
+- `web/src/avatar/`: `appearance.ts` (the catalogue of choices, its code and storage), `sdf.ts` (fields and meshing), `body.ts`, `head.ts` (the baked head in `contracts/avatar/head.json`, from `pipeline/avatar_head.py`, fitted to the sculpted body), `wardrobe.ts`, `paint.ts` (what is sculpted, worn and drawn), `pieces.ts` (meshes, colours, weights), `worker.ts` and `build.ts` (from an appearance to a skinned mesh), `animate.ts` (motion from feet, yaw and `grounded`), `figure.ts` (the avatar in the world), `creator.ts` (the panel). Nothing in it writes to the simulation.
+- `web/src/camera.ts` places the view: at the eye, or over the shoulder with every ray against `collision.glb`.
+- The world is playable before the avatar is built. If the build fails the page says so and stays in first person. `?replay=` without `?perf`, and `?stop=`, draw no avatar; `?perf&replay=` waits for it. `?view=first` starts in first person.
+- Another player would be a `Motion` (feet, yaw, pitch, grounded) and an appearance code. Neither is sent anywhere now.
 
 ## 7. Collision, slopes, stairs, passages, fences
 - **Collision mesh.** A separate, merged, simplified GLB: terrain, building prisms, fence walls and passage roofs. Nothing decorative collides.

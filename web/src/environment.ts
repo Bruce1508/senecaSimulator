@@ -34,6 +34,10 @@ import {
 import { Sky } from "three/addons/objects/Sky.js";
 import { hazeTowardsHorizon, joinSunShadows } from "./chunks";
 import {
+  AVATAR_BOX_M,
+  AVATAR_CAST_M,
+  AVATAR_LAYER,
+  AVATAR_MAP_PX,
   FAR_MAP_PX,
   farBox,
   NEAR_BOX_M,
@@ -165,9 +169,14 @@ export function prepareMeshes(render: Object3D): void {
   });
 }
 
+/** A layer nothing is on: three uses a shadow camera's own layers only if it has one besides the default. */
+const CAMPUS_LAYER = 2;
+
 export interface Environment {
   /** Centres the shadow box on what the camera looks at. */
   follow(at: Vector3): void;
+  /** Draws the avatar's shadow this frame, for a figure whose middle is at `at`. */
+  shadeAvatar(at: Vector3): void;
   readonly plants: Vegetation;
 }
 
@@ -252,12 +261,30 @@ export function environment(
   Object.assign(far.shadow, { bias: -0.0001, normalBias: 0.08, radius: 1 });
   aim(far, whole.centre);
 
+  for (const { shadow } of [near, far]) shadow.camera.layers.enable(CAMPUS_LAYER);
+  const figure = sunLight({ width: AVATAR_BOX_M, height: AVATAR_BOX_M, depth: 0 }, [
+    AVATAR_MAP_PX,
+    AVATAR_MAP_PX,
+  ]);
+  figure.shadow.camera.layers.set(AVATAR_LAYER);
+  figure.shadow.camera.far = 1 + AVATAR_BOX_M + AVATAR_CAST_M;
+  figure.shadow.camera.updateProjectionMatrix();
+  Object.assign(figure.shadow, { bias: -0.0015, normalBias: 0.012, radius: 1.5 });
+  // Drawn once empty, as an undrawn depth map reads as shadow everywhere.
+  figure.shadow.needsUpdate = true;
+
   prepareMeshes(render);
-  // three numbers the lights in this order, and the joined shader shades the first with both maps.
-  scene.add(near, near.target, far, far.target);
+  // three numbers the lights in this order, and the joined shader shades the first with every map.
+  scene.add(near, near.target, far, far.target, figure, figure.target);
   const plants = vegetation(renderer, render, SUN.direction, records, wind);
   scene.add(plants.group);
-  return { follow: shadowFollower(near, renderer.shadowMap), plants };
+  const shadeAvatar = (at: Vector3) => {
+    figure.target.position.copy(at);
+    figure.position.copy(at).addScaledVector(SUN.direction, 1 + AVATAR_BOX_M / 2);
+    figure.shadow.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
+  };
+  return { follow: shadowFollower(near, renderer.shadowMap), shadeAvatar, plants };
 }
 
 /**

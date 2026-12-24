@@ -1,0 +1,73 @@
+import { expect, test } from "vitest";
+import {
+  CATEGORIES,
+  choices,
+  DEFAULT,
+  decode,
+  encode,
+  load,
+  OUTFITS,
+  parse,
+  save,
+  shuffle,
+} from "./appearance";
+
+test("every category offers at least three choices, two for the frame", () => {
+  for (const category of CATEGORIES)
+    expect(choices(category).length, category).toBeGreaterThanOrEqual(category === "frame" ? 2 : 3);
+});
+
+test("every choice survives its code, so a saved look comes back as it was", () => {
+  for (const category of CATEGORIES)
+    for (const id of choices(category)) {
+      const look = parse({ ...DEFAULT, [category]: id });
+      if (look === undefined) throw new Error(`${category}.${id} does not parse`);
+      expect(decode(encode(look))).toEqual(look);
+    }
+});
+
+test("anything but a whole appearance of known ids is refused", () => {
+  const { hat: _, ...short } = DEFAULT;
+  for (const bad of [
+    null,
+    "1.0",
+    {},
+    short,
+    { ...DEFAULT, hat: "crown" },
+    { ...DEFAULT, hat: "toString" },
+    { ...DEFAULT, hat: 1 },
+  ])
+    expect(parse(bad)).toBeUndefined();
+  const code = encode(DEFAULT);
+  for (const bad of ["", "2.0", code.slice(0, -1), `${code}0`, code.replace(/.$/, "z")])
+    expect(decode(bad)).toBeUndefined();
+  expect(parse({ ...DEFAULT, extra: "x" })).toEqual(DEFAULT);
+});
+
+test("a look is saved and loaded; blocked or broken storage falls back to the default", () => {
+  const kept = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+  };
+  expect(load(storage)).toEqual(DEFAULT);
+  const look = { ...DEFAULT, hair: "bob", topColour: "navy" } as const;
+  expect(save(look, storage)).toBe(true);
+  expect(load(storage)).toEqual(look);
+  for (const key of kept.keys()) kept.set(key, "1.zzz");
+  expect(load(storage)).toEqual(DEFAULT);
+  const blocked = () => {
+    throw new Error("SecurityError");
+  };
+  expect(load({ getItem: blocked })).toEqual(DEFAULT);
+  expect(save(look, { setItem: blocked })).toBe(false);
+});
+
+test("outfits and Surprise me give appearances that parse, over the whole range of the random numbers", () => {
+  for (const [name, clothes] of Object.entries(OUTFITS))
+    expect(parse({ ...DEFAULT, ...clothes }), name).toEqual({ ...DEFAULT, ...clothes });
+  for (const r of [0, 0.5, 1 - 2 ** -53]) {
+    const look = shuffle(() => r);
+    for (const c of CATEGORIES) expect(look[c]).toBe(choices(c)[Math.floor(r * choices(c).length)]);
+  }
+});

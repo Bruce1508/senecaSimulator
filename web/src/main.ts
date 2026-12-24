@@ -11,9 +11,14 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { load } from "./avatar/appearance";
+import { type Avatar, createAvatar, workerBuilder } from "./avatar/build";
+import { Creator } from "./avatar/creator";
+import { Figure } from "./avatar/figure";
+import { PlayerCamera } from "./camera";
 import type { Vec3 } from "./contracts";
 import { environment } from "./environment";
-import { hud } from "./hud";
+import { byId, hud } from "./hud";
 import { Input } from "./input";
 import { DT, FixedStep, start } from "./loop";
 import { begin, type Play, play } from "./objective";
@@ -28,14 +33,13 @@ import {
 } from "./perf";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
 import { groundCos, type InputFrame, interpolate, type SimWorld, type State } from "./sim";
-import { NEAR_BOX_M } from "./sun";
+import { AVATAR_LAYER, NEAR_BOX_M } from "./sun";
 import { loadWorld, type World } from "./world";
 
 /** A press that moves further than this before release is an orbit drag, not a click into walk mode. */
 const CLICK_SLOP_PX = 4;
 
-const status = document.querySelector<HTMLElement>("#status");
-if (status === null) throw new Error("index.html has no #status element");
+const status = byId("status", HTMLElement);
 document.body.dataset.state = "loading";
 
 /**
@@ -49,18 +53,25 @@ document.body.dataset.state = "loading";
  * measurements of the replay on `window.perf`. `?stop=x,y,z,yaw,pitch` fixes the camera there: without a replay it is a
  * still view (screenshots). With `?perf`, STOP_FRAMES are timed at that camera, at once or after the replay, and
  * published on `window.perfStop` with `data-stop="done"`.
+ *
+ * The `avatar` stands in for the player once it is built: seen over the shoulder, or only by its shadow in first
+ * person (V or the wheel switches), and dressed in the creator (C), which pauses the steps while it is open.
  */
 function view(
   { manifest, render, collider, plants: records }: World,
-  recording?: readonly InputFrame[],
+  recording: readonly InputFrame[] | undefined,
+  avatar: Avatar | Promise<Avatar> | undefined,
 ): number {
   const sim: SimWorld = { agent: manifest.agent, collider };
   const { gameplay } = manifest;
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const update = hud(manifest);
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   const canvas = renderer.domElement;
+  // Focusable by script only: a closed creator hands the keys back to the page.
+  canvas.tabIndex = -1;
   document.body.append(canvas);
   // three.js uploads its meshes again after a lost context, but not what was drawn once at load (sky light, far trees).
   canvas.addEventListener("webglcontextrestored", () => window.location.reload());
@@ -71,11 +82,16 @@ function view(
   const scene = new Scene();
   scene.add(render);
   // A replay for the tests is watched by nobody, so its plants stand still; `?perf` measures them moving.
-  const wind =
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
-    (recording === undefined || params.has("perf"));
+  const wind = !calm && (recording === undefined || params.has("perf"));
   const bounds = new Box3(new Vector3(...manifest.bounds.min), new Vector3(...manifest.bounds.max));
-  const { follow, plants } = environment(scene, renderer, render, records, wind, bounds);
+  const { follow, shadeAvatar, plants } = environment(
+    scene,
+    renderer,
+    render,
+    records,
+    wind,
+    bounds,
+  );
 
   const centre = bounds.getCenter(new Vector3());
   const size = bounds.getSize(new Vector3()).length();
@@ -92,6 +108,9 @@ function view(
   controls.target.copy(centre);
   controls.update();
   let walk: FixedStep<Play> | undefined;
+  const sight = new PlayerCamera(false, calm);
+  let figure: Figure | undefined;
+  let creator: Creator | undefined;
   /** The play when walk mode was left: walking again keeps its steps and arrival. */
   let left: Play | undefined;
   const ahead = new Vector3();
@@ -104,6 +123,15 @@ function view(
     else {
       camera.getWorldDirection(ahead).setY(0).normalize();
       follow(ahead.multiplyScalar(NEAR_BOX_M / 3).add(camera.position));
+    }
+    if (figure !== undefined) {
+      const { group } = figure.avatar;
+      group.visible = walk !== undefined;
+      // Hidden from this camera alone, the avatar still casts the player's shadow in first person.
+      if (creator?.open || sight.showsAvatar) camera.layers.enable(AVATAR_LAYER);
+      else camera.layers.disable(AVATAR_LAYER);
+      // Out of walk mode too: its map keeps the last shadow drawn into it.
+      shadeAvatar(group.position.clone().setY(group.position.y + manifest.agent.height_m / 2));
     }
     plants.update(camera, time);
     renderer.render(scene, camera);
@@ -119,10 +147,13 @@ function view(
 
   const input = new Input();
   // Keys pressed on the completion card or the credits neither walk the player behind them nor leave walk mode.
-  const onDialog = (e: KeyboardEvent) =>
-    e.target instanceof Element && e.target.closest("dialog[open]") !== null;
+  const dialogOf = (e: KeyboardEvent) =>
+    e.target instanceof Element ? e.target.closest("dialog[open]") : null;
+  const onDialog = (e: KeyboardEvent) => dialogOf(e) !== null;
   window.addEventListener("keydown", (e) => {
-    if (!onDialog(e)) input.key(e.code, true);
+    // Space on a focused button presses the button.
+    const presses = e.code === "Space" && e.target instanceof HTMLButtonElement;
+    if (!onDialog(e) && !presses) input.key(e.code, true);
   });
   window.addEventListener("keyup", (e) => input.key(e.code, false));
   window.addEventListener("blur", () => input.clear());
@@ -146,9 +177,17 @@ function view(
     if (normal.dot(raycaster.ray.direction) > 0) normal.negate();
     return normal.y >= groundCos(manifest.agent) ? hit.point : undefined;
   };
-  const pose = (state: State) => {
-    camera.position.set(...state.position);
-    camera.rotation.set(state.pitch, state.yaw, 0, "YXZ");
+  const motion = (state: State) => ({
+    feet: new Vector3(...feet(state, manifest.agent)),
+    yaw: state.yaw,
+    pitch: state.pitch,
+    grounded: state.grounded,
+  });
+  /** Puts the camera, and the avatar, where `state` is, `elapsed` seconds after the last frame. */
+  const pose = (state: State, elapsed = 0) => {
+    const { yaw, pitch } = state;
+    sight.update(camera, { eye: new Vector3(...state.position), yaw, pitch }, collider, elapsed);
+    figure?.follow(motion(state), elapsed);
   };
   const enterWalk = (state: State) => {
     walk = new FixedStep(begin(state, manifest.agent, gameplay, left?.steps, left?.arrived_step));
@@ -158,12 +197,15 @@ function view(
     camera.updateProjectionMatrix();
     controls.enabled = false;
     input.clear();
+    sight.reset();
+    figure?.resume(motion(state));
     pose(state);
     // Drawn before the mode says so: the loop only redraws on its next frame.
     draw();
     document.body.dataset.mode = "walk";
   };
   const leaveWalk = () => {
+    if (creator?.open) creator.cancel();
     left = walk?.current;
     walk = undefined;
     camera.near = orbitNear;
@@ -187,7 +229,7 @@ function view(
     );
   canvas.addEventListener("click", (e) => {
     // A replay walks only from the spawn, and a measured camera stays put: a click must neither take the lock nor move them.
-    if (recording !== undefined || perf !== undefined) return;
+    if (recording !== undefined || perf !== undefined || creator?.open) return;
     if (walk !== undefined) {
       if (document.pointerLockElement !== canvas) lock();
       return;
@@ -204,10 +246,49 @@ function view(
   document.addEventListener("pointerlockchange", () => {
     const locked = document.pointerLockElement === canvas;
     if (locked && walk === undefined) document.exitPointerLock();
-    else if (!locked && walk !== undefined) leaveWalk();
+    else if (!locked && walk !== undefined && !creator?.open) leaveWalk();
   });
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (walk === undefined) return;
+      e.preventDefault();
+      const pixels = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 33 : e.deltaY;
+      if (creator?.open) creator.zoom(pixels);
+      else if (figure !== undefined) sight.zoom(pixels);
+    },
+    { passive: false },
+  );
+  /** Opens the creator around the player, who first stands on the ground below the view if it was in orbit. */
+  const openCreator = () => {
+    if (creator === undefined || creator.open) return;
+    if (walk === undefined) {
+      const { clientWidth, clientHeight } = canvas;
+      const at = left === undefined ? groundAt(clientWidth / 2, clientHeight / 2) : undefined;
+      const eye = manifest.agent.eye_height_m;
+      if (left !== undefined) enterWalk(left.player);
+      else if (at !== undefined)
+        enterWalk({ position: [at.x, at.y + eye, at.z], yaw: 0, pitch: 0, vy: 0, grounded: true });
+      else return;
+    }
+    if (walk === undefined) return;
+    const { player } = walk.current;
+    creator.show(motion(player).feet);
+    input.clear();
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+  };
+  const characterButton = byId("character-open", HTMLButtonElement);
+  characterButton.addEventListener("click", openCreator);
   window.addEventListener("keydown", (e) => {
-    if (e.code === "Escape" && walk !== undefined && !onDialog(e)) leaveWalk();
+    if (e.code === "Escape" && creator?.open) {
+      const dialog = dialogOf(e);
+      if (dialog === null || dialog.id === "creator") creator.cancel();
+      return;
+    }
+    if (onDialog(e) || creator?.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === "Escape" && walk !== undefined) leaveWalk();
+    else if (e.code === "KeyV" && walk !== undefined && figure !== undefined) sight.toggle();
+    else if (e.code === "KeyC") openCreator();
   });
   document.body.dataset.mode = "orbit";
   const stop = parseStop(window.location.search);
@@ -268,24 +349,63 @@ function view(
   if (recording !== undefined && walk !== undefined)
     walked.push(feet(walk.current.player, manifest.agent));
 
+  const arrive = (built: Avatar) => {
+    figure = new Figure(built, collider, !calm);
+    scene.add(built.group);
+    if (walk !== undefined) figure.resume(motion(walk.current.player));
+    sight.third = params.get("view") !== "first";
+    document.body.dataset.avatar = "ready";
+    if (perf !== undefined) return;
+    characterButton.hidden = false;
+    creator = new Creator(byId("creator", HTMLDialogElement), figure, canvas, (note) => {
+      camera.clearViewOffset();
+      if (note !== "") status.textContent = note;
+      input.clear();
+      if (walk !== undefined) figure?.resume(motion(walk.current.player));
+      canvas.focus();
+    });
+  };
+  if (avatar instanceof Promise)
+    avatar.then(
+      async (built) => {
+        // Its shaders compile before it is shown, so its first frame is not a long one.
+        await renderer.compileAsync(built.group, camera, scene);
+        arrive(built);
+      },
+      (error: unknown) => {
+        const reason = error instanceof Error ? error.message : String(error);
+        status.textContent = `Your character could not be made (${reason}); you can still walk.`;
+      },
+    );
+  else if (avatar !== undefined) arrive(avatar);
+
   if (walk === undefined) draw();
   start((elapsed) => {
     if (stopSamples !== undefined && perf !== undefined)
       return sampleStop(elapsed, stopSamples, perf);
     if (walk === undefined || document.body.dataset.route === "done") return;
+    if (creator?.open) {
+      time += elapsed;
+      creator.frame(camera, collider, manifest.agent.height_m, elapsed);
+      return draw();
+    }
     let alpha = 0;
     // A replay for the tests steps one simulated second per frame whatever the clock says, so its wall time does not
     // scale with render cost (CI renders in software); `?perf` keeps the real clock it measures.
     if (recording !== undefined && perf === undefined)
       for (let n = 0; n < REPLAY_STEPS_PER_FRAME; n++) alpha = walk.advance(DT, stepOnce);
     else alpha = walk.advance(elapsed, stepOnce);
-    pose(interpolate(walk.previous.player, walk.current.player, alpha));
+    pose(interpolate(walk.previous.player, walk.current.player, alpha), elapsed);
     // Only the wind moves the scene, so without it, as in orbit mode, a walker standing still draws nothing; `?perf`
     // draws every frame it times.
     time += elapsed;
     camera.updateMatrixWorld();
     const gpu = perf?.timed(draw);
-    if (gpu === undefined && (plants.moves || !camera.matrixWorld.equals(drawnFrom))) draw();
+    if (
+      gpu === undefined &&
+      (plants.moves || figure?.moves || !camera.matrixWorld.equals(drawnFrom))
+    )
+      draw();
     update(walk.current);
     if (perf !== undefined && elapsed > 0) {
       const { samples, shadows } = perf;
@@ -314,6 +434,10 @@ function view(
   return renderer.info.render.triangles;
 }
 
+/** Async, so that a browser that refuses the worker rejects like any other failed build. */
+const makeAvatar = async (height: number): Promise<Avatar> =>
+  createAvatar(load(), height, workerBuilder());
+
 const REPLAY_STEPS_PER_FRAME = 60;
 /** At a `?stop=` camera: frames drawn before sampling starts (texture upload, shadow map), then frames timed. */
 const STOP_WARMUP_FRAMES = 30;
@@ -340,7 +464,17 @@ try {
   if (recording !== undefined && world.manifest.gameplay === undefined) {
     throw new Error("replay needs a world with a gameplay block (spawn and goal)");
   }
-  document.body.dataset.triangles = String(view(world, recording));
+  // A replay for the tests is watched by nobody and a still view shows the campus alone; `?perf` measures a replay with
+  // the avatar, which is built before it starts.
+  const params = new URLSearchParams(window.location.search);
+  const measured = recording !== undefined && params.has("perf");
+  const avatar =
+    measured || (recording === undefined && !params.has("stop"))
+      ? makeAvatar(world.manifest.agent.height_m)
+      : undefined;
+  document.body.dataset.triangles = String(
+    view(world, recording, measured ? await avatar : avatar),
+  );
   status.textContent = `world ${world.manifest.world_version}`;
   document.body.dataset.state = "playing";
   performance.mark("playable");

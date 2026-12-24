@@ -19,13 +19,20 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: ["route.e2e.ts", "light.e2e.ts"],
+      testIgnore: ["route.e2e.ts", "light.e2e.ts", "avatar.e2e.ts"],
       use: { ...devices["Desktop Chrome"], baseURL: url },
     },
     {
       name: "slice",
       testMatch: "route.e2e.ts",
       use: { ...devices["Desktop Chrome"], baseURL: slice },
+    },
+    // After the world tests: building characters takes every core, and those time the load.
+    {
+      name: "avatar",
+      testMatch: "avatar.e2e.ts",
+      dependencies: ["chromium"],
+      use: { ...devices["Desktop Chrome"], baseURL: url },
     },
     // A small scene lit by `environment`, served from source: the product carries no test hook.
     {
@@ -36,7 +43,7 @@ export default defineConfig({
     // WebKit runs locally before a release (`npm run e2e:webkit`), not in CI (docs/TEST_STRATEGY.md).
     {
       name: "webkit",
-      testIgnore: ["route.e2e.ts", "light.e2e.ts"],
+      testIgnore: ["route.e2e.ts", "light.e2e.ts", "avatar.e2e.ts"],
       use: { ...devices["Desktop Safari"], baseURL: url },
     },
     {
