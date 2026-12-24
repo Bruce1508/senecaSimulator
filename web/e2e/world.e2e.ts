@@ -293,8 +293,9 @@ test("a click on the sky stays in orbit mode", async ({ page }) => {
 test("a measured camera stays put on a click and publishes the frames it timed", async ({
   page,
 }) => {
-  // It draws 330 frames, in software on a CI runner.
+  // It draws 330 frames, in software on a CI runner: small ones, as it counts them and looks at none.
   test.slow();
+  await page.setViewportSize({ width: 480, height: 270 });
   const seen = record(page);
   const body = page.locator("body");
   await page.goto("/?perf&stop=0,30,0,0,-1.2");
