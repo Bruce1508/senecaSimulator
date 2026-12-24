@@ -278,3 +278,16 @@ test("jump does nothing in the air, and a jump at run speed keeps the run's pace
   const run = step(standing([0, 0, 0]), { ...RUN, jump: true }, DT, FLAT);
   expect(-feetOf(run)[2] / DT).toBeCloseTo(RUN_MPS, 6);
 });
+
+test("a jump that meets a ceiling falls at once: keeping its speed, it would hang there by the head", () => {
+  const under = syntheticWorld([...FLOOR, ...level(1.9, -5, 5, -5, 5)]);
+  let state = step(standing([0, 0, 0]), { ...IDLE, jump: true }, DT, under);
+  let steps = 1;
+  while (!state.grounded && steps < 120) {
+    state = step(state, IDLE, DT, under);
+    steps++;
+  }
+  // Up 0.15 m at 3 m/s and down again takes a quarter of a second.
+  expect(steps * DT, "the head stuck to the ceiling").toBeLessThan(0.3);
+  expectFeet(state, [0, 0, 0], 6);
+});

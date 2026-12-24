@@ -407,3 +407,21 @@ it("keeps its legs moving through a running jump: a pose held in the air looks l
   }
   expect(was, "never left the ground").not.toHaveLength(0);
 });
+
+it("points its toes in a running jump whatever the stride: a heel just landed must not keep them raised", () => {
+  for (let jump = 90; jump < 120; jump++) {
+    const { animator, rig: r } = walker();
+    for (let i = 0; i < jump + 18; i++) {
+      const t = Math.max(0, i - jump) * DT;
+      const y = Math.max(0, JUMP_MPS * t - (GRAVITY_MPS2 * t * t) / 2);
+      const feet = new Vector3(0, y, RUN_MPS * i * DT);
+      animator.update({ feet, yaw: 0, pitch: 0, grounded: y === 0 }, DT);
+    }
+    r.root.updateWorldMatrix(true, true);
+    for (const side of ["L", "R"] as const) {
+      const heel = r.bones.get(`foot${side}`)?.getWorldPosition(new Vector3()).y ?? 0;
+      const toes = r.bones.get(`toes${side}`)?.getWorldPosition(new Vector3()).y ?? 0;
+      expect(heel - toes, `jump at ${jump}: the toes of ${side} are up`).toBeGreaterThan(0.078);
+    }
+  }
+});

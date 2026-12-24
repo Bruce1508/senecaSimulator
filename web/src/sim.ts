@@ -37,7 +37,7 @@ export interface SimWorld {
 export const WALK_MPS = 2.0;
 export const RUN_MPS = 8.0;
 export const GRAVITY_MPS2 = 9.81;
-/** Take-off speed of a jump from the ground: the feet rise 0.46 m, short of any fence and of a 0.5 m wall. */
+/** Take-off speed of a jump from the ground: the feet rise 0.46 m, and the round foot of the capsule clears a little more. */
 export const JUMP_MPS = 3.0;
 /** How far a grounded capsule follows the ground down, so slopes and kerbs do not leave it floating (§7). */
 export const SNAP_M = 0.4;
@@ -214,11 +214,13 @@ export function step(state: State, input: InputFrame, dt: number, world: SimWorl
   }
   // A slope rises faster under a running jump than the jump does at first: touching it does not end the jump.
   const grounded = next.ground && vy <= 0;
+  // Kept, the speed of a jump under a ceiling would hold the head against it until gravity had used it up.
+  const bumped = vy > 0 && next.feet.y - feet.y < 0.5 * vy * dt;
   return {
     position: [next.feet.x, next.feet.y + eye, next.feet.z],
     yaw,
     pitch,
-    vy: grounded ? 0 : vy,
+    vy: grounded || bumped ? 0 : vy,
     grounded,
   };
 }

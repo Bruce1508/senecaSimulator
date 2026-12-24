@@ -461,6 +461,7 @@ export class Animator {
           .add(this.#root);
         f.yaw = this.#facing;
         f.swing = -1;
+        f.strike = 0;
         f.plant.copy(f.ankle);
       }
       return;
