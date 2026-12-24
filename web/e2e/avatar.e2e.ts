@@ -117,6 +117,8 @@ test("every option on the panel can be chosen by keyboard or pointer and is show
       if (!(await radio.isVisible())) continue;
       await radio.check();
       await expect(radio).toBeChecked();
+      // Glasses are made on the page itself, which Vitest does not see.
+      if ((await radio.getAttribute("name")) === "creator-glasses") await fitted(page);
     }
     // A choice overtaken by the next is not made: that every shape can be is pieces.test.ts's to show.
     await fitted(page);
