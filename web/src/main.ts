@@ -245,7 +245,8 @@ function view(
   });
   document.addEventListener("pointerlockchange", () => {
     const locked = document.pointerLockElement === canvas;
-    if (locked && walk === undefined) document.exitPointerLock();
+    // A lock can be granted after the walk that asked for it has ended or the creator has opened.
+    if (locked && (walk === undefined || creator?.open)) document.exitPointerLock();
     else if (!locked && walk !== undefined && !creator?.open) leaveWalk();
   });
   canvas.addEventListener(

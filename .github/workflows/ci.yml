@@ -32,9 +32,7 @@ jobs:
       - run: npm ci --prefix web --no-audit --no-fund
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: web
-      - run: make slice && npm --prefix web run build && cd web && npx playwright test --project avatar --no-deps -g "creator changes|V and the wheel|cannot be made"
-        env:
-          DEBUG: pw:api
+      - run: make verify-web
       # The E2E screenshots of the fixture world (M6) and of the replayed route at the goal (M9), and traces of any failure.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

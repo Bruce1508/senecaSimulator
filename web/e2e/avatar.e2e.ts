@@ -20,13 +20,17 @@ const drawSeldom = (page: Page) =>
     window.requestAnimationFrame = (draw) => window.setTimeout(() => frame(draw), 500);
   });
 
-/** Opens the page and stands on the ground with the character built. */
-async function walking(page: Page) {
+/** Opens the page and waits for the character. */
+async function ready(page: Page) {
   await page.goto("/");
-  const body = page.locator("body");
-  await expect(body).toHaveAttribute("data-avatar", "ready", { timeout: BUILD_MS });
+  await expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", { timeout: BUILD_MS });
+}
+
+/** Stands on the ground with the character built. The walk takes the mouse, so only keys reach the page's buttons. */
+async function walking(page: Page) {
+  await ready(page);
   await page.locator("canvas").click();
-  await expect(body).toHaveAttribute("data-mode", "walk");
+  await expect(page.locator("body")).toHaveAttribute("data-mode", "walk");
 }
 
 const creator = (page: Page) => page.getByRole("dialog", { name: "Your character" });
@@ -46,7 +50,7 @@ test("the creator changes the figure at once, Done keeps the look after a reload
   test.setTimeout(400_000);
   const errors = errorsOf(page);
   await drawSeldom(page);
-  await walking(page);
+  await ready(page);
   await page.getByRole("button", { name: "Character" }).click();
   const panel = creator(page);
   await expect(panel).toBeVisible();
@@ -163,7 +167,6 @@ test("V and the wheel switch between third and first person without leaving the 
   expect(first.equals(third)).toBe(false);
   await page.keyboard.press("KeyV");
   expect((await settled()).equals(third), "the same view again").toBe(true);
-  await page.mouse.move(400, 300);
   for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -100);
   expect((await settled()).equals(first)).toBe(true);
   await expect(page.locator("body")).toHaveAttribute("data-mode", "walk");
