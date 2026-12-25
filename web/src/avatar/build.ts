@@ -33,7 +33,7 @@ import {
   sign,
 } from "./body";
 import { drawFace, drawIris, drawPrint, drawStrands, hex, overlay } from "./paint";
-import { boneIndex, type Piece, pieces, SHAPE } from "./pieces";
+import { boneIndex, type Piece, pieces, shapeOf } from "./pieces";
 import { ZONES, type Zone } from "./wardrobe";
 import type { BuildReply, BuildRequest } from "./worker";
 
@@ -363,7 +363,6 @@ const slotOf = (piece: Piece): Slot =>
     ? piece.layer
     : "cloth";
 
-const shapeKey = (look: Appearance) => SHAPE.map((c) => look[c]).join(".");
 const bodyKey = (look: Appearance) => `${look.frame}.${look.build}.${look.face}`;
 
 /** The avatar for `first`, `height` metres tall (agent.json's height); resolves once its meshes are built. */
@@ -488,7 +487,7 @@ export async function createAvatar(
 
   const apply = async (next: Appearance) => {
     const ticket = ++latest;
-    if (shapeKey(next) === builtShape) {
+    if (shapeOf(next) === builtShape) {
       look = next;
       accessories(body(proportions(look)));
       recolour();
@@ -517,7 +516,7 @@ export async function createAvatar(
       else attach(slot, mergeGeometries(parts.map(geometryOf)), materials[slot]);
     }
     shown = list;
-    builtShape = shapeKey(look);
+    builtShape = shapeOf(look);
     accessories(b);
     recolour();
   };

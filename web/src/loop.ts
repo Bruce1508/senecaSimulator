@@ -8,6 +8,7 @@ export class FixedStep<S> {
   #previous: S;
   #current: S;
   #acc = 0;
+  #dropped = 0;
 
   constructor(state: S) {
     this.#previous = state;
@@ -22,6 +23,11 @@ export class FixedStep<S> {
     return this.#current;
   }
 
+  /** Seconds dropped since the start, beyond the most steps a frame may run. */
+  get dropped(): number {
+    return this.#dropped;
+  }
+
   /** Adds one frame's elapsed seconds, runs at most MAX_STEPS steps, and returns alpha = acc / DT in [0, 1). */
   advance(elapsed: number, step: (state: S) => S): number {
     this.#acc += Math.max(0, elapsed);
@@ -30,7 +36,9 @@ export class FixedStep<S> {
       this.#current = step(this.#current);
       this.#acc -= DT;
     }
-    this.#acc %= DT;
+    const kept = this.#acc % DT;
+    this.#dropped += this.#acc - kept;
+    this.#acc = kept;
     return this.#acc / DT;
   }
 }

@@ -1,7 +1,17 @@
-import { BatchedMesh, type Camera, MeshLambertMaterial, Vector3 } from "three";
+import { BatchedMesh, BoxGeometry, type Camera, MeshLambertMaterial, Vector3 } from "three";
 import { expect, test } from "vitest";
+import { tilesAround } from "./groundcover";
 import type { Plant, TreeKind } from "./plants";
-import { PlantBatch, plantTrees, SHRUB_REACH, shares, TREE_REACH } from "./vegetation";
+import {
+  field,
+  type Patch,
+  PlantBatch,
+  plantTrees,
+  REGATHER_M,
+  SHRUB_REACH,
+  shares,
+  TREE_REACH,
+} from "./vegetation";
 
 test.each([
   { name: "trees", reach: TREE_REACH, heights: [3, 8, 18] },
@@ -83,4 +93,58 @@ test("a tree looks the same whatever its place among the records", () => {
     new Map(plantTrees(plants).planted.map(({ plant, ...rest }) => [plant.x, rest]));
   expect(look([a, b])).toEqual(look([b, a]));
   expect(look([a, b]).get(3)).not.toEqual(look([a, b]).get(9));
+});
+
+/** A field over 4 m tiles, one instance each, that counts the patches it makes. */
+function tiled() {
+  const work = { patches: 0, bytes: 0 };
+  const cache = new Map<string, Patch>();
+  const { mesh, update } = field(
+    "tiles",
+    new BoxGeometry(),
+    new MeshLambertMaterial(),
+    1000,
+    14,
+    function* (eye, reach) {
+      for (const [i, k] of tilesAround(eye.x, eye.z, reach)) {
+        const made = cache.get(`${i},${k}`);
+        const patch = made ?? {
+          count: 1,
+          matrix: new Float32Array(16).fill(100 * i + k),
+          colour: new Float32Array(3).fill(i),
+          shift: new Float32Array(2).fill(k),
+        };
+        if (made === undefined) {
+          cache.set(`${i},${k}`, patch);
+          work.patches++;
+        }
+        yield patch;
+      }
+    },
+    work,
+  );
+  return { mesh, update, work };
+}
+
+test("ground cover ahead of the player is made a patch a frame, so gathering it makes none, and shows the same", () => {
+  const walked = tiled();
+  const eye = new Vector3();
+  walked.update(eye);
+  for (let frame = 0; frame < 600; frame++) {
+    const { patches, bytes } = walked.work;
+    eye.x += 5 / 60;
+    walked.update(eye);
+    const made = walked.work.patches - patches;
+    if (walked.work.bytes === bytes) expect(made).toBeLessThanOrEqual(1);
+    else {
+      expect(made, "a gathering has nothing left to make").toBe(0);
+      const fresh = tiled();
+      fresh.update(eye);
+      expect(walked.mesh.count).toBe(fresh.mesh.count);
+      expect(walked.mesh.instanceMatrix.array.slice(0, 16 * fresh.mesh.count)).toEqual(
+        fresh.mesh.instanceMatrix.array.slice(0, 16 * fresh.mesh.count),
+      );
+    }
+  }
+  expect(eye.x).toBeGreaterThan(10 * REGATHER_M);
 });

@@ -3,6 +3,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshBVH, StaticGeometryGenerator } from "three-mesh-bvh";
 import { type Asset, INSTANCE_FIELDS, isManifest, type Manifest } from "./contracts";
+import { timed } from "./marks";
 import type { Instances } from "./plants";
 
 /** The plant instances the manifest lists (one record per plant, world frame): `context_trees` stand beyond the walkable slice. */
@@ -48,13 +49,11 @@ function aboveFences({ fences, bounds }: Manifest): Mesh[] {
   });
 }
 
-/**
- * Fetches `manifest.json` under `base` and refuses anything `isManifest` rejects (another schema major included),
- * then loads each render and collision asset, and the plant instances, after checking its size and sha256 against
- * the manifest, and builds the BVHs over the collision assets (timed as the `bvh` performance measure).
- */
-export async function loadWorld(base: URL): Promise<World> {
-  const manifest: unknown = await (await fetchOk(new URL("manifest.json", base))).json();
+/** Fetches `manifest.json` under `base`, refusing anything `isManifest` rejects (another schema major included). */
+export async function loadManifest(base: URL): Promise<Manifest> {
+  const manifest: unknown = await timed("manifest", async () =>
+    (await fetchOk(new URL("manifest.json", base))).json(),
+  );
   if (!isManifest(manifest)) {
     const schema =
       typeof manifest === "object" && manifest !== null && "schema" in manifest
@@ -62,6 +61,14 @@ export async function loadWorld(base: URL): Promise<World> {
         : "";
     throw new Error(`manifest.json is not a valid schema 1 manifest${schema}; refusing to load it`);
   }
+  return manifest;
+}
+
+/**
+ * Loads each render and collision asset `manifest` lists under `base`, and the plant instances, after checking its size
+ * and sha256, and builds the BVHs over the collision assets (timed as the `bvh` performance measure).
+ */
+export async function loadWorld(base: URL, manifest: Manifest): Promise<World> {
   const ofRole = (role: Asset["role"]) => manifest.assets.filter((a) => a.role === role);
   if (ofRole("render").length === 0) throw new Error("manifest.json lists no render asset");
   if (ofRole("collision").length === 0) throw new Error("manifest.json lists no collision asset");
@@ -71,8 +78,12 @@ export async function loadWorld(base: URL): Promise<World> {
     );
   }
   const fetchAsset = async (asset: Asset) => {
-    const data = await (await fetchOk(new URL(asset.uri, base))).arrayBuffer();
-    const sha256 = hex(await crypto.subtle.digest("SHA-256", data));
+    const data = await timed(`fetch ${asset.id}`, async () =>
+      (await fetchOk(new URL(asset.uri, base))).arrayBuffer(),
+    );
+    const sha256 = hex(
+      await timed(`hash ${asset.id}`, () => crypto.subtle.digest("SHA-256", data)),
+    );
     if (data.byteLength !== asset.bytes || sha256 !== asset.sha256) {
       throw new Error(
         `${asset.uri} is not the file manifest.json lists (${data.byteLength} bytes, sha256 ${sha256.slice(0, 12)}…); re-run the bake`,
@@ -83,9 +94,10 @@ export async function loadWorld(base: URL): Promise<World> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const load = (assets: readonly Asset[]) =>
     Promise.all(
-      assets.map(
-        async (asset) => (await loader.parseAsync(await fetchAsset(asset), base.href)).scene,
-      ),
+      assets.map(async (asset) => {
+        const data = await fetchAsset(asset);
+        return (await timed(`parse ${asset.id}`, () => loader.parseAsync(data, base.href))).scene;
+      }),
     );
   const loadInstances = async (id: string): Promise<Instances | undefined> => {
     const asset = ofRole("instances").find((a) => a.id === id);
@@ -115,9 +127,10 @@ export async function loadWorld(base: URL): Promise<World> {
     generator.useGroups = false;
     return new MeshBVH(generator.generate());
   };
-  const seen = bvh(collision);
+  const seen = timed("bvh-seen", () => bvh(collision));
   const walls = aboveFences(manifest);
-  const collider = walls.length === 0 ? seen : bvh([...collision, ...walls]);
+  const collider =
+    walls.length === 0 ? seen : timed("bvh-collider", () => bvh([...collision, ...walls]));
   performance.measure("bvh", "bvh-start");
   return { manifest, render, collider, seen, plants: { trees, context_trees, shrubs } };
 }

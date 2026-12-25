@@ -14,7 +14,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { environment } from "../../src/environment";
+import { backdrop, environment } from "../../src/environment";
 import { NEAR_BOX_M, NEAR_MAP_PX, NEAR_STEP_TEXELS, SUN } from "../../src/sun";
 
 type Rgb = readonly [number, number, number];
@@ -90,7 +90,15 @@ render.updateMatrixWorld(true);
 scene.add(render);
 
 const bounds = new Box3(new Vector3(-150, -1, -150), new Vector3(150, 60, 150));
-const { follow } = environment(scene, renderer, render, {}, false, bounds);
+const { follow } = await environment(
+  scene,
+  renderer,
+  render,
+  {},
+  false,
+  bounds,
+  await backdrop(renderer),
+);
 follow(new Vector3());
 
 function pixels(): Uint8Array {

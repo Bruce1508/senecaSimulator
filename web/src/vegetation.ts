@@ -35,8 +35,9 @@ import {
   WebGLRenderTarget,
   ZeroFactor,
 } from "three";
+import { compileFor } from "./compile";
 import { fallenLeaves, Ground, type Litter, SHED_REACH, tilesAround, tufts } from "./groundcover";
-import { drawAtlas } from "./plantart";
+import { timed } from "./marks";
 import { ATLAS_PX, atlasUv, FALLEN_GRID } from "./plantatlas";
 import {
   type Model,
@@ -471,7 +472,10 @@ const PICTURE_PX = [144, 176] as const;
 const GUTTER_PX = 3;
 const PICTURES_PER_ROW = 12;
 
-/** The near models drawn from every VIEW into one sheet: unlit colour × openness, premultiplied, square-root encoded. */
+/**
+ * The near models drawn from every VIEW into one sheet: unlit colour × openness, premultiplied, square-root encoded.
+ * It is drawn, and the models disposed of, once `drawn` resolves.
+ */
 function pictures(
   renderer: WebGLRenderer,
   atlas: Texture,
@@ -542,13 +546,6 @@ function pictures(
   });
   sheet.texture.colorSpace = NoColorSpace;
   sheet.texture.anisotropy = 4;
-  const clear = renderer.getClearColor(new Color());
-  const alpha = renderer.getClearAlpha();
-  const shadows = renderer.shadowMap.enabled;
-  renderer.shadowMap.enabled = false;
-  renderer.setClearColor(0x000000, 0);
-  renderer.setRenderTarget(drawn);
-  renderer.render(scene, camera);
   // The multisampled buffers are freed after resolving into the sheet that is kept.
   const copy = new Mesh(
     new PlaneGeometry(2, 2),
@@ -563,16 +560,31 @@ function pictures(
     }),
   );
   copy.frustumCulled = false;
-  renderer.setRenderTarget(sheet);
-  renderer.render(new Scene().add(copy), camera);
-  renderer.setRenderTarget(null);
-  renderer.setClearColor(clear, alpha);
-  renderer.shadowMap.enabled = shadows;
-  copy.geometry.dispose();
-  copy.material.dispose();
-  material.dispose();
-  drawn.dispose();
-  return sheet.texture;
+  const copied = new Scene().add(copy);
+  const draw = () => {
+    const clear = renderer.getClearColor(new Color());
+    const alpha = renderer.getClearAlpha();
+    const shadows = renderer.shadowMap.enabled;
+    renderer.shadowMap.enabled = false;
+    renderer.setClearColor(0x000000, 0);
+    renderer.setRenderTarget(drawn);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(sheet);
+    renderer.render(copied, camera);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(clear, alpha);
+    renderer.shadowMap.enabled = shadows;
+    copy.geometry.dispose();
+    copy.material.dispose();
+    material.dispose();
+    drawn.dispose();
+    for (const { model } of models) model.near.dispose();
+  };
+  const ready = Promise.all([
+    compileFor(renderer, drawn, scene, camera, scene),
+    compileFor(renderer, sheet, copied, camera, copied),
+  ]);
+  return { sheet: sheet.texture, drawn: ready.then(() => timed("far-tree-pictures", draw)) };
 }
 
 const FAR_PARS = /* glsl */ `
@@ -707,27 +719,32 @@ function farTrees(
 }
 
 /** Small things on the ground around the eye, gathered again from cached patches whenever it has moved REGATHER_M. */
-const REGATHER_M = 2;
+export const REGATHER_M = 2;
 const TUFT_REACH: Reach = { near: [0, 1], mid: [8, 14], height: 1, least: 1, most: 1 };
 const LEAF_REACH: Reach = { near: [0, 1], mid: [34, 44], height: 1, least: 1, most: 1 };
 /** Over the 69,426 tufts within reach of the lushest point of the real bake. */
 const MOST_TUFTS = 72_000;
 const MOST_LEAVES = 20_000;
 
-interface Patch {
+export interface Patch {
   readonly count: number;
   readonly matrix: Float32Array;
   readonly colour: Float32Array;
   readonly shift: Float32Array;
 }
 
-/** An instanced mesh holding what `patches` gives around the eye. */
-function field(
+/**
+ * An instanced mesh holding what `patches` gives within `reach` of the eye. Making a patch takes far longer than copying
+ * it, so between two gatherings it has those the next one may add made, one a frame.
+ */
+export function field(
   name: string,
   geometry: BufferGeometry,
   material: MeshLambertMaterial,
   most: number,
-  patches: (eye: Vector3) => Iterable<Patch>,
+  reach: number,
+  patches: (eye: Vector3, reach: number) => Iterable<Patch>,
+  work: { patches: number; bytes: number },
 ) {
   const mesh = new InstancedMesh(geometry, material, most);
   mesh.setColorAt(0, new Color());
@@ -739,11 +756,21 @@ function field(
   mesh.frustumCulled = false;
   mesh.count = 0;
   const gathered = new Vector3(Number.POSITIVE_INFINITY, 0, 0);
+  let ahead = false;
+  const makeOne = () => {
+    const { patches: made } = work;
+    for (const _ of patches(gathered, reach + 2 * REGATHER_M)) if (work.patches > made) return;
+    ahead = false;
+  };
   const update = (eye: Vector3) => {
-    if (eye.distanceTo(gathered) < REGATHER_M) return;
+    if (eye.distanceTo(gathered) < REGATHER_M) {
+      if (ahead) makeOne();
+      return;
+    }
+    ahead = true;
     gathered.copy(eye);
     let n = 0;
-    for (const patch of patches(eye)) {
+    for (const patch of patches(eye, reach + REGATHER_M)) {
       const count = Math.min(patch.count, most - n);
       mesh.instanceMatrix.array.set(patch.matrix.subarray(0, 16 * count), 16 * n);
       colour.array.set(patch.colour.subarray(0, 3 * count), 3 * n);
@@ -758,6 +785,7 @@ function field(
     ] as const) {
       attribute.clearUpdateRanges();
       attribute.addUpdateRange(0, size * n);
+      work.bytes += size * n * Float32Array.BYTES_PER_ELEMENT;
       attribute.needsUpdate = true;
     }
   };
@@ -831,6 +859,10 @@ function fieldCard(
 
 export interface Vegetation {
   readonly group: Group;
+  /** Resolves once the far trees' pictures are drawn, before which no frame may show them. */
+  readonly drawn: Promise<void>;
+  /** Since the start: patches of grass and leaves made, and bytes of them marked for upload. */
+  readonly work: Readonly<{ patches: number; bytes: number }>;
   /** Whether the plants move, so a still view must be drawn again. */
   readonly moves: boolean;
   /** Chooses what is drawn around the eye; `time` in seconds moves the wind; no crown hides `shown` from the camera. */
@@ -863,8 +895,8 @@ export function plantShrubs(shrubs: readonly Plant<ShrubKind>[]) {
 }
 
 /**
- * Trees and bed plants of the bake, the lawn's blades around the eye and the leaves under the trees, built and painted
- * at load (the `vegetation` performance measure). Rendering only: the simulation knows none of it.
+ * Trees and bed plants of the bake, the lawn's blades around the eye and the leaves under the trees, built at load (the
+ * `vegetation` performance measure) with the pictures `painted` holds (`drawAtlas`). Rendering only: the simulation knows none of it.
  */
 export function vegetation(
   renderer: WebGLRenderer,
@@ -872,6 +904,7 @@ export function vegetation(
   sun: Vector3,
   records: PlantRecords,
   wind: boolean,
+  painted: Uint8ClampedArray<ArrayBuffer>,
 ): Vegetation {
   performance.mark("vegetation-start");
   const trees = [records.trees, records.context_trees].flatMap((r) =>
@@ -879,7 +912,7 @@ export function vegetation(
   );
   const shrubs =
     records.shrubs === undefined ? [] : readPlants(records.shrubs, SHRUB_KINDS, shrubByShape);
-  const atlas = new DataTexture(drawAtlas(), ATLAS_PX, ATLAS_PX);
+  const atlas = new DataTexture(painted, ATLAS_PX, ATLAS_PX);
   atlas.colorSpace = SRGBColorSpace;
   atlas.generateMipmaps = true;
   atlas.minFilter = LinearMipmapLinearFilter;
@@ -894,6 +927,8 @@ export function vegetation(
   const group = new Group();
   group.name = "vegetation";
   const updates: ((eye: Vector3) => void)[] = [];
+  const work = { patches: 0, bytes: 0 };
+  let drawn = Promise.resolve();
   const add = (mesh: Mesh, update?: (eye: Vector3) => void) => {
     group.add(mesh);
     if (update !== undefined) updates.push(update);
@@ -911,7 +946,7 @@ export function vegetation(
     add(mesh, (eye) => mesh.update(eye));
   };
   if (trees.length > 0) {
-    const { planted, models } = plantTrees(trees);
+    const { planted, models } = timed("tree-models", () => plantTrees(trees));
     batch("trees", planted, models, TREE_REACH);
     const shown: { model: Model; aspect: number }[] = [];
     const picture = new Map<string, number>();
@@ -924,15 +959,16 @@ export function vegetation(
         for (const name of names) picture.set(name, shown.length);
         shown.push({ model, aspect: own.plant.radius / own.plant.height });
       }
-    add(farTrees(planted, picture, pictures(renderer, atlas, shown), TREE_REACH, sun));
-    for (const { near, mid } of models.values()) for (const g of [near, mid]) g.dispose();
+    const far = pictures(renderer, atlas, shown);
+    drawn = far.drawn;
+    add(farTrees(planted, picture, far.sheet, TREE_REACH, sun));
   }
   if (shrubs.length > 0) {
     const { planted, models } = plantShrubs(shrubs);
     batch("shrubs", planted, models, SHRUB_REACH);
   }
 
-  const ground = new Ground(render);
+  const ground = timed("ground-index", () => new Ground(render));
   let lawn: Mesh | undefined;
   render.traverse((o) => {
     if (o instanceof Mesh && nameOf(o) === "ground/grass") lawn = o;
@@ -981,18 +1017,20 @@ export function vegetation(
           }),
         );
         cache.set(key, patch);
+        work.patches++;
       }
       return patch;
     };
-    const reach = TUFT_REACH.mid[1] + REGATHER_M;
     const { mesh, update } = field(
       "tufts",
       card,
       plantMaterial(atlas, shared, TUFT_REACH, true),
       MOST_TUFTS,
-      function* (eye) {
+      TUFT_REACH.mid[1],
+      function* (eye, reach) {
         for (const [i, k] of tilesAround(eye.x, eye.z, reach)) yield tile(i, k);
       },
+      work,
     );
     add(mesh, update);
   }
@@ -1018,13 +1056,13 @@ export function vegetation(
     );
     const cache = new Map<Plant<TreeKind>, Patch>();
     const [tilt, spin] = [new Quaternion(), new Quaternion()];
-    const reach = LEAF_REACH.mid[1] + REGATHER_M;
     const { mesh, update } = field(
       "fallen-leaves",
       card,
       plantMaterial(atlas, shared, LEAF_REACH, true),
       MOST_LEAVES,
-      function* (eye) {
+      LEAF_REACH.mid[1],
+      function* (eye, reach) {
         const close = trees
           .map((tree) => ({
             tree,
@@ -1055,10 +1093,12 @@ export function vegetation(
               },
             );
             cache.set(tree, patch);
+            work.patches++;
           }
           yield patch;
         }
       },
+      work,
     );
     add(mesh, update);
   }
@@ -1066,6 +1106,8 @@ export function vegetation(
   const eye = new Vector3();
   return {
     group,
+    drawn,
+    work,
     moves: wind && group.children.length > 0,
     update(camera, time, shown) {
       camera.updateMatrixWorld();

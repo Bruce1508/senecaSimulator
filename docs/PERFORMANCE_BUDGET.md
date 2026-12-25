@@ -246,7 +246,27 @@ Measured 2026-12-24 on an Apple M4 Pro, 24 GB (macOS, Darwin 25.6.0), **not the 
 
 Draw calls (99), shadow calls (33), GPU memory (262,728,465 B) and world bytes are main's; triangles are 984,033 (main 984,065); the heap was at most 123 MB in both; JS is 404,150 B gzipped, 4,478 B more. The second BVH (`World.seen`) shows in neither the heap nor the frame time.
 
+### Startup and arrival (Phase 5.1, D-40)
+Measured 2026-12-24 on an Apple M4 Pro, 24 GB (macOS 26.6.2), **not the reference M1**, in Safari 26.6.2 in a visible window at 60 Hz, on mains power with nobody touching the machine; 1440×900, drawing buffer 2160×1350, production builds served from localhost, world `416c61115416842b`, the two builds in turn. "Main" is `cbdf7fe`. Times are from navigation, in ms, one figure per load.
+
+| | Main | Phase 5.1 |
+|---|---|---|
+| New shaders, first visit: playable | 5,343 / 5,105 / 5,751 | 2,855 / 2,779 / 2,839 |
+| … the character is there | 12,485 / 12,283 / 12,792 | 3,416 / 3,440 / 3,414 |
+| … longest gap between frames as it arrives | 200 / 204 / 204 | 73 / 66 / 72 |
+| The same at 50 Mbit/s: playable | 6,610 / 5,112 / 5,061 | 3,917 / 2,875 / 3,038 |
+| Shaders known, first visit: playable | 1,160 / 1,095 / 1,078 | 1,048 / 1,026 / 998 |
+| … the character is there | 8,163 / 8,060 / 8,067 | 2,721 / 2,701 / 2,700 |
+| Later visits: the character is there | 8,131 / 7,923 / 7,818 | 1,154 / 1,169 / 1,149 |
+
+"New shaders" gives every shader a unique comment, because Safari keeps compiled ones between visits.
+
+**A minute of play** (turns, a sprint through plants, stairs, jumps, a vault, both views; three runs of each) was already smooth on this machine, and its percentiles did not change: p50 / p95 / p99 were 17 / 18 / 18–19 ms in both, the longest frame 24 to 36 ms in main and 33 to 39 ms now. The main thread's p99 fell from 7.1–7.8 to 5.3–5.9 ms. No frame passed 50 ms in either. **Five minutes** of the new build: p99 18 ms, but one cluster near 170 s with four gaps of 110 to 155 ms in which the page worked under 5 ms; its cause is not known, and main was not run that long.
+
+**Nothing drawn changed.** The eight cameras of `web/e2e/stops.json` and 14 views of the walk, captured in Safari on a made-up clock at 2160×1350, are equal to main's in every pixel, with the same draw calls and triangles; two captures of main are equal too. In Chrome on the same clock, all 3,601 frames of the minute have main's draw calls and triangles. `npm run perf`, on the real clock, meets every budget; its most triangles (984,049 against 984,033) depend on which moments get a frame, and GPU time cannot be compared, since two runs of main differ by up to 5.3 ms at p50. GPU memory is main's (262,728,465 B); JS is 423,263 B gzipped, 19,113 B more.
+
 ## Profiling
+- `?profile=1` on an ordinary visit: every frame's parts, uploads, shadow redraws and new programs, the ten longest gaps with what is known of them, saved as a file (D-40).
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
 - The perf run is local on Apple Silicon, because GitHub-hosted runners have no GPU. CI runs the same replay headless only for correctness.
 - On a budget breach, fix in this order: draw calls (merge per material) → shadow casters → triangles (simplify) → resolution (DPR cap). Never trade away collision accuracy.

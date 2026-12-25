@@ -64,7 +64,7 @@ test("the spawn→goal replay on the real bake, measured against the performance
   page,
   browserName,
 }, testInfo) => {
-  test.setTimeout(RUNS * 240_000 + Object.keys(STOPS).length * 60_000);
+  test.setTimeout((RUNS + 1) * 240_000 + Object.keys(STOPS).length * 60_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
@@ -74,8 +74,8 @@ test("the spawn→goal replay on the real bake, measured against the performance
   // Cross-origin isolation gives rAF timestamps 5 µs resolution instead of 100 µs, which reads a 16.67 ms vsync
   // interval as 16.6 or 16.8 ms. The page's assets are all same-origin, so it renders the same.
   await page.route(
-    // An isolated page may only start a worker whose script is isolated too.
-    (url) => url.pathname === "/" || /\/worker-[^/]*\.js$/.test(url.pathname),
+    // An isolated page may only start a worker whose script is isolated too, and that worker its helpers.
+    (url) => url.pathname === "/" || /\/(worker|sampler)-[^/]*\.js$/.test(url.pathname),
     async (route) => {
       const response = await route.fetch();
       await route.fulfill({
@@ -90,39 +90,36 @@ test("the spawn→goal replay on the real bake, measured against the performance
   );
   const manifest = (await (await page.request.get("/manifest.json")).json()) as Manifest;
 
+  const shoot = async (name: string) => {
+    const path = testInfo.outputPath(`${name}.png`);
+    await page.screenshot({ path });
+    await testInfo.attach(name, { path, contentType: "image/png" });
+  };
   const runs: PerfRun[] = [];
   const stops: PerfRun[] = [];
-  for (let i = 0; i < RUNS; i++) {
+  // A screenshot stalls the page, so the pictures come from a replay of their own, which counts in no measurement.
+  for (let i = -1; i < RUNS; i++) {
     await page.goto(`/?replay=route.json&perf&stop=${STOP}`);
     expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
-    if (i === 0) {
+    if (i < 0) {
+      const distance = page.locator("#distance");
       await expect
-        .poll(
-          async () => Number.parseFloat((await page.locator("#distance").textContent()) ?? ""),
-          {
-            timeout: 120_000,
-          },
-        )
+        .poll(async () => Number.parseFloat((await distance.textContent()) ?? ""), {
+          timeout: 120_000,
+        })
         .toBeLessThan(120);
-      const shot = testInfo.outputPath("walk.png");
-      await page.screenshot({ path: shot });
-      await testInfo.attach("walk", { path: shot, contentType: "image/png" });
+      await shoot("walk");
     }
     await expect(page.locator("body")).toHaveAttribute("data-route", "done", { timeout: 200_000 });
-    if (i === 0) {
-      const shot = testInfo.outputPath("goal.png");
-      await page.screenshot({ path: shot });
-      await testInfo.attach("goal", { path: shot, contentType: "image/png" });
+    if (i < 0) await shoot("goal");
+    await expect(page.locator("body")).toHaveAttribute("data-stop", "done", { timeout: 60_000 });
+    if (i < 0) {
+      await shoot("stop");
+      continue;
     }
     const run = await page.evaluate(() => window.perf);
     if (run === undefined) throw new Error("the replay published no window.perf");
     runs.push(run);
-    await expect(page.locator("body")).toHaveAttribute("data-stop", "done", { timeout: 60_000 });
-    if (i === 0) {
-      const shot = testInfo.outputPath("stop.png");
-      await page.screenshot({ path: shot });
-      await testInfo.attach("stop", { path: shot, contentType: "image/png" });
-    }
     const stop = await page.evaluate(() => window.perfStop);
     if (stop === undefined) throw new Error("the camera stop published no window.perfStop");
     stops.push(stop);

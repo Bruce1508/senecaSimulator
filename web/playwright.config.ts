@@ -25,7 +25,8 @@ export default defineConfig({
     {
       name: "slice",
       testMatch: "route.e2e.ts",
-      use: { ...devices["Desktop Chrome"], baseURL: slice },
+      // Drawn in software, the character takes a full window below a frame a second once it is there.
+      use: { ...devices["Desktop Chrome"], viewport: { width: 800, height: 500 }, baseURL: slice },
     },
     // After the world tests: building characters takes every core, and those time the load.
     {

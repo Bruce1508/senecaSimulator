@@ -11,7 +11,7 @@ import { begin, type Play, play } from "./objective";
 import { checkpoints, feet, isRecording, replay, scoreRoute, spawnState } from "./route";
 import { atRest, type InputFrame, type State, step } from "./sim";
 import { box, level, syntheticWorld } from "./testworld";
-import { loadWorld, type World } from "./world";
+import { loadManifest, loadWorld, type World } from "./world";
 
 /** The navslice fixture bake (`make slice`), or another bake of the slice such as the real one, in SLICE_WORLD. */
 const SLICE = resolve(process.env.SLICE_WORLD ?? "../data/slice/processed/k_cite");
@@ -99,7 +99,8 @@ describe("the slice route", () => {
         : new Response(await readFile(url as URL)),
     );
     try {
-      world = await loadWorld(pathToFileURL(`${SLICE}/`));
+      const base = pathToFileURL(`${SLICE}/`);
+      world = await loadWorld(base, await loadManifest(base));
     } catch (error) {
       throw new Error(`no slice world at ${SLICE} (run make slice, or set SLICE_WORLD): ${error}`);
     } finally {

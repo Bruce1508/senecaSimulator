@@ -33,6 +33,9 @@ import {
 } from "three";
 import { Sky } from "three/addons/objects/Sky.js";
 import { hazeTowardsHorizon, joinSunShadows } from "./chunks";
+import { compiled, compileFor } from "./compile";
+import { timed } from "./marks";
+import { drawAtlas } from "./plantart";
 import {
   AVATAR_BOX_M,
   AVATAR_CAST_M,
@@ -75,20 +78,32 @@ const TREELINE_M = 110;
 /** The sky model's radiance against the sun lamp's: scales the light the sky, treeline and ground give and mirror. */
 const SKY_LIGHT = 0.55;
 
-/** The sky drawn once into a cube map: its scattering and cloud shader is too costly to run for every pixel each frame. */
-function skyCube(renderer: WebGLRenderer, face_px: number, disc: boolean) {
+/**
+ * The sky drawn once into two cube maps, as its scattering and cloud shader is too costly to run for every pixel each
+ * frame: the one that is seen, and a small one without the sun's disc that lights the scene. The directional light
+ * already carries the sun, which would otherwise light everything twice.
+ */
+async function skyCubes(renderer: WebGLRenderer): Promise<[seen: CubeTexture, light: CubeTexture]> {
   const sky = new Sky();
   sky.scale.setScalar(10_000);
   sky.material.uniforms.sunPosition = { value: SUN.direction };
-  sky.material.uniforms.showSunDisc = { value: disc ? 1 : 0 };
   sky.material.uniforms.cloudCoverage = { value: 0.45 };
   sky.material.uniforms.cloudDensity = { value: 0.6 };
-  const target = new WebGLCubeRenderTarget(face_px, { type: HalfFloatType, depthBuffer: false });
-  new CubeCamera(1, 20_000, target).update(renderer, new SkyScene().add(sky));
+  const scene = new SkyScene().add(sky);
+  const cube = (face_px: number) =>
+    new WebGLCubeRenderTarget(face_px, { type: HalfFloatType, depthBuffer: false });
+  const drawn = (target: WebGLCubeRenderTarget, disc: boolean) => {
+    sky.material.uniforms.showSunDisc = { value: disc ? 1 : 0 };
+    new CubeCamera(1, 20_000, target).update(renderer, scene);
+    // three leaves a cube target's texture unlinked, and the memory count reads the target's depth buffer from it.
+    target.texture.renderTarget = target;
+    return target.texture;
+  };
+  const [seen, light] = [cube(SKY_FACE_PX), cube(CAPTURE_PX)];
+  await compileFor(renderer, seen, scene, new PerspectiveCamera(), scene);
+  const cubes: [CubeTexture, CubeTexture] = [drawn(seen, true), drawn(light, false)];
   sky.dispose();
-  // three leaves a cube target's texture unlinked, and the memory count reads the target's depth buffer from it.
-  target.texture.renderTarget = target;
-  return target.texture;
+  return cubes;
 }
 
 /**
@@ -121,11 +136,11 @@ function reflections(renderer: WebGLRenderer, sky: CubeTexture): Texture {
 }
 
 /** The drawn sky's mean colour 2–4° above the horizon in a compass direction, in linear light: what fog fades into. */
-function horizon(renderer: WebGLRenderer, scene: Scene, towards: Vector3): Color {
+function horizon(renderer: WebGLRenderer, sky: CubeTexture, towards: Vector3): Color {
   const PX = 8;
   const only = new SkyScene();
-  only.background = scene.background;
-  only.backgroundIntensity = scene.backgroundIntensity;
+  only.background = sky;
+  only.backgroundIntensity = SKY_DRAWN;
   const camera = new PerspectiveCamera(2, 1, 0.1, 10);
   camera.lookAt(
     towards
@@ -214,39 +229,57 @@ function aim(light: DirectionalLight, centre: Vector3): void {
   light.shadow.needsUpdate = true;
 }
 
-/**
- * Lights the scene with the sky and one sun, shaded by a near shadow map that follows the view and a far one of the
- * whole of `bounds` drawn once; draws the sky and the fog, and adds the plants, which `wind` moves.
- * Rendering only: nothing here reads or writes the simulation.
- */
-export function environment(
-  scene: Scene,
-  renderer: WebGLRenderer,
-  render: Object3D,
-  records: PlantRecords,
-  wind: boolean,
-  bounds: Box3,
-): Environment {
+/** What is drawn once and needs nothing of the world, so it is made while that downloads. */
+export interface Backdrop {
+  readonly sky: CubeTexture;
+  /** What lights the scene, prefiltered by roughness. */
+  readonly light: Texture;
+  /** The plants' pictures. */
+  readonly atlas: Uint8ClampedArray<ArrayBuffer>;
+}
+
+/** Sets `renderer` up and draws the sky. After it, and before anything fogged compiles, three's shaders fade into that sky. */
+export async function backdrop(renderer: WebGLRenderer): Promise<Backdrop> {
   joinSunShadows();
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.6;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-
-  scene.background = skyCube(renderer, SKY_FACE_PX, true);
-  scene.backgroundIntensity = SKY_DRAWN;
-  // Without the disc: the directional light already carries the sun, which would otherwise light everything twice.
-  const undimmed = skyCube(renderer, CAPTURE_PX, false);
-  scene.environment = reflections(renderer, undimmed);
-  scene.environmentIntensity = SKY_LIGHT;
+  const cubes = timed("sky", () => skyCubes(renderer));
+  const atlas = timed("atlas", drawAtlas);
+  const [sky, undimmed] = await cubes;
+  const light = timed("reflections", () => reflections(renderer, undimmed));
   // The target, not its texture: three frees a drawn texture only with its target.
   undimmed.renderTarget?.dispose();
-  // Before the first draw of anything fogged: this changes shader source.
-  hazeTowardsHorizon(
-    horizon(renderer, scene, SUN.direction),
-    horizon(renderer, scene, SUN.direction.clone().negate()),
+  timed("horizon", () =>
+    hazeTowardsHorizon(
+      horizon(renderer, sky, SUN.direction),
+      horizon(renderer, sky, SUN.direction.clone().negate()),
+    ),
   );
+  return { sky, light, atlas };
+}
+
+/**
+ * Lights the scene with the sky and one sun, shaded by a near shadow map that follows the view and a far one of the
+ * whole of `bounds` drawn once; draws the sky and the fog, and adds the plants, which `wind` moves. Resolves once the
+ * shaders are compiled, so that the first frame waits for none.
+ * Rendering only: nothing here reads or writes the simulation.
+ */
+export async function environment(
+  scene: Scene,
+  renderer: WebGLRenderer,
+  render: Object3D,
+  records: PlantRecords,
+  wind: boolean,
+  bounds: Box3,
+  { sky, light, atlas }: Backdrop,
+): Promise<Environment> {
+  scene.background = sky;
+  scene.backgroundIntensity = SKY_DRAWN;
+  scene.environment = light;
+  scene.environmentIntensity = SKY_LIGHT;
   // The colour is unused: the fog's presence turns USE_FOG on.
   scene.fog = new Fog(0xffffff, FOG_START_M, FOG_END_M);
 
@@ -274,10 +307,16 @@ export function environment(
   figure.shadow.needsUpdate = true;
 
   prepareMeshes(render);
+  Object.assign(near, { name: "near" });
+  Object.assign(far, { name: "far" });
+  Object.assign(figure, { name: "avatar" });
   // three numbers the lights in this order, and the joined shader shades the first with every map.
   scene.add(near, near.target, far, far.target, figure, figure.target);
-  const plants = vegetation(renderer, render, SUN.direction, records, wind);
+  const plants = vegetation(renderer, render, SUN.direction, records, wind, atlas);
   scene.add(plants.group);
+  await timed("shaders", () =>
+    Promise.all([compiled(renderer, scene, new PerspectiveCamera(), scene), plants.drawn]),
+  );
   const shadeAvatar = (at: Vector3) => {
     figure.target.position.copy(at);
     figure.position.copy(at).addScaledVector(SUN.direction, 1 + AVATAR_BOX_M / 2);

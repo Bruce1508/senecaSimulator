@@ -145,6 +145,8 @@ test("the recorded spawn→goal input reaches the K/CITE entrance through the pa
 test("starts the player at the spawn in walk mode; W walks, Credits open in game, Escape returns to orbit", async ({
   page,
 }) => {
+  // Drawn in software on four cores, the character arrives before the clicks and each then waits for slow frames.
+  test.setTimeout(120_000);
   const errors = errorsOf(page);
   await page.addInitScript(() => {
     const { clear } = WebGL2RenderingContext.prototype;
