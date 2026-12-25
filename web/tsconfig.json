@@ -16,5 +16,5 @@
     "types": [],
     "resolveJsonModule": true
   },
-  "include": ["src", "e2e", "playwright.config.ts", "playwright.perf.config.ts", "vite.config.ts"]
+  "include": ["src", "e2e", "release", "*.config.ts"]
 }

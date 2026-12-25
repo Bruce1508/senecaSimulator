@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { overBudget } from "./budget.ts";
+import { publicPage } from "./release/page.ts";
 
 // The page loads the world in publicDir: the committed synthetic fixture, with --mode bake the pipeline's K/CITE bake,
 // with --mode slice the navslice fixture bake of `make slice` (or the bake in SLICE_WORLD) that the route test walks.
@@ -26,7 +27,25 @@ function downloadBudget(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
-  publicDir: WORLDS[mode] ?? "../contracts/fixtures/synthetic",
-  plugins: [downloadBudget()],
-}));
+const root = import.meta.dirname;
+
+// --mode release builds the public page (docs/RELEASE.md): release/index.html around the same game, with the K/CITE
+// bake's manifest and the assets it lists, or those of the bake in RELEASE_WORLD (its tests).
+export default defineConfig(({ mode }) =>
+  mode === "release"
+    ? {
+        root: resolve(root, "release"),
+        base: "./",
+        publicDir: resolve(root, "release/public"),
+        define: { __PUBLIC__: true },
+        plugins: [
+          publicPage(resolve(root, process.env.RELEASE_WORLD ?? "../data/processed/k_cite")),
+          downloadBudget(),
+        ],
+      }
+    : {
+        publicDir: WORLDS[mode] ?? "../contracts/fixtures/synthetic",
+        define: { __PUBLIC__: false },
+        plugins: [downloadBudget()],
+      },
+);

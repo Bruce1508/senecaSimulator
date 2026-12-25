@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const url = "http://127.0.0.1:4317";
 const slice = "http://127.0.0.1:4318";
 const light = "http://127.0.0.1:4316";
+const released = "http://127.0.0.1:4320";
 
 // The synthetic fixture world (npm run build) for the world tests; the navslice fixture bake of `make slice`, or the
 // bake in SLICE_WORLD, built here with --mode slice, for the route test (M9).
@@ -19,7 +20,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: ["route.e2e.ts", "light.e2e.ts", "avatar.e2e.ts"],
+      testIgnore: ["route.e2e.ts", "light.e2e.ts", "avatar.e2e.ts", "public.e2e.ts"],
       use: { ...devices["Desktop Chrome"], baseURL: url },
     },
     {
@@ -48,10 +49,23 @@ export default defineConfig({
       testMatch: "light.e2e.ts",
       use: { ...devices["Desktop Chrome"], baseURL: light },
     },
+    // The public page around the slice, as its host would serve it; `npm run release:smoke` runs these on the package.
+    // It builds the character on every page too, so it waits its turn as the avatar tests do.
+    {
+      name: "public",
+      testMatch: "public.e2e.ts",
+      dependencies: ["avatar"],
+      grepInvert: /@candidate/,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 800, height: 500 },
+        baseURL: released,
+      },
+    },
     // WebKit runs locally before a release (`npm run e2e:webkit`), not in CI (docs/TEST_STRATEGY.md).
     {
       name: "webkit",
-      testIgnore: ["route.e2e.ts", "light.e2e.ts", "avatar.e2e.ts"],
+      testIgnore: ["route.e2e.ts", "light.e2e.ts", "avatar.e2e.ts", "public.e2e.ts"],
       use: { ...devices["Desktop Safari"], baseURL: url },
     },
     {
@@ -75,6 +89,13 @@ export default defineConfig({
       command:
         "npm run build -- --mode slice --outDir dist-slice --emptyOutDir --logLevel warn && npm run preview -- --mode slice --outDir dist-slice --host 127.0.0.1 --port 4318 --strictPort",
       url: slice,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: "npm run build:public && node release/serve.ts dist-public 4320",
+      env: { RELEASE_WORLD: process.env.SLICE_WORLD ?? "../data/slice/processed/k_cite" },
+      url: released,
       reuseExistingServer: false,
       timeout: 120_000,
     },

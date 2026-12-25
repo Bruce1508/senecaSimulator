@@ -1,0 +1,10 @@
+{
+  "world_version": "416c61115416842b",
+  "manifest_sha256": "ef5eadd81277411b0bbc3cc000810147a5414901663ee81de0b4ec7534a3182a",
+  "assets": {
+    "render": ["hoarding", "facades", "ground", "props", "context"],
+    "collision": ["collision"],
+    "instances": ["trees", "shrubs", "context_trees"]
+  },
+  "sources": 8
+}

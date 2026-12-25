@@ -71,3 +71,20 @@ test("outfits and Surprise me give appearances that parse, over the whole range 
     for (const c of CATEGORIES) expect(look[c]).toBe(choices(c)[Math.floor(r * choices(c).length)]);
   }
 });
+
+test("a browser that throws on reading localStorage itself still plays, and says the look was not saved", () => {
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get: () => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    },
+  });
+  try {
+    expect(load(), "load() let the localStorage getter's error escape its try block").toEqual(
+      DEFAULT,
+    );
+    expect(save(DEFAULT), "save() let the localStorage getter's error escape").toBe(false);
+  } finally {
+    Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});

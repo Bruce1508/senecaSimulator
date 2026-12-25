@@ -6,6 +6,10 @@ import { AA, contrast, tabKey } from "./a11y";
 const loaded = (page: Page) =>
   expect(page.locator("body")).toHaveAttribute("data-state", "playing", { timeout: 30_000 });
 
+/** Until the character is there and has settled, the view is not still. */
+const arrived = (page: Page) =>
+  expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", { timeout: 30_000 });
+
 const BUDGET_MS = 5000;
 
 declare global {
@@ -200,6 +204,7 @@ test("a click on the ground walks from there, W walks the view, Escape returns t
 
   await page.goto("/");
   await loaded(page);
+  await arrived(page);
   await expect(body).toHaveAttribute("data-mode", "orbit");
   const orbit = await settled();
   await canvas.click();
@@ -235,6 +240,7 @@ test("the plants sway while the walker stands still, unless the visitor prefers 
     await page.emulateMedia({ reducedMotion });
     await page.goto("/");
     await loaded(page);
+    await arrived(page);
     await canvas.click();
     await expect(body).toHaveAttribute("data-mode", "walk");
     const drawn = () =>

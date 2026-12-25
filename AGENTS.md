@@ -26,6 +26,7 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 | `make verify-web` | `make slice`, then typecheck, Biome lint and format check, Vitest, production build, Playwright (synthetic world and the route test) |
 | `make slice` | Bakes the committed navslice fixture into `data/slice/` (6 s, no download): the world the route tests walk (M9) |
 | `make verify-py` | Ruff lint and format check, then pytest, in `pipeline/` (no GIS downloads) |
+| `npm --prefix web run release:verify` | Packages the public page into `web/dist-release/` and checks it; needs the real bake, publishes nothing ([RELEASE](docs/RELEASE.md)) |
 | `npm --prefix web run dev` | Dev server with an orbit view of the real bake in `data/processed/k_cite/` (after `make -C pipeline … navcheck`); the build and E2E use the synthetic world in `contracts/fixtures/synthetic/` |
 | `make -C pipeline fetch process bake navcheck` | Hash-verified data, cross-validation, the bake (terrain, buildings, collision), Recast on `collision.glb`. It needs `data/raw/` and network, so it runs locally only. |
 

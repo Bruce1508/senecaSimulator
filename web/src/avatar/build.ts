@@ -350,6 +350,8 @@ export interface Avatar {
   readonly group: Group;
   readonly rig: Rig;
   readonly look: Appearance;
+  /** What glasses are drawn with, on no head: for compiling before a visitor puts the first pair on. */
+  spareGlasses(): Group;
   /** Shows `look`: colours at once, shapes once the builder has meshed them; a later call supersedes. */
   apply(look: Appearance): Promise<void>;
   dispose(): void;
@@ -530,6 +532,16 @@ export async function createAvatar(
     },
     get look() {
       return look;
+    },
+    spareGlasses() {
+      const { frame, lenses } = glasses("round");
+      const spare = new Group();
+      spare.add(
+        new SkinnedMesh(rigidTo(frame, 0), materials.frame),
+        new SkinnedMesh(rigidTo(lenses, 0), materials.lens),
+      );
+      for (const m of spare.children) m.receiveShadow = true;
+      return spare;
     },
     apply,
     dispose() {

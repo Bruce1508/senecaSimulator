@@ -265,6 +265,43 @@ Measured 2026-12-24 on an Apple M4 Pro, 24 GB (macOS 26.6.2), **not the referenc
 
 **Nothing drawn changed.** The eight cameras of `web/e2e/stops.json` and 14 views of the walk, captured in Safari on a made-up clock at 2160×1350, are equal to main's in every pixel, with the same draw calls and triangles; two captures of main are equal too. In Chrome on the same clock, all 3,601 frames of the minute have main's draw calls and triangles. `npm run perf`, on the real clock, meets every budget; its most triangles (984,049 against 984,033) depend on which moments get a frame, and GPU time cannot be compared, since two runs of main differ by up to 5.3 ms at p50. GPU memory is main's (262,728,465 B); JS is 423,263 B gzipped, 19,113 B more.
 
+### The public page (Phase 5.2, D-41)
+Measured 2026-12-25 on an Apple M4 Pro, 24 GB (macOS 26.6.2), **not the reference M1**, on mains power; 1440×900, drawing buffer 2160×1350, served from localhost, world `416c61115416842b`. "Phase 5.1" is `c43654f`; "package" is `web/dist-release/`, whose page has a title, menus and messages around the same game.
+
+**A minute of play in Safari 26.6.2**, a script's keys, the two builds in turn, three runs of each, in ms:
+
+| | Phase 5.1 | Package |
+|---|---|---|
+| p50 / p95 / p99 | 17 / 18 / 21, 23, 18 | 16–17 / 18–19 / 19, 18, 18 |
+| Longest frame | 60 / 1,769 / 50 | 66 / 61 / 83 |
+| Frames over 50 / over 100 | 1, 21, 0 / 0, 3, 0 | 1, 2, 2 / 0, 0, 0 |
+
+The second Phase 5.1 run had 21 such gaps in 20 s while the page itself never worked for more than 17 ms at a time, so their cause lies outside it; the run is kept. Longest frames differ from run to run by more than the builds do.
+
+**The first pair of glasses** stopped the page: the default character wears none, so their two shaders compiled at the first draw. They now compile in the background once the character is there. With shaders no cache holds, in Chrome 159: 383 / 383 / 383 ms before, 67 / 50 / 67 ms now, and the character arrives no later. Five minutes of play with four changes of character showed it as one gap of 883 ms in Chrome and 648 ms in Safari; in the final package the longest gap of those five minutes in Chrome is 33 ms. Not measured again in Safari.
+
+**Battery:** in Low Power Mode macOS holds Safari at 30 frames a second, in both builds.
+
+**The cost** is a slightly later start: in Safari, first visit, the campus can be played after 1,219 / 1,179 / 1,262 ms against 1,138 / 1,124 / 1,126, and the character is there after 2,828 / 2,840 / 2,912 against 2,756 / 2,761 / 2,754. With shaders no cache holds, in Chrome: 3,088 / 2,996 / 3,089 against 2,889 / 2,931 / 2,916 for the character. The title is on screen meanwhile.
+
+**The page's new look (D-42)**, measured the same day on the same machine against the package before it, the two in turn; Safari 26.6.2 in a visible window and Chrome 159 without one, the page measuring 1440×900, buffer 2160×1350, other programs busy (load average 11 to 21). Three starts and two walks of a minute each, in ms:
+
+| | Before | D-42 |
+|---|---|---|
+| Playable, Safari, new shaders | 3,054 / 3,017 / 3,060 | 3,030 / 3,008 / 2,973 |
+| Playable, Safari, kept shaders | 1,165 / 1,288 / 1,236 | 1,134 / 1,208 / 1,236 |
+| Playable, Chrome, new shaders | 2,485 / 2,345 / 2,326 | 2,315 / 2,306 / 2,308 |
+| Playable, Chrome, kept shaders | 775 / 778 / 766 | 758 / 773 / 773 |
+| Minute of play, Safari: p95 / p99 / longest | 19 / 19 / 53, 55 | 19 / 19 / 45, 55 |
+| Minute of play, Chrome: p95 / p99 / longest | 16.7 / 16.7 / 33, 50 | 16.7 / 16.7 / 33, 50 |
+| Five minutes of play, Chrome: p95 / p99 / longest | 16.7 / 16.7 / 16.7 | 16.7 / 16.7 / 117 |
+| Five minutes of play, Safari: p95 / p99 / longest | 19 / 19 / 54 | 19 / 19 / 66 |
+| Longest frame at Play, 8 starts, Chrome: median (range) | 18 (17 to 32) | 28 (18 to 34) |
+| Longest frame at Play, 8 starts, Safari: median (range) | 34 (28 to 50) | 30 (25 to 40) |
+| Bytes of a first visit | 10,070,878 | 10,026,766 |
+
+The game's picture is the same: the eight stops and 14 views of the walk differ from the package before it by no more than two captures of that package differ from each other. The 117 ms frame came once, at Play, and in none of the 8 starts after it. Behind the title one more frame is drawn when the character arrives: the longest there went from 20 to 42 ms in Safari (medians), under a still picture.
+
 ## Profiling
 - `?profile=1` on an ordinary visit: every frame's parts, uploads, shadow redraws and new programs, the ten longest gaps with what is known of them, saved as a file (D-40).
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.

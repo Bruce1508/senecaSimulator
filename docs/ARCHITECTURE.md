@@ -31,6 +31,7 @@ See [ASSET_CONTRACTS.md](ASSET_CONTRACTS.md). There is one `manifest.json` per w
 - One `World` module (`web/src/world.ts`, M6): it fetches the manifest, refuses one `isManifest` rejects, checks each GLB's size and sha256 against it, and loads them with `GLTFLoader`. It refuses a manifest with no render or no collision asset. Its `MeshoptDecoder` (it ships with three) decodes the packed render GLBs (stage 11, D-32). It builds one `MeshBVH` over the collision GLB (`StaticGeometryGenerator`, positions only; timed as the `bvh` measure, M8).
 - Scenes are plain functions (`loadSlice()`), not a scene graph framework. There are two states, `loading` and `playing`; the completion card is an overlay.
 - No streaming in milestone 1: the slice is one load, under 15 MB compressed.
+- The public page (D-41, [RELEASE.md](RELEASE.md)): `web/release/index.html` loads the small `src/public.ts`, which opens the page around the game (`src/shell.ts`) and then imports `main.ts`, so a phone is asked before it downloads the game. The steps stand still (`held`) behind the title, the pause menu and the arrival card; the creator opened from one of them goes back to it. `src/lessons.ts` says which first controls the player has used. An error's `cause` (`Fault`) says which message the visitor reads.
 
 ## 5. Simulation loop
 - Fixed step **60 Hz** (`dt = 1/60`), with an accumulator and at most 5 steps per frame. Excess time is dropped, so a stalled tab does not fast-forward.
