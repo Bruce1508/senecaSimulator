@@ -13,8 +13,19 @@ import {
   smoothstep,
 } from "./body";
 import { headSurface } from "./head";
-import { type Field, merge, mesh, type Region, type Surface, sinkUnder, type V3 } from "./sdf";
-import { type Garment, type Layer, outfit, ZONES } from "./wardrobe";
+import {
+  connect,
+  type Field,
+  layersOf,
+  merge,
+  type Region,
+  type Sheet,
+  type Surface,
+  sample,
+  sinkUnder,
+  type V3,
+} from "./sdf";
+import { type Garment, type Layer, type Outfit, outfit, ZONES } from "./wardrobe";
 
 /**
  * The avatar's meshes as plain arrays: the skin and every garment, skinned and painted with colour zones. Nothing
@@ -259,11 +270,6 @@ export function skinPiece(b: Body, surface: Surface, covers: Field): Piece {
   };
 }
 
-/** The skin before anything covers it: the slow part, kept while only clothes change. */
-export function skinSurface(b: Body): Surface {
-  return merge([...skinRegions(b).map((region) => mesh(b.field, region)), headSurface(b)]);
-}
-
 interface Painted extends Surface {
   readonly zone: Uint8Array;
   readonly shade: Float32Array;
@@ -372,8 +378,8 @@ const mix = (a: V3, b: V3, t: number): V3 => [
 /** How far above a top's lowest point its cut edge can tilt the surface: two cells of its mesh. */
 const HEM_M = 0.0125;
 
-export function garmentPiece(b: Body, g: Garment): { piece: Piece; seam: Uint8Array } {
-  const meshed = merge(g.regions.map((r) => mesh(g.field, r)));
+/** The garment from its field's surface: painted, without what is hidden, and hung on the bones. */
+function garmentPiece(b: Body, g: Garment, meshed: Surface): { piece: Piece; seam: Uint8Array } {
   const { zone, shade, seam, ...surface } = painted(
     g.hidden === undefined ? meshed : uncovered(meshed, g.hidden),
     g.paint,
@@ -543,30 +549,81 @@ function faceLock(positions: Float32Array): Uint8Array {
   return lock;
 }
 
-/** Every mesh of the avatar for `look`, reusing `cache` across calls for pieces whose choices did not change. */
+/** A run of layers of one region of a look's solid: the skin, or the garment of that name. */
+export interface Run {
+  readonly look: Appearance;
+  readonly solid: string;
+  readonly region: number;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** Layers in a run: few enough that the largest garment is shared evenly between cores. */
+const RUN_LAYERS = 2;
+const SKIN = "skin";
+
+/** What of a look its meshes depend on. */
+export const shapeOf = (look: Appearance) => SHAPE.map((c) => look[c]).join(".");
+const bodyOf = (look: Appearance) => `${look.frame}.${look.build}.${look.face}`;
+
+function dressed(look: Appearance, cache: Map<string, unknown>): { b: Body; worn: Outfit } {
+  const b = remember(cache, `body:${bodyOf(look)}`, () => body(proportions(look)));
+  return { b, worn: remember(cache, `worn:${shapeOf(look)}`, () => outfit(b, look)) };
+}
+
+/** Samples one run: nearly all of the work of making an avatar, and no run needs another's result. */
+export function sampleRun(run: Run, cache: Map<string, unknown>): Sheet {
+  const { b, worn } = dressed(run.look, cache);
+  const solid =
+    run.solid === SKIN
+      ? { field: b.field, regions: skinRegions(b) }
+      : worn.garments.find((g) => g.name === run.solid);
+  const region = solid?.regions[run.region];
+  if (solid === undefined || region === undefined) throw new Error(`no solid ${run.solid}`);
+  return sample(solid.field, region, run.from, run.to);
+}
+
+/**
+ * Every mesh of the avatar for `look`, reusing `cache` across calls for pieces whose choices did not change.
+ * `sampled` may work out the runs elsewhere and in any order: the meshes are the same to the bit.
+ */
 export async function pieces(
   look: Appearance,
   cache: Map<string, unknown> = new Map(),
+  sampled: (run: Run) => Sheet | Promise<Sheet> = (run) => sampleRun(run, cache),
 ): Promise<Piece[]> {
   await MeshoptSimplifier.ready;
-  const bodyKey = `${look.frame}.${look.build}.${look.face}`;
-  const b = remember(cache, `body:${bodyKey}`, () => body(proportions(look)));
-  const skin = remember(cache, `skin:${bodyKey}`, () => skinSurface(b));
-  const worn = outfit(b, look);
+  const { b, worn } = dressed(look, cache);
+  const surfaces = (solid: string, regions: readonly Region[]): Promise<Surface[]> =>
+    Promise.all(
+      regions.map(async (region, r) => {
+        const runs: (Sheet | Promise<Sheet>)[] = [];
+        const layers = layersOf(region);
+        for (let from = 0; from < layers; from += RUN_LAYERS)
+          runs.push(
+            sampled({ look, solid, region: r, from, to: Math.min(from + RUN_LAYERS, layers) }),
+          );
+        return connect(region, await Promise.all(runs));
+      }),
+    );
+  const bodyKey = bodyOf(look);
   const keyOf = (g: Garment) =>
     `${bodyKey}:${g.name}:${DEPENDS[g.layer].map((c) => look[c]).join(".")}`;
   const garments = worn.garments.map((g) =>
-    remember(cache, `piece:${keyOf(g)}`, () => {
-      const { piece, seam } = garmentPiece(b, g);
+    rememberMade(cache, `piece:${keyOf(g)}`, async () => {
+      const { piece, seam } = garmentPiece(b, g, merge(await surfaces(g.name, g.regions)));
       return simplify(piece, TOLERANCE[g.layer], seam);
     }),
   );
-  const covered = SHAPE.map((c) => look[c]).join(".");
-  const shownSkin = remember(cache, `shown:${bodyKey}:${covered}`, () => {
+  const shownSkin = rememberMade(cache, `shown:${shapeOf(look)}`, async () => {
+    // The skin before anything covers it is kept while only clothes change.
+    const skin = await rememberMade(cache, `skin:${bodyKey}`, async () =>
+      merge([...(await surfaces(SKIN, skinRegions(b))), headSurface(b)]),
+    );
     const piece = skinPiece(b, skin, worn.covers);
     return simplify(piece, TOLERANCE.skin, faceLock(piece.positions));
   });
-  return [shownSkin, ...garments];
+  return Promise.all([shownSkin, ...garments]);
 }
 
 function remember<T>(cache: Map<string, unknown>, key: string, make: () => T): T {
@@ -579,4 +636,15 @@ function remember<T>(cache: Map<string, unknown>, key: string, make: () => T): T
     if (first !== undefined) cache.delete(first);
   }
   return value;
+}
+
+/** `remember` for what takes a while to make: kept once it is made, so a failure is not. */
+async function rememberMade<T>(
+  cache: Map<string, unknown>,
+  key: string,
+  make: () => Promise<T>,
+): Promise<T> {
+  if (cache.has(key)) return cache.get(key) as T;
+  const value = await make();
+  return remember(cache, key, () => value);
 }

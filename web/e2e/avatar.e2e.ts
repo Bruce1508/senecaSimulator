@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { ProfileFrame } from "../src/profile";
 import { AA, contrast } from "./a11y";
 
 /** The character's meshes are built in a worker, slowly on a CI runner. */
@@ -189,4 +191,83 @@ test("a character that cannot be made says so and leaves the campus walkable", a
   );
   await page.locator("canvas").click();
   await expect(page.locator("body")).toHaveAttribute("data-mode", "walk");
+});
+
+test("a profiled visit saves what each frame did to a file: no frame waits for a shader, and no key is named", async ({
+  page,
+}) => {
+  test.setTimeout(200_000);
+  const errors = errorsOf(page);
+  await page.goto("/?profile=1");
+  await expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", { timeout: BUILD_MS });
+  await page.getByRole("button", { name: "Record 60 s" }).click();
+  await page.locator("canvas").click();
+  await expect(page.getByRole("button", { name: "Recording…" })).toBeVisible();
+  await page.keyboard.press("KeyW", { delay: 500 });
+  await page.keyboard.press("KeyV");
+  await page.keyboard.press("KeyW", { delay: 500 });
+  await page.keyboard.press("Escape");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  const text = await readFile(await (await download).path(), "utf8");
+  expect(text).not.toMatch(/Key[A-Z]/);
+  const { milestones, measures, capture, frames, worst } = JSON.parse(text) as {
+    milestones: Record<string, number>;
+    measures: { name: string }[];
+    capture: object | null;
+    frames: ProfileFrame[];
+    worst: { all: object[] };
+  };
+  expect(Object.keys(milestones)).toEqual(
+    expect.arrayContaining(["first-world-draw", "first-input", "first-draw-after-input"]),
+  );
+  expect(measures.map(({ name }) => name)).toEqual(
+    expect.arrayContaining(["manifest", "bvh", "sky", "vegetation", "shaders", "avatar-meshes"]),
+  );
+  expect(capture).not.toBeNull();
+  expect(worst.all).toHaveLength(10);
+  expect(frames.some(({ steps, cpu_ms }) => steps > 0 && "render" in cpu_ms)).toBe(true);
+  expect(
+    frames.filter(({ new_programs }) => new_programs > 0),
+    "a program compiled at its first draw stops the page: `compiled` in compile.ts must know it",
+  ).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a visit without ?profile has no profile panel", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveAttribute("data-state", "playing", { timeout: 30_000 });
+  await expect(page.locator("#profile")).toHaveCount(0);
+});
+
+test("a second visit takes the character from the first one's store, and a damaged store is replaced", async ({
+  page,
+}) => {
+  test.setTimeout(400_000);
+  const errors = errorsOf(page);
+  /** Marks what is stored, as it is or damaged: meshes made again are stored without the mark. */
+  const mark = (damaged: boolean) =>
+    page.evaluate(async (damaged) => {
+      const cache = await caches.open("avatar-meshes");
+      const [key] = await cache.keys();
+      const kept = key && (await cache.match(key));
+      if (!kept) throw new Error("nothing is stored");
+      const bytes = damaged ? new Uint8Array([1, 2, 3]) : await kept.arrayBuffer();
+      await cache.put(key, new Response(bytes, { headers: { "x-marked": "yes" } }));
+    }, damaged);
+  const stored = () =>
+    page.evaluate(async () => {
+      const cache = await caches.open("avatar-meshes");
+      const [key] = await cache.keys();
+      return key && ((await cache.match(key))?.headers.get("x-marked") ?? "made");
+    });
+  await ready(page);
+  await expect.poll(stored).toBe("made");
+  await mark(false);
+  await ready(page);
+  expect(await stored(), "the second visit made its meshes again").toBe("yes");
+  await mark(true);
+  await ready(page);
+  await expect.poll(stored).toBe("made");
+  expect(errors).toEqual([]);
 });

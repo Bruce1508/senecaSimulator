@@ -213,6 +213,10 @@ From Phase 2.5 (measured unless marked):
 - **Open:** the same M1 check and playtest as before. Nobody but the agent has played it, on film frame by frame and with scripted keys.
 - **Known limits:** at the very end of a wall the third-person camera can come within millimetres of it, or settle where the wall's end hides the player, at a few angles (4 of 35 tried for a 0.1 m wall 1.5 m behind the right shoulder), exactly as in Phase 4; now and then a clump of leaves beside the opened crown crosses the player for a moment; a player who runs off a roof lands and staggers but takes no harm.
 
+**Phase 5.1, Safari's startup (2026-12-24; D-40; branch `phase5.1-safari-perf`).** The walk and the character are there sooner, and the character's arrival no longer freezes the page for 0.2 s; nothing drawn or simulated changed. Figures in [PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md), "Startup and arrival".
+- **Checked 2026-12-24 on an M4 Pro:** `npm run verify` exit 0 (335 Vitest, 36 Playwright), `make verify-py` (242 pytest), `npm run e2e:webkit` (21), `npm run perf`; 22 Safari captures equal to `cbdf7fe` in every pixel.
+- **Open:** the M1 check; a 120 Hz Safari window; one cluster of 110 to 155 ms gaps in a five-minute run, cause unknown.
+
 ## Next steps, in order
 
 1. **Order: N-06 (done) → M2 (done) → M3 (done) → N-01–N-04 (done) → M4 (done) → M5 (done) → M6 (done) → M7 (done) → M8 (done) → M9 (done) → M10 (done) → M11 (merged) → M12 (merged).** Next action, the owner's: the M1 perf report and the 3-tester playtest, then the `v0.1.0` tag.

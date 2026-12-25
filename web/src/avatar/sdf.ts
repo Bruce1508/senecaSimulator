@@ -180,23 +180,44 @@ export interface Surface {
 
 const BLOCK = 4;
 
+/** Grid points along x, y and z. */
+function gridOf({ min, max, cell }: Region): [number, number, number] {
+  const count = (a: 0 | 1 | 2) => Math.max(2, Math.ceil((max[a] - min[a]) / cell) + 1);
+  return [count(0), count(1), count(2)];
+}
+
+/** How many layers of blocks a region's grid has along z: `sample` takes any run of them. */
+export const layersOf = (region: Region): number => Math.ceil((gridOf(region)[2] - 1) / BLOCK);
+
+/** What a run of a region's layers holds: which grid points lie inside, and the vertex of each cell crossed. */
+export interface Sheet {
+  readonly inside: Uint8Array;
+  readonly cells: Int32Array;
+  /** Doubles, as `connect` compares lengths between them. */
+  readonly positions: Float64Array;
+  readonly normals: Float64Array;
+}
+
 /**
- * Meshes the surface f = 0 inside `region` with naive surface nets: one vertex per cell the surface crosses, placed at
+ * Samples the surface f = 0 in the layers `from` up to `to` of `region`: the same numbers however the region is cut into
+ * runs, which `connect` joins. They make naive surface nets: one vertex per cell the surface crosses, placed at
  * the mean of its edge crossings and projected onto the surface along the gradient, and one quad per crossed grid
  * edge. Cells far from the surface (by the field's value at their block's centre) are not evaluated. Normals are the
  * normalised gradient, so a coarse mesh still shades as the smooth surface. Triangles wind outwards.
  */
-export function mesh(field: Field, region: Region): Surface {
-  const { min, max, cell: h, sink } = region;
+export function sample(field: Field, region: Region, from: number, to: number): Sheet {
+  const { min, cell: h, sink } = region;
   const f: Field = sink === undefined ? field : (x, y, z) => field(x, y, z) + sink(x, y, z);
-  const count = (a: 0 | 1 | 2) => Math.max(2, Math.ceil((max[a] - min[a]) / h) + 1);
-  const [nx, ny, nz] = [count(0), count(1), count(2)];
+  const [nx, ny, nz] = gridOf(region);
   const [ox, oy, oz] = min;
-  const values = new Float32Array(nx * ny * nz);
-  const exact = new Uint8Array(nx * ny * nz);
-  const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
+  const k0 = from * BLOCK;
+  const k1 = Math.min(to * BLOCK, nz - 1);
+  const values = new Float32Array(nx * ny * (k1 - k0 + 1));
+  const exact = new Uint8Array(values.length);
+  const at = (i: number, j: number, k: number) => i + nx * (j + ny * (k - k0));
   const reach = (BLOCK * h * Math.sqrt(3)) / 2 + 2 * h;
-  for (let bk = 0; bk < nz - 1; bk += BLOCK)
+  // A neighbouring layer shares the plane of points between it and the run, and may be the one to evaluate it.
+  for (let bk = Math.max(0, k0 - BLOCK); bk < Math.min(k1 + BLOCK, nz - 1); bk += BLOCK)
     for (let bj = 0; bj < ny - 1; bj += BLOCK)
       for (let bi = 0; bi < nx - 1; bi += BLOCK) {
         const ei = Math.min(bi + BLOCK, nx - 1);
@@ -204,7 +225,7 @@ export function mesh(field: Field, region: Region): Surface {
         const ek = Math.min(bk + BLOCK, nz - 1);
         const d = f(ox + ((bi + ei) / 2) * h, oy + ((bj + ej) / 2) * h, oz + ((bk + ek) / 2) * h);
         const near = Math.abs(d) < reach;
-        for (let k = bk; k <= ek; k++)
+        for (let k = Math.max(bk, k0); k <= Math.min(ek, k1); k++)
           for (let j = bj; j <= ej; j++)
             for (let i = bi; i <= ei; i++) {
               const id = at(i, j, k);
@@ -218,8 +239,7 @@ export function mesh(field: Field, region: Region): Surface {
 
   const cx1 = nx - 1;
   const cy1 = ny - 1;
-  const vertexOf = new Int32Array(cx1 * cy1 * (nz - 1)).fill(-1);
-  const cellAt = (i: number, j: number, k: number) => i + cx1 * (j + cy1 * k);
+  const cells: number[] = [];
   const positions: number[] = [];
   const normals: number[] = [];
   const g = [0, 0, 0];
@@ -241,7 +261,7 @@ export function mesh(field: Field, region: Region): Surface {
   };
   let slope = 1;
   const corner = new Float64Array(8);
-  for (let k = 0; k < nz - 1; k++)
+  for (let k = k0; k < k1; k++)
     for (let j = 0; j < ny - 1; j++)
       for (let i = 0; i < nx - 1; i++) {
         let mask = 0;
@@ -293,10 +313,43 @@ export function mesh(field: Field, region: Region): Surface {
         }
         // Shaded as the true surface even where it is sunk, so no line shows where a finer region takes over.
         gradient(field, x, y, z);
-        vertexOf[cellAt(i, j, k)] = positions.length / 3;
+        cells.push(i + cx1 * (j + cy1 * k));
         positions.push(x, y, z);
         normals.push(g[0] ?? 0, g[1] ?? 0, g[2] ?? 1);
       }
+  // The run's last plane belongs to the next one, which has the same values there.
+  const inside = Uint8Array.from(
+    values.subarray(0, k1 === nz - 1 ? values.length : nx * ny * (k1 - k0)),
+    (v) => (v < 0 ? 1 : 0),
+  );
+  return {
+    inside,
+    cells: Int32Array.from(cells),
+    positions: Float64Array.from(positions),
+    normals: Float64Array.from(normals),
+  };
+}
+
+/** Joins the sheets of all of a region's layers, in order, into its surface. */
+export function connect(region: Region, sheets: readonly Sheet[]): Surface {
+  const [nx, ny, nz] = gridOf(region);
+  const [cx1, cy1] = [nx - 1, ny - 1];
+  const at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
+  const cellAt = (i: number, j: number, k: number) => i + cx1 * (j + cy1 * k);
+  const within = new Uint8Array(nx * ny * nz);
+  const vertexOf = new Int32Array(cx1 * cy1 * (nz - 1)).fill(-1);
+  const total = sheets.reduce((n, { cells }) => n + cells.length, 0);
+  const positions = new Float64Array(3 * total);
+  const normals = new Float64Array(3 * total);
+  let points = 0;
+  let vertices = 0;
+  for (const sheet of sheets) {
+    within.set(sheet.inside, points);
+    points += sheet.inside.length;
+    positions.set(sheet.positions, 3 * vertices);
+    normals.set(sheet.normals, 3 * vertices);
+    for (const cell of sheet.cells) vertexOf[cell] = vertices++;
+  }
 
   const index: number[] = [];
   const quad = (a: number, b: number, c: number, d: number, flip: boolean) => {
@@ -309,12 +362,12 @@ export function mesh(field: Field, region: Region): Surface {
   for (let k = 1; k < nz - 1; k++)
     for (let j = 1; j < ny - 1; j++)
       for (let i = 1; i < nx - 1; i++) {
-        const inside = (values[at(i, j, k)] ?? 0) < 0;
-        if (inside !== (values[at(i + 1, j, k)] ?? 0) < 0)
+        const inside = within[at(i, j, k)] === 1;
+        if (inside !== (within[at(i + 1, j, k)] === 1))
           quad(v(i, j - 1, k - 1), v(i, j, k - 1), v(i, j, k), v(i, j - 1, k), !inside);
-        if (inside !== (values[at(i, j + 1, k)] ?? 0) < 0)
+        if (inside !== (within[at(i, j + 1, k)] === 1))
           quad(v(i - 1, j, k - 1), v(i - 1, j, k), v(i, j, k), v(i, j, k - 1), !inside);
-        if (inside !== (values[at(i, j, k + 1)] ?? 0) < 0)
+        if (inside !== (within[at(i, j, k + 1)] === 1))
           quad(v(i - 1, j - 1, k), v(i, j - 1, k), v(i, j, k), v(i - 1, j, k), !inside);
       }
   return {
@@ -324,7 +377,7 @@ export function mesh(field: Field, region: Region): Surface {
   };
 }
 
-function dist2(p: readonly number[], a: number, b: number): number {
+function dist2(p: Float64Array, a: number, b: number): number {
   const dx = (p[3 * a] ?? 0) - (p[3 * b] ?? 0);
   const dy = (p[3 * a + 1] ?? 0) - (p[3 * b + 1] ?? 0);
   const dz = (p[3 * a + 2] ?? 0) - (p[3 * b + 2] ?? 0);

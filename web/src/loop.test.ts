@@ -177,3 +177,12 @@ test("the drawn pose stays between the previous and current states", () => {
   });
   expect(frames).toBeGreaterThan(100);
 });
+
+test("a loop that fell behind says how much time it gave up, and one that kept up gave up none", () => {
+  const loop = new FixedStep(0);
+  for (let n = 0; n < 100; n++) loop.advance(1 / 45, (n) => n + 1);
+  expect(loop.dropped).toBeCloseTo(0, 9);
+  loop.advance(1, (n) => n + 1);
+  expect(loop.dropped).toBeGreaterThan(1 - (MAX_STEPS + 1) * DT);
+  expect(loop.dropped).toBeLessThan(1 - (MAX_STEPS - 1) * DT);
+});
