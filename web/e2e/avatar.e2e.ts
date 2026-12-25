@@ -193,6 +193,24 @@ test("a character that cannot be made says so and leaves the campus walkable", a
   await expect(page.locator("body")).toHaveAttribute("data-mode", "walk");
 });
 
+test("a character that fails as it arrives leaves the walk going", async ({ page }) => {
+  await page.addInitScript(() =>
+    addEventListener("DOMContentLoaded", () => document.getElementById("creator")?.remove()),
+  );
+  const failed = page.waitForEvent("pageerror", { timeout: BUILD_MS });
+  await page.goto("/");
+  expect((await failed).message).toContain("creator");
+  const canvas = page.locator("canvas");
+  await canvas.click();
+  await expect(page.locator("body")).toHaveAttribute("data-mode", "walk");
+  const before = await canvas.screenshot();
+  await page.keyboard.down("KeyW");
+  await expect
+    .poll(async () => (await canvas.screenshot()).equals(before), "the page draws no more frames")
+    .toBe(false);
+  await page.keyboard.up("KeyW");
+});
+
 test("a profiled visit saves what each frame did to a file: no frame waits for a shader, and no key is named", async ({
   page,
 }) => {

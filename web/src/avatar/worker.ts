@@ -46,7 +46,9 @@ function helpers(count: number): (run: Run) => Promise<Sheet> {
       if (job === undefined) idle.push(take);
       else take(job);
     };
-    helper.onerror = () => {
+    helper.onerror = (event) => {
+      // Else the page hears of it too, and gives up on this worker.
+      event.preventDefault();
       broken = true;
       const left = [...(doing === undefined ? [] : [doing]), ...waiting.splice(0)];
       doing = undefined;
