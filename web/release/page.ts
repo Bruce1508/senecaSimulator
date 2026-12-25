@@ -45,8 +45,7 @@ export function sourceDigest(): string {
 }
 
 /** The address the page will have, from release/site.json: undefined until its owner has chosen one. */
-export function origin(): string | undefined {
-  const chosen: string | null = site.origin;
+export function origin(chosen: string | null = site.origin): string | undefined {
   if (chosen === null) return undefined;
   const url = new URL(chosen);
   if (url.protocol !== "https:" || url.pathname !== "/" || url.search !== "" || url.hash !== "")

@@ -35,10 +35,19 @@ export function headersFor(rules: string, path: string): Record<string, string> 
   return headers;
 }
 
+/** The path a request names; one that cannot be read names no file, and is answered as such. */
+function pathOf(url: string): string {
+  try {
+    return decodeURIComponent(new URL(url, "http://local").pathname);
+  } catch {
+    return "";
+  }
+}
+
 function read(dir: string, path: string): Buffer | undefined {
   const file = join(dir, normalize(path === "/" ? "/index.html" : path));
   // The host reads this file itself and never serves it.
-  if (path === "/_headers") return undefined;
+  if (path === "/_headers" || path === "") return undefined;
   try {
     return lstatSync(file).isFile() ? readFileSync(file) : undefined;
   } catch {
@@ -49,7 +58,7 @@ function read(dir: string, path: string): Buffer | undefined {
 /** Serves the folder `dir()` names at each request: a rollback is a different answer. */
 export function serve(dir: () => string, port: number): Promise<Server> {
   const server = createServer((request, response) => {
-    const path = decodeURIComponent(new URL(request.url ?? "/", "http://local").pathname);
+    const path = pathOf(request.url ?? "/");
     const root = resolve(dir());
     const found = read(root, path);
     const body = found ?? read(root, "/404.html") ?? Buffer.from("Not found");
