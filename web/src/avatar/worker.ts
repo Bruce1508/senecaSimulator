@@ -17,6 +17,8 @@ export type BuildReply = { readonly pieces: readonly Piece[] } | { readonly erro
 
 /** More would finish the character sooner but hold up the page, which loads and compiles on the same cores meanwhile. */
 const MOST_HELPERS = 4;
+/** Cores left to the page, its drawing and this worker: helpers on all of a small machine's cores freeze the page. */
+const CORES_LEFT = 4;
 
 const cache = new Map<string, unknown>();
 const scope = globalThis as unknown as {
@@ -65,11 +67,9 @@ function helpers(count: number): (run: Run) => Promise<Sheet> {
   };
 }
 
-// Safari before 15.5 starts no worker from a worker: there this one samples by itself.
-const sampled =
-  typeof Worker === "undefined"
-    ? undefined
-    : helpers(Math.min(MOST_HELPERS, Math.max(1, navigator.hardwareConcurrency - 1)));
+const spare = Math.min(MOST_HELPERS, navigator.hardwareConcurrency - CORES_LEFT);
+// Safari before 15.5 starts no worker from a worker: there, as with no core to spare, this one samples by itself.
+const sampled = typeof Worker === "undefined" || spare < 1 ? undefined : helpers(spare);
 
 /**
  * The first look of a visit, from the last one's store if it was the same. The key holds this script's address, which

@@ -214,7 +214,7 @@ From Phase 2.5 (measured unless marked):
 - **Known limits:** at the very end of a wall the third-person camera can come within millimetres of it, or settle where the wall's end hides the player, at a few angles (4 of 35 tried for a 0.1 m wall 1.5 m behind the right shoulder), exactly as in Phase 4; now and then a clump of leaves beside the opened crown crosses the player for a moment; a player who runs off a roof lands and staggers but takes no harm.
 
 **Phase 5.1, Safari's startup (2026-12-24; D-40; branch `phase5.1-safari-perf`).** The walk and the character are there sooner, and the character's arrival no longer freezes the page for 0.2 s; nothing drawn or simulated changed. Figures in [PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md), "Startup and arrival".
-- **Checked 2026-12-24 on an M4 Pro:** `npm run verify` exit 0 (335 Vitest, 36 Playwright; the review's fixes, which draw nothing differently, add 2 and 1), `make verify-py` (242 pytest), `npm run e2e:webkit` (21), `npm run perf`; 22 Safari captures equal to `cbdf7fe` in every pixel.
+- **Checked 2026-12-24 on an M4 Pro:** `npm run verify` exit 0 (335 Vitest, 36 Playwright; the review's fixes, which draw nothing differently, add 3 and 1), `make verify-py` (242 pytest), `npm run e2e:webkit` (21), `npm run perf`; 22 Safari captures equal to `cbdf7fe` in every pixel.
 - **Open:** the M1 check; a 120 Hz Safari window; one cluster of 110 to 155 ms gaps in a five-minute run, cause unknown.
 
 ## Next steps, in order

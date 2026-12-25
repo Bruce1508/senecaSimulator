@@ -8,14 +8,19 @@ beforeEach(() => vi.resetModules());
 afterEach(() => vi.unstubAllGlobals());
 
 /** What the worker replies when each helper answers its `n`th run (from 0) with `answer`, or fails where that is undefined. */
-async function built(answer: (run: Run, n: number) => RunReply | undefined) {
+async function built(answer: (run: Run, n: number) => RunReply | undefined, cores = 8) {
   const preventDefault = vi.fn();
+  let helpers = 0;
+  vi.stubGlobal("navigator", { hardwareConcurrency: cores });
   vi.stubGlobal(
     "Worker",
     class {
       onmessage?: (event: { data: RunReply }) => void;
       onerror?: (event: { preventDefault(): void }) => void;
       #n = 0;
+      constructor() {
+        helpers++;
+      }
       postMessage(run: Run) {
         const data = answer(run, this.#n++);
         queueMicrotask(() =>
@@ -32,7 +37,7 @@ async function built(answer: (run: Run, n: number) => RunReply | undefined) {
     onmessage: (event: { data: BuildRequest }) => Promise<void>;
   };
   await onmessage({ data: { look: DEFAULT } });
-  return { reply: replies[0], failures: preventDefault.mock.calls.length };
+  return { reply: replies[0], failures: preventDefault.mock.calls.length, helpers };
 }
 
 test.each([
@@ -51,6 +56,12 @@ test.each([
   },
   60_000,
 );
+
+test("on four cores the worker makes the character by itself: helpers there freeze the page", async () => {
+  const { reply, helpers } = await built(() => undefined, 4);
+  expect(helpers).toBe(0);
+  expect(reply).toHaveProperty("pieces");
+}, 60_000);
 
 test("a run that cannot be sampled fails the character with its reason", async () => {
   const { reply } = await built(() => ({ error: "no such field" }));
