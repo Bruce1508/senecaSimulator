@@ -379,19 +379,21 @@ async function view(
   /** Out of every camera's sight. */
   const FAR_AWAY_M = 1e6;
   /**
-   * The character's meshes still to be drawn a first time, out of sight and in a frame each, and what follows. The
+   * The character's meshes still to be drawn a first time, out of sight and in a frame each, and what to call after. The
    * browser finishes a material on the page's thread at its first draw, up to 60 ms in Safari: all at once would hold
    * up the frame the character appears in.
    */
   let rehearsal: { readonly meshes: Mesh[]; readonly after: () => void } | undefined;
-  const rehearse = ({ group }: Avatar, after: () => void) => {
+  const rehearse = ({ group }: Avatar): Promise<void> => {
     const first = new Map<unknown, Mesh>();
     group.traverse((o) => {
       if (o instanceof Mesh) first.set(o.material, o);
     });
     group.position.x = FAR_AWAY_M;
     scene.add(group);
-    rehearsal = { meshes: [...first.values()], after };
+    const { promise, resolve } = Promise.withResolvers<void>();
+    rehearsal = { meshes: [...first.values()], after: resolve };
+    return promise;
   };
   const arrive = (built: Avatar) => {
     built.group.position.x = 0;
@@ -415,10 +417,9 @@ async function view(
       async (built) => {
         // Its shaders compile before it is shown, so its first frame is not a long one.
         await timed("avatar-shaders", () => compiled(renderer, built.group, camera, scene));
-        rehearse(built, () => {
-          profile?.handoff();
-          part("arrival", () => arrive(built));
-        });
+        await rehearse(built);
+        profile?.handoff();
+        part("arrival", () => arrive(built));
       },
       (error: unknown) => {
         const reason = error instanceof Error ? error.message : String(error);
