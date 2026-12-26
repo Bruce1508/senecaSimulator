@@ -224,6 +224,12 @@ test("a profiled visit saves what each frame did to a file: no frame waits for a
   await page.keyboard.press("KeyW", { delay: 500 });
   await page.keyboard.press("KeyV");
   await page.keyboard.press("KeyW", { delay: 500 });
+  // The first character wears no glasses, so nothing before this has drawn any.
+  await page.keyboard.press("KeyC");
+  await creator(page).locator("summary", { hasText: "Face" }).click();
+  await chosen(creator(page), "glasses", "round").check();
+  await fitted(page);
+  await creator(page).getByRole("button", { name: "Done" }).click();
   await page.keyboard.press("Escape");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save profile" }).click();

@@ -74,7 +74,9 @@ export class Creator {
   readonly #turnSlider = element("input", { type: "range", min: "-180", max: "180", step: "5" });
   readonly #inputs = new Map<string, HTMLInputElement>();
   readonly #fields = new Map<Category, HTMLFieldSetElement>();
+  readonly #outfits = new Map<HTMLButtonElement, Partial<Appearance>>();
   readonly #closed: (note: string) => void;
+  readonly #worn: () => void;
   /** The look chosen last, which the figure wears once it is made. */
   #look: Appearance;
   #before: Appearance;
@@ -87,16 +89,21 @@ export class Creator {
   #eased: { turn: number; at: number; away: number } | undefined;
   #dragging = false;
 
-  /** `closed` runs when the panel closes, whichever way, with a note for the visitor or an empty string. */
+  /**
+   * `closed` runs when the panel closes, whichever way, with a note for the visitor or an empty string. `worn` runs when
+   * the figure has the look chosen last, which can be after that.
+   */
   constructor(
     dialog: HTMLDialogElement,
     figure: Figure,
     canvas: HTMLCanvasElement,
     closed: (note: string) => void,
+    worn: () => void,
   ) {
     this.#dialog = dialog;
     this.#figure = figure;
     this.#closed = closed;
+    this.#worn = worn;
     this.#look = this.#before = figure.avatar.look;
     this.#busy.setAttribute("role", "status");
     this.#fill();
@@ -163,10 +170,12 @@ export class Creator {
     const out = new Vector3(Math.sin(angle), 0.06, Math.cos(angle)).normalize();
     camera.position.copy(target).addScaledVector(out, clearance(collider, target, out, away));
     camera.lookAt(target);
-    // The panel covers one side (or, on a narrow page, the bottom): the figure stands in the middle of the rest.
+    // The panel covers a side (or, on a narrow page, the bottom): the figure stands in the middle of the rest.
     const [w, h] = [window.innerWidth, window.innerHeight];
     const panel = this.#dialog.getBoundingClientRect();
-    if (panel.width < w * 0.7) camera.setViewOffset(w, h, (w - panel.left) / 2, 0, w, h);
+    const onLeft = panel.left < w - panel.right;
+    const aside = onLeft ? -panel.right / 2 : (w - panel.left) / 2;
+    if (panel.width < w * 0.7) camera.setViewOffset(w, h, aside, 0, w, h);
     else camera.setViewOffset(w, h, 0, (h - panel.top) / 2, w, h);
   }
 
@@ -201,12 +210,17 @@ export class Creator {
     }
     this.#busy.textContent = note;
     delete this.#dialog.dataset.fitting;
+    this.#worn();
   }
 
   #sync(): void {
     for (const [key, input] of this.#inputs) {
       const [category, id] = key.split(".") as [Category, string];
       input.checked = this.#look[category] === id;
+    }
+    for (const [button, clothes] of this.#outfits) {
+      const worn = (Object.keys(clothes) as Category[]).every((c) => this.#look[c] === clothes[c]);
+      button.setAttribute("aria-pressed", String(worn));
     }
     for (const [colour, thing] of Object.entries(COLOURS_OF) as [Category, Category][]) {
       const field = this.#fields.get(colour);
@@ -246,9 +260,13 @@ export class Creator {
       button.addEventListener("click", run);
       return button;
     };
-    const outfits = Object.entries(OUTFITS).map(([name, clothes]) =>
-      action(name, () => void this.#wear({ ...this.#look, ...clothes })),
-    );
+    const outfits = Object.entries(OUTFITS).map(([name, clothes]) => {
+      const button = action(name, () => void this.#wear({ ...this.#look, ...clothes }));
+      // The first control takes the focus, or the browser gives it to the scrolling list around it.
+      button.autofocus = this.#outfits.size === 0;
+      this.#outfits.set(button, clothes);
+      return button;
+    });
     const sections = SECTIONS.map(({ title, categories, framing }) => {
       const details = element("details", { name: "creator" }, element("summary", {}, title));
       details.append(...categories.map((c) => this.#choice(c)));
@@ -260,6 +278,7 @@ export class Creator {
         this.#framing = framing;
         this.#zoom = 1;
         this.#rotate(title === "Backpack" ? BEHIND_TURN : START_TURN);
+        details.scrollIntoView({ block: "nearest" });
       });
       return details;
     });

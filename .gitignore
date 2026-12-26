@@ -21,6 +21,9 @@ __pycache__/
 web/dist/
 web/dist-slice/
 web/dist-bake/
+web/dist-release*/
+web/dist-public/
+web/release-inventory.json
 web/test-results/
 web/playwright-report/
 

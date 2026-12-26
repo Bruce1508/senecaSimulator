@@ -20,8 +20,9 @@ import { PlayerCamera } from "./camera";
 import { groundCos, type SimWorld } from "./capsule";
 import { compiled } from "./compile";
 import type { Vec3 } from "./contracts";
+import { byId } from "./dom";
 import { type Backdrop, backdrop, environment } from "./environment";
-import { byId, hud } from "./hud";
+import { hud } from "./hud";
 import { Input } from "./input";
 import { DT, FixedStep, start } from "./loop";
 import { timed } from "./marks";
@@ -37,6 +38,7 @@ import {
 } from "./perf";
 import { Profile } from "./profile";
 import { checkpoints, feet, isRecording, scoreRoute, spawnState } from "./route";
+import * as shell from "./shell";
 import { atRest, CROUCHED, type InputFrame, interpolate, type State } from "./sim";
 import { AVATAR_LAYER, NEAR_BOX_M } from "./sun";
 import { loadManifest, loadWorld, type World } from "./world";
@@ -45,9 +47,15 @@ import { loadManifest, loadWorld, type World } from "./world";
 const CLICK_SLOP_PX = 4;
 
 const status = byId("status", HTMLElement);
+const say = (text: string) => {
+  if (__PUBLIC__) shell.note(text);
+  else status.textContent = text;
+};
 document.body.dataset.state = "loading";
 
-const asked = new URLSearchParams(window.location.search);
+/** What the address asks for: `?replay`, `?stop`, `?perf`, `?profile` and `?view` are for development, so the public page asks for nothing. */
+const SEARCH = __PUBLIC__ ? "" : window.location.search;
+const asked = new URLSearchParams(SEARCH);
 // `?perf` times the GPU itself, and two such timers cannot nest.
 const profile = asked.has("profile") && !asked.has("perf") ? new Profile() : undefined;
 /** Runs `work`, timed as a part of the frame while the visit is profiled. */
@@ -79,7 +87,7 @@ async function view(
   const { gameplay } = manifest;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const update = hud(manifest);
-  const params = new URLSearchParams(window.location.search);
+  const params = new URLSearchParams(SEARCH);
   // Wrapped before the first frame, which draws both sun maps.
   const shadowPass = params.has("perf") ? shadowPassCalls(renderer) : undefined;
   const scene = new Scene();
@@ -97,7 +105,7 @@ async function view(
     behind,
   );
   // Before the character can say that it could not be made, which this would otherwise replace.
-  status.textContent = `world ${manifest.world_version}`;
+  if (!__PUBLIC__) status.textContent = `world ${manifest.world_version}`;
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -127,6 +135,9 @@ async function view(
   let creator: Creator | undefined;
   /** The play when walk mode was left: walking again keeps its steps and arrival. */
   let left: Play | undefined;
+  /** Whether the steps wait for the visitor: on the public page behind the title, the pause menu and the arrival card. */
+  let held = __PUBLIC__;
+  const arrival = byId("complete", HTMLDialogElement);
   const ahead = new Vector3();
   const drawnFrom = new Matrix4();
   /** Seconds the plants have moved in the wind. */
@@ -168,7 +179,7 @@ async function view(
     draw();
   });
 
-  const input = new Input();
+  let input = new Input();
   // Keys pressed on the completion card or the credits neither walk the player behind them nor leave walk mode.
   const dialogOf = (e: KeyboardEvent) =>
     e.target instanceof Element ? e.target.closest("dialog[open]") : null;
@@ -179,7 +190,10 @@ async function view(
     if (!onDialog(e) && !presses) input.key(e.code, true);
   });
   window.addEventListener("keyup", (e) => input.key(e.code, false));
-  window.addEventListener("blur", () => input.clear());
+  window.addEventListener("blur", () => {
+    input.clear();
+    if (__PUBLIC__) suspend();
+  });
   document.addEventListener("mousemove", (e) => {
     if (document.pointerLockElement === canvas) input.look(e.movementX, e.movementY);
   });
@@ -216,6 +230,13 @@ async function view(
     part("camera", () => sight.update(camera, { eye, yaw, pitch }, seen, elapsed));
     part("pose", () => figure?.follow(motion(state), elapsed));
   };
+  /** Shows the view the player has, without a glide to it: behind a menu no frame moves the camera there. */
+  const settle = () => {
+    if (walk === undefined) return;
+    sight.reset();
+    pose(walk.current.player);
+    draw();
+  };
   const enterWalk = (state: State) => {
     walk = new FixedStep(begin(state, manifest.agent, gameplay, left?.steps, left?.arrived_step));
     reach = camera.position.distanceTo(controls.target);
@@ -249,33 +270,72 @@ async function view(
   canvas.addEventListener("pointerdown", (e) => {
     pressedAt = [e.clientX, e.clientY];
   });
-  // Without the lock (refused, or a headless browser) the keys still walk; only mouse look needs it.
-  const lock = () =>
-    Promise.resolve(canvas.requestPointerLock()).catch((error: unknown) =>
-      console.warn("pointer lock refused:", error),
-    );
+  // Without the lock (refused, or a headless browser) the keys still walk; only mouse look needs it, and on the public
+  // page a drag looks around too.
+  let locking = false;
+  const lock = async () => {
+    // A second request while the first is pending can end in no lock at all, which would pause the game.
+    if (locking) return;
+    locking = true;
+    try {
+      await canvas.requestPointerLock();
+    } catch (error: unknown) {
+      console.warn("pointer lock refused:", error);
+    }
+    locking = false;
+  };
+  /** Stops the steps where they are and shows the pause menu; the camera and the time stay. */
+  const suspend = () => {
+    if (held || creator?.open) return;
+    held = true;
+    input.clear();
+    if (document.pointerLockElement === canvas) document.exitPointerLock();
+    shell.paused();
+  };
+  const resume = () => {
+    // The creator that a failure closes would otherwise start the game again behind the message.
+    if (document.body.dataset.state === "error") return;
+    held = false;
+    input.clear();
+    canvas.focus();
+    void lock();
+  };
   canvas.addEventListener("click", (e) => {
     // A replay walks only from the spawn, and a measured camera stays put: a click must neither take the lock nor move them.
     if (recording !== undefined || perf !== undefined || creator?.open) return;
+    const [x, y] = pressedAt;
+    const dragged = Math.hypot(e.clientX - x, e.clientY - y) > CLICK_SLOP_PX;
     if (walk !== undefined) {
-      if (document.pointerLockElement !== canvas) lock();
+      if (document.pointerLockElement !== canvas && !(__PUBLIC__ && dragged)) void lock();
       return;
     }
-    const [x, y] = pressedAt;
-    if (Math.hypot(e.clientX - x, e.clientY - y) > CLICK_SLOP_PX) return;
+    if (dragged) return;
     const at = groundAt(e.clientX, e.clientY);
     if (at === undefined) return;
     const { y: yaw } = new Euler().setFromQuaternion(camera.quaternion, "YXZ");
     const eye = at.y + manifest.agent.eye_height_m;
     enterWalk(atRest([at.x, eye, at.z], yaw));
-    lock();
+    void lock();
   });
   document.addEventListener("pointerlockchange", () => {
     const locked = document.pointerLockElement === canvas;
-    // A lock can be granted after the walk that asked for it has ended or the creator has opened.
-    if (locked && (walk === undefined || creator?.open)) document.exitPointerLock();
+    // A lock can be granted after the walk that asked for it has ended or paused, or the creator has opened.
+    if (locked && (walk === undefined || held || creator?.open)) document.exitPointerLock();
+    else if (!locked && __PUBLIC__) suspend();
     else if (!locked && walk !== undefined && !creator?.open) leaveWalk();
   });
+  if (__PUBLIC__) {
+    canvas.addEventListener("pointermove", (e) => {
+      if (held || creator?.open || (e.buttons & 1) === 0) return;
+      if (document.pointerLockElement !== canvas) input.look(e.movementX, e.movementY);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") suspend();
+    });
+    canvas.addEventListener("webglcontextlost", () => {
+      held = true;
+    });
+  }
   canvas.addEventListener(
     "wheel",
     (e) => {
@@ -305,7 +365,8 @@ async function view(
     if (document.pointerLockElement === canvas) document.exitPointerLock();
   };
   const characterButton = byId("character-open", HTMLButtonElement);
-  characterButton.addEventListener("click", openCreator);
+  // On the public page the menu that holds this button closes first (`shell.open`).
+  if (!__PUBLIC__) characterButton.addEventListener("click", openCreator);
   window.addEventListener("keydown", (e) => {
     if (e.code === "Escape" && creator?.open) {
       const dialog = dialogOf(e);
@@ -313,12 +374,20 @@ async function view(
       return;
     }
     if (onDialog(e) || creator?.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === "Escape" && walk !== undefined) leaveWalk();
+    if (__PUBLIC__ && held) return;
+    if (e.code === "Escape" && __PUBLIC__) {
+      // The same key press would otherwise go on to close the menu it opens.
+      e.preventDefault();
+      suspend();
+    } else if (__PUBLIC__ && e.code === "KeyH") {
+      suspend();
+      shell.help();
+    } else if (e.code === "Escape" && walk !== undefined) leaveWalk();
     else if (e.code === "KeyV" && walk !== undefined && figure !== undefined) sight.toggle();
     else if (e.code === "KeyC") openCreator();
   });
   document.body.dataset.mode = "orbit";
-  const stop = parseStop(window.location.search);
+  const stop = parseStop(SEARCH);
   const aim = (at: Stop) => {
     camera.position.set(...at.position);
     camera.rotation.set(at.pitch, at.yaw, 0, "YXZ");
@@ -363,7 +432,18 @@ async function view(
     }
   };
   const stepOnce = (state: Play): Play => {
-    if (recording === undefined) return play(state, input.sample(), DT, sim, gameplay);
+    if (recording === undefined) {
+      const frame = input.sample();
+      const after = play(state, frame, DT, sim, gameplay);
+      if (__PUBLIC__) {
+        const [x, , z] = state.player.position;
+        shell.practised(
+          frame,
+          Math.hypot(after.player.position[0] - x, after.player.position[2] - z),
+        );
+      }
+      return after;
+    }
     const frame = recording[next];
     if (frame === undefined) return state;
     next++;
@@ -402,15 +482,26 @@ async function view(
     if (walk !== undefined) figure.resume(motion(walk.current.player));
     sight.third = params.get("view") !== "first";
     document.body.dataset.avatar = "ready";
+    if (__PUBLIC__ && held) settle();
     if (perf !== undefined) return;
     characterButton.hidden = false;
-    creator = new Creator(byId("creator", HTMLDialogElement), figure, canvas, (note) => {
+    const closed = (note: string) => {
       camera.clearViewOffset();
-      if (note !== "") status.textContent = note;
+      if (note !== "") say(note);
       input.clear();
       if (walk !== undefined) figure?.resume(motion(walk.current.player));
-      canvas.focus();
-    });
+      if (__PUBLIC__ && held) {
+        settle();
+        shell.dressed();
+      } else if (__PUBLIC__) resume();
+      else canvas.focus();
+    };
+    // Behind a menu no frame draws the look that a cancelled one gives way to.
+    const worn = () => {
+      if (__PUBLIC__ && held && !creator?.open) settle();
+    };
+    creator = new Creator(byId("creator", HTMLDialogElement), figure, canvas, closed, worn);
+    if (__PUBLIC__) shell.characterReady();
   };
   if (avatar instanceof Promise)
     avatar.then(
@@ -420,10 +511,17 @@ async function view(
         await rehearse(built);
         profile?.handoff();
         part("arrival", () => arrive(built));
+        // Left to the first pair put on, these two programs stop the page for over half a second. The character does not wait for them.
+        await compiled(renderer, built.spareGlasses(), camera, scene);
       },
       (error: unknown) => {
         const reason = error instanceof Error ? error.message : String(error);
-        status.textContent = `Your character could not be made (${reason}); you can still walk.`;
+        if (__PUBLIC__) console.warn("the character could not be made:", reason);
+        say(
+          __PUBLIC__
+            ? "Your character could not be made. You can still walk."
+            : `Your character could not be made (${reason}); you can still walk.`,
+        );
       },
     );
   else if (avatar !== undefined) arrive(avatar);
@@ -440,6 +538,10 @@ async function view(
       time += elapsed;
       creator.frame(camera, seen, manifest.agent.height_m, elapsed);
       return draw();
+    }
+    if (held) {
+      if (must) draw();
+      return;
     }
     let alpha = 0;
     // A replay for the tests steps one simulated second per frame whatever the clock says, so its wall time does not
@@ -464,6 +566,10 @@ async function view(
       draw();
     const { current } = walk;
     part("hud", () => update(current));
+    if (__PUBLIC__) {
+      shell.played();
+      if (arrival.open) held = true;
+    }
     if (perf !== undefined && elapsed > 0) {
       const { samples, shadows } = perf;
       samples.frame_ms.push(elapsed * 1000);
@@ -498,6 +604,18 @@ async function view(
     rehearsal = undefined;
     after();
   });
+  if (__PUBLIC__)
+    shell.ready({
+      resume,
+      pause: suspend,
+      restart: () => {
+        if (gameplay === undefined) return;
+        input = new Input();
+        enterWalk(spawnState(gameplay, manifest.agent));
+        resume();
+      },
+      dress: openCreator,
+    });
   return renderer.info.render.triangles;
 }
 
@@ -522,9 +640,20 @@ interface Stage {
 
 /** The renderer and what it draws once, neither of which needs the world. */
 async function setStage(): Promise<Stage> {
-  const renderer = new WebGLRenderer({ antialias: true });
+  const renderer = ((): WebGLRenderer => {
+    try {
+      return new WebGLRenderer({ antialias: true });
+    } catch (error: unknown) {
+      throw new Error(String(error), { cause: "graphics" });
+    }
+  })();
   // three.js uploads its meshes again after a lost context, but not what was drawn once at load (sky light, far trees).
-  renderer.domElement.addEventListener("webglcontextrestored", () => window.location.reload());
+  // The public page asks the visitor instead: a context lost at every load would reload for ever.
+  if (__PUBLIC__)
+    renderer.domElement.addEventListener("webglcontextlost", () =>
+      shell.failed(new Error("the WebGL context was lost", { cause: "lost" })),
+    );
+  else renderer.domElement.addEventListener("webglcontextrestored", () => window.location.reload());
   return { renderer, behind: await backdrop(renderer) };
 }
 
@@ -535,7 +664,7 @@ const STOP_FRAMES = 300;
 
 /** The recording named by `?replay=`, on this origin, or undefined without one. */
 async function loadRecording(): Promise<InputFrame[] | undefined> {
-  const name = new URLSearchParams(window.location.search).get("replay");
+  const name = asked.get("replay");
   if (name === null) return undefined;
   const url = new URL(name, window.location.href);
   if (url.origin !== window.location.origin) throw new Error(`replay ${name}: not on this origin`);
@@ -551,7 +680,7 @@ try {
   const manifest = loadManifest(base);
   // A replay for the tests is watched by nobody and a still view shows the campus alone; `?perf` measures a replay with
   // the avatar, which is built before it starts.
-  const params = new URLSearchParams(window.location.search);
+  const params = asked;
   const measured = params.has("replay") && params.has("perf");
   const avatar =
     measured || (!params.has("replay") && !params.has("stop"))
@@ -560,7 +689,9 @@ try {
   // `view` says why there is none; without a world the page says why there is no world.
   avatar?.catch(() => undefined);
   const [world, recording, stage] = await Promise.all([
-    manifest.then((listed) => loadWorld(base, listed)),
+    manifest.then((listed) =>
+      loadWorld(base, listed, __PUBLIC__ ? shell.downloading(listed.assets) : undefined),
+    ),
     loadRecording(),
     setStage(),
   ]);
@@ -570,10 +701,16 @@ try {
   document.body.dataset.triangles = String(
     await view(world, recording, measured ? await avatar : avatar, stage),
   );
-  document.body.dataset.state = "playing";
-  performance.mark("playable");
+  // The public page may have reported a lost graphics context while the campus loaded.
+  if (document.body.dataset.state !== "error") {
+    document.body.dataset.state = "playing";
+    performance.mark("playable");
+  }
 } catch (error: unknown) {
-  status.textContent = error instanceof Error ? error.message : String(error);
-  status.setAttribute("role", "alert");
+  if (__PUBLIC__) shell.failed(error);
+  else {
+    status.textContent = error instanceof Error ? error.message : String(error);
+    status.setAttribute("role", "alert");
+  }
   document.body.dataset.state = "error";
 }

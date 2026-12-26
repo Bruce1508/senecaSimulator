@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seneca Simulator: walk Newnham Campus in your browser</title>
+    <meta name="description" content="An independent student project: walk a detailed 3D slice of Newnham Campus in Toronto, find the CITE entrance, then explore the grounds. Free, in a desktop browser." />
+    <meta name="theme-color" content="#11191b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!--share-->
+    <link rel="stylesheet" href="./style.css" />
+    <script src="/guard.js"></script>
+    <script type="module" src="../src/public.ts"></script>
+  </head>
+  <body data-screen="title" data-build="%BUILD%">
+    <main id="title">
+      <picture>
+        <source media="(max-width: 700px)" srcset="/hero-small.webp" />
+        <img id="hero" src="/hero.webp" alt="" fetchpriority="high" />
+      </picture>
+      <div class="board">
+        <p class="cap"><span class="k" aria-hidden="true">K</span> <span>Newnham Campus, K/CITE exterior</span></p>
+        <h1>Seneca Simulator</h1>
+        <p class="lead">Find the&nbsp;CITE&nbsp;entrance, then&nbsp;explore.</p>
+
+        <section id="start" aria-label="Start">
+          <p id="no-scripts" class="notice">The game needs JavaScript. Turn it on for this site, then reload the page.</p>
+          <button id="play" class="primary big" type="button">Play</button>
+          <div id="progress" hidden>
+            <progress id="loading" aria-label="Loading the game"></progress>
+            <p id="loading-text" class="small"></p>
+            <p id="slow" class="small" hidden>Still waiting for the network. <button id="wait-again" class="link" type="button">Reload the page</button></p>
+          </div>
+        </section>
+
+        <section id="handoff" aria-label="Play on a computer">
+          <p class="notice">The game needs a computer with a keyboard and a mouse or trackpad.</p>
+          <button class="primary big" type="button" data-copies="link">Copy link</button>
+          <button id="anyway" class="link" type="button">Load it here anyway (about 9 MB)</button>
+        </section>
+
+        <section id="failed" role="alert" tabindex="-1">
+          <h2 id="failed-title">The game's code did not load</h2>
+          <p id="failed-advice">Check your connection and reload the page. The game needs a current Chrome, Edge, Firefox or Safari on a computer.</p>
+          <button id="again" class="primary" type="button">Try again</button>
+          <button type="button" data-copies="report">Copy bug report</button>
+        </section>
+
+        <nav aria-label="More">
+          <button id="character-title" type="button" disabled>Character</button>
+          <button type="button" data-opens="help">Controls</button>
+          <button class="link" type="button" data-opens="credits">About &amp; Credits</button>
+        </nav>
+        <p id="title-note" class="small" role="status"></p>
+        <p class="small">Public Alpha. An independent student project, not an official Seneca Polytechnic product.</p>
+      </div>
+      <p id="announce" class="unseen" role="status"></p>
+    </main>
+
+    <div id="play-view">
+      <p id="objective" class="cap" hidden><span class="k" aria-hidden="true">K</span> <span>CITE entrance · <strong id="distance"></strong></span></p>
+      <div id="first-steps">
+        <p data-lesson="move"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move</p>
+        <p data-lesson="look"><span class="keys"><kbd>Mouse</kbd></span> Look around</p>
+        <p data-lesson="run"><span class="keys"><kbd>Shift</kbd></span> Hold to run</p>
+        <p><span class="keys"><kbd>H</kbd></span> All controls</p>
+      </div>
+      <button id="menu" class="tile" type="button">Menu <kbd>Esc</kbd></button>
+      <p id="drag-look" class="tile">Drag to look around, or click the view to use the mouse</p>
+      <p id="status" class="tile" role="status"></p>
+    </div>
+
+    <dialog id="creator" aria-labelledby="creator-title"></dialog>
+
+    <dialog id="pause" aria-labelledby="pause-title">
+      <p class="cap"><span class="k" aria-hidden="true">K</span> <span>CITE entrance · <span id="pause-distance"></span></span></p>
+      <h2 id="pause-title">Paused</h2>
+      <div class="menu">
+        <button id="resume" class="primary big" type="button" autofocus>Resume</button>
+        <button id="character-open" type="button" hidden>Character</button>
+        <button type="button" data-opens="help">Controls</button>
+        <button type="button" data-opens="credits">About &amp; Credits</button>
+        <button id="restart" type="button" aria-describedby="restart-note">Restart route</button>
+      </div>
+      <p id="restart-note" class="small">The timer is stopped. Restart route goes back to the start and sets it to zero.</p>
+    </dialog>
+
+    <dialog id="complete" aria-labelledby="complete-title">
+      <p class="cap"><span class="k" aria-hidden="true">K</span> <span>CITE entrance</span></p>
+      <h2 id="complete-title" tabindex="-1" autofocus>You found the CITE entrance</h2>
+      <p>Your time <span id="complete-time"></span></p>
+      <form method="dialog" class="menu">
+        <button class="primary big" type="submit">Keep exploring</button>
+        <button id="complete-restart" type="button" aria-describedby="complete-note">Restart route</button>
+      </form>
+      <p id="complete-note" class="small">Restart route goes back to the start and sets the timer to zero.</p>
+      <p class="more"><button class="link" type="button" data-opens="credits">About &amp; Credits</button> <button class="link" type="button" data-copies="report">Copy bug report</button></p>
+    </dialog>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Controls</h2>
+      <table>
+        <tbody>
+          <tr><th scope="row">Move</th><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys</td></tr>
+          <tr><th scope="row">Look around</th><td>Mouse, trackpad or drag</td></tr>
+          <tr><th scope="row">Run</th><td>Hold <kbd>Shift</kbd></td></tr>
+          <tr><th scope="row">Walk or jog</th><td><kbd>R</kbd> switches between them</td></tr>
+          <tr><th scope="row">Jump</th><td><kbd>Space</kbd></td></tr>
+          <tr><th scope="row">Vault or climb</th><td><kbd>Space</kbd> facing a low wall</td></tr>
+          <tr><th scope="row">Crouch</th><td><kbd>X</kbd></td></tr>
+          <tr><th scope="row">First or third person</th><td><kbd>V</kbd></td></tr>
+          <tr><th scope="row">Camera distance</th><td>Scroll</td></tr>
+          <tr><th scope="row">Character</th><td><kbd>C</kbd></td></tr>
+          <tr><th scope="row">All controls</th><td><kbd>H</kbd></td></tr>
+          <tr><th scope="row">Pause</th><td><kbd>Esc</kbd></td></tr>
+        </tbody>
+      </table>
+      <form method="dialog"><button class="primary" type="submit" autofocus>Close</button><button id="lessons-again" type="submit">Show the first steps again</button></form>
+    </dialog>
+
+    <dialog id="credits" aria-labelledby="credits-title">
+      <h2 id="credits-title" tabindex="-1" autofocus>About &amp; Credits</h2>
+      <p>Seneca Simulator is an independent student project. It is not an official Seneca Polytechnic product, and nothing here speaks for Seneca.</p>
+      <p>This alpha covers the outside of the CITE building, called K on campus, and the grounds between it and the start. You cannot go inside. The campus is a reconstruction: some façades and plants are estimated, so please do not use it for wayfinding or safety.</p>
+      <h3>Your data</h3>
+      <p>Your character is saved in this browser only. The game has no accounts and adds no analytics. Like any website, its host receives ordinary requests, which include your IP address.</p>
+      <h3>Campus data</h3>
+      <ul id="credits-list"><!--credits--></ul>
+      <h3>Models and software</h3>
+      <ul>
+        <li>Character head shapes: <a href="https://github.com/makehumancommunity/makehuman" rel="noreferrer">MakeHuman</a> assets, <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noreferrer">CC0 1.0</a></li>
+        <li><a href="https://threejs.org" rel="noreferrer">three.js</a>, <a href="https://github.com/gkjohnson/three-mesh-bvh" rel="noreferrer">three-mesh-bvh</a> and <a href="https://github.com/zeux/meshoptimizer" rel="noreferrer">meshoptimizer</a>, MIT licence (<a href="/licences.txt">full texts</a>)</li>
+      </ul>
+      <p class="small">Version %BUILD%</p>
+      <form method="dialog"><button type="button" data-copies="report">Copy bug report</button><button class="primary" type="submit">Close</button></form>
+    </dialog>
+
+    <dialog id="copy" aria-labelledby="copy-title">
+      <h2 id="copy-title">Copy this text</h2>
+      <p>Your browser did not let the page copy it for you.</p>
+      <textarea id="copy-text" rows="8" readonly aria-labelledby="copy-title"></textarea>
+      <form method="dialog"><button class="primary" type="submit">Close</button></form>
+    </dialog>
+  </body>
+</html>

@@ -1,8 +1,14 @@
 # Seneca Simulator
 
-A browser-based 3D exploration of Seneca Polytechnic's Newnham Campus in Toronto, built from open geodata. The first milestone is the K/CITE exterior vertical slice: walk in first person from parking lot 231384816 to the K/CITE entrance.
+A 3D walk around part of Seneca Polytechnic's Newnham Campus in Toronto, in a desktop browser. Start in the parking lot, find the entrance of the CITE building (K on campus), then explore the grounds. It is an independent student project, not an official Seneca Polytechnic product.
 
-**Status:** milestone M0, the engineering harness. There is no game code yet. [research/HANDOFF.md](research/HANDOFF.md) has the current state and the next action.
+![The south face of the CITE building in the game](web/release/public/share.jpg)
+
+- **The campus** is baked offline from lidar, OpenStreetMap and City of Toronto open data. Some façades and plants are estimated.
+- **The player** walks, runs, jumps, vaults, climbs and crouches at a fixed 60 Hz step, in first or third person, as a character you can change.
+- **In the browser:** TypeScript and three.js, with no backend, no accounts and no analytics.
+
+**Status:** a public alpha is packaged and checked locally; nothing is deployed. [docs/RELEASE.md](docs/RELEASE.md) says how it is released, and [research/HANDOFF.md](research/HANDOFF.md) has the current state and the next action.
 
 ## Quick start
 
@@ -11,7 +17,8 @@ Requires Node 24+, [uv](https://docs.astral.sh/uv/) and make.
 ```bash
 make install                 # npm ci, Playwright Chromium, uv sync (all from lockfiles)
 make verify                  # every check CI runs
-npm --prefix web run dev     # orbit view of the bake in data/processed/k_cite/ (make -C pipeline fetch process bake navcheck)
+npm --prefix web run dev     # the bake in data/processed/k_cite/ (make -C pipeline fetch process bake navcheck)
+npm --prefix web run release:verify   # package that bake into web/dist-release/ and check it; publishes nothing
 ```
 
 ## Layout
@@ -31,6 +38,7 @@ npm --prefix web run dev     # orbit view of the bake in data/processed/k_cite/ 
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 - [Decisions](docs/DECISIONS.md)
 - [Test strategy](docs/TEST_STRATEGY.md)
+- [Release and rollback](docs/RELEASE.md)
 - [Contributing](CONTRIBUTING.md)
 - Agent instructions: [AGENTS.md](AGENTS.md)
 
@@ -42,5 +50,7 @@ Shipped exterior data is limited to:
 - OpenStreetMap (ODbL, © OpenStreetMap contributors);
 - NRCan HRDEM (Open Government Licence – Canada);
 - City of Toronto open data (Open Government Licence – Toronto).
+
+The character's head shapes come from MakeHuman (CC0 1.0). The game's About & Credits lists every source of the shipped world.
 
 This project is not affiliated with or endorsed by Seneca Polytechnic.
