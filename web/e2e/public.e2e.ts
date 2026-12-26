@@ -10,6 +10,8 @@ import node from "./route.node.json" with { type: "json" };
 
 /** A CI runner draws in software: the campus and each frame of it can take long. */
 const LOAD = { timeout: 45_000 };
+// CI draws in software, where one of these pages can take most of a minute before it has been used much.
+test.describe.configure({ timeout: 120_000 });
 
 /** Drawn in software, a second of walking takes minutes. `make verify` tests the page here, not the picture, so it draws nothing. */
 test.beforeEach(async ({ page }, { project }) => {
