@@ -8,7 +8,7 @@ A 3D walk around part of Seneca Polytechnic's Newnham Campus in Toronto, in a de
 - **The player** walks, runs, jumps, vaults, climbs and crouches at a fixed 60 Hz step, in first or third person, as a character you can change.
 - **In the browser:** TypeScript and three.js, with no backend, no accounts and no analytics.
 
-**Status:** a public alpha is packaged and checked locally; nothing is deployed. [docs/RELEASE.md](docs/RELEASE.md) says how it is released, and [research/HANDOFF.md](research/HANDOFF.md) has the current state and the next action.
+**Status:** the public alpha is live at https://playseneca.online (desktop browsers). [docs/RELEASE.md](docs/RELEASE.md) says how it is released, and [research/HANDOFF.md](research/HANDOFF.md) has the current state and the next action.
 
 ## Quick start
 
