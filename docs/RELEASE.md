@@ -23,7 +23,7 @@ To look at the package: `node release/serve.ts dist-release 4321` in `web/`, the
 
 **A new world.** After a bake that is meant to ship, review it, then put its `world_version` and the SHA-256 of its `manifest.json` in `web/release/approved.json`. A source id the page has no credit for stops the build: add it to `web/release/credits.ts`.
 
-**The address.** `web/release/site.json` holds `origin`, now `https://seneca-simulator.pages.dev`, the name the owner chose on 2026-12-25; no project exists yet. If the host gives another address, set that, `https://` and the host with nothing after it, and run `release:verify` again. Only then does the page carry its canonical address and link preview, because a preview image needs an absolute address. This makes a new package with a new digest.
+**The address.** `web/release/site.json` holds `origin`, now `https://playseneca.online`, the owner's domain since 2026-12-26, attached to the Cloudflare Pages project `seneca-simulator` (which also answers at `seneca-simulator.pages.dev` and `www.`). If the address changes, set the new one, `https://` and the host with nothing after it, and run `release:verify` again. Only then does the page carry its canonical address and link preview, because a preview image needs an absolute address. This makes a new package with a new digest.
 
 ## Hosting proposal: Cloudflare Pages, Direct Upload
 
