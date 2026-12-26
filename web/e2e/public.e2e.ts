@@ -116,6 +116,29 @@ test("title, play, pause and restart, whatever the address asks for", async ({ p
   );
 });
 
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`the view ${reducedMotion === "reduce" ? "stays where it is" : "turns behind a player who walks to the side"} with motion: ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await begin(page);
+    await expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", LOAD);
+    const lesson = (name: string) => page.locator(`#first-steps [data-lesson="${name}"]`);
+    // The start faces the goal. Walked aside for 3 m, ahead is still that way only if the view has not turned.
+    await page.keyboard.down("d");
+    await expect(lesson("move")).toBeHidden(LOAD);
+    await page.keyboard.up("d");
+    const from = await metres(page);
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("w");
+    await expect(lesson("run")).toBeHidden(LOAD);
+    const nearer = from - (await metres(page));
+    await page.keyboard.up("w");
+    if (reducedMotion === "reduce") expect(nearer).toBeGreaterThanOrEqual(3);
+    else expect(nearer).toBeLessThanOrEqual(2);
+    await expect(lesson("look"), "a view that turns by itself teaches no looking").toBeVisible();
+  });
+
 test("a first step leaves the view once it is used, and Controls can bring them all back", async ({
   page,
 }) => {

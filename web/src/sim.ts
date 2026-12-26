@@ -4,8 +4,8 @@ import type { Vec2, Vec3 } from "./contracts";
 import { along, findTraverse, type Traverse, TUCKED } from "./traverse";
 
 /**
- * One simulation step's input: held movement keys (each axis −1, 0 or 1), the pace (`run` over `jog` over a walk), the
- * mouse-look change for this step in radians, whether jump was pressed this step and whether it is still held, and
+ * One simulation step's input: held movement keys (each axis −1, 0 or 1, or that direction turned by follow.ts; only the
+ * direction counts), the pace (`run` over `jog` over a walk), the look change for this step in radians, whether jump was pressed this step and whether it is still held, and
  * whether the player means to crouch (absent means no). A recording is a JSON array of these, one per step.
  */
 export interface InputFrame {

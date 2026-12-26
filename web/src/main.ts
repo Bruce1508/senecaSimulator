@@ -22,6 +22,7 @@ import { compiled } from "./compile";
 import type { Vec3 } from "./contracts";
 import { byId } from "./dom";
 import { type Backdrop, backdrop, environment } from "./environment";
+import { Follow } from "./follow";
 import { hud } from "./hud";
 import { Input } from "./input";
 import { DT, FixedStep, start } from "./loop";
@@ -131,6 +132,7 @@ async function view(
   controls.update();
   let walk: FixedStep<Play> | undefined;
   const sight = new PlayerCamera(false, calm);
+  const tracking = new Follow();
   let figure: Figure | undefined;
   let creator: Creator | undefined;
   /** The play when walk mode was left: walking again keeps its steps and arrival. */
@@ -227,7 +229,9 @@ async function view(
     const { yaw, pitch } = state;
     const eye = new Vector3(...state.position);
     eye.y += state.lag - (1 - state.height) * manifest.agent.height_m;
-    part("camera", () => sight.update(camera, { eye, yaw, pitch }, seen, elapsed));
+    part("camera", () =>
+      sight.update(camera, { eye, yaw, pitch, drift: tracking.rate }, seen, elapsed),
+    );
     part("pose", () => figure?.follow(motion(state), elapsed));
   };
   /** Shows the view the player has, without a glide to it: behind a menu no frame moves the camera there. */
@@ -246,6 +250,7 @@ async function view(
     controls.enabled = false;
     input.clear();
     sight.reset();
+    tracking.reset();
     figure?.resume(motion(state));
     pose(state);
     // Drawn before the mode says so: the loop only redraws on its next frame.
@@ -434,7 +439,10 @@ async function view(
   const stepOnce = (state: Play): Play => {
     if (recording === undefined) {
       const frame = input.sample();
-      const after = play(state, frame, DT, sim, gameplay);
+      // The eye's own view turns only by hand, and so does every view of a visitor who prefers reduced motion.
+      const turns = sight.third && !calm;
+      const steered = tracking.steer(frame, state.player, DT, turns);
+      const after = play(state, steered, DT, sim, gameplay);
       if (__PUBLIC__) {
         const [x, , z] = state.player.position;
         shell.practised(

@@ -103,6 +103,32 @@ test("no wall, corner, floor or ceiling around the player gets between the camer
     }
 }, 30_000);
 
+test("a view that turns by itself comes in ahead of a wall instead of jumping at its edge, and stays out of it", () => {
+  const cornered = scene(FLOOR, [
+    [3, 1.5, 1.8],
+    [6, 3, 0.2],
+  ]);
+  /** The longest move of the camera towards or away from the eye in one frame of a turn past the wall's end. */
+  const jump = (drift: number | undefined) => {
+    const sight = new PlayerCamera(true);
+    let yaw = -0.9;
+    const camera = settle(sight, cornered, { yaw, pitch: 0 });
+    let last = camera.position.distanceTo(EYE);
+    let most = 0;
+    for (let i = 0; i < 120; i++) {
+      yaw += 1.4 * DT;
+      sight.update(camera, { eye: EYE, yaw, pitch: 0, ...(drift && { drift }) }, cornered, DT);
+      const away = camera.position.distanceTo(EYE);
+      most = Math.max(most, Math.abs(away - last));
+      last = away;
+      expect(cornered.closestPointToPoint(camera.position)?.distance).toBeGreaterThan(0.12);
+    }
+    return most;
+  };
+  expect(jump(undefined), "by hand it comes in at once").toBeGreaterThan(0.8);
+  expect(jump(1.4)).toBeLessThan(0.25);
+});
+
 test("a wall pulls the camera in on the first frame and lets it out over several", () => {
   const sight = new PlayerCamera(true);
   const camera = settle(sight, open);
