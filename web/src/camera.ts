@@ -23,14 +23,21 @@ const SWITCH_S = 0.35;
 export const HIDE_WITHIN_M = 0.8;
 /** A change of level faster than this in a frame is a teleport, which the camera does not glide through. */
 const JUMP_CUT_M = 1.5;
+/** A view that turns by itself looks this many seconds ahead of its turn for a wall, and comes in for it at this speed. */
+const AHEAD_S = 0.28;
+const AHEAD_MPS = 14;
 
 export interface View {
   /** The eye's place, and the look the camera shares in both views. */
   readonly eye: Vector3;
   readonly yaw: number;
   readonly pitch: number;
+  /** How fast the view turns by itself (follow.ts), radians per second; none if left out. */
+  readonly drift?: number;
 }
 
+const UP = new Vector3(0, 1, 0);
+const swept = new Vector3();
 const ray = new Ray();
 const side = new Vector3();
 const up = new Vector3();
@@ -197,6 +204,18 @@ export class PlayerCamera {
       const inside = (collider.closestPointToPoint(end)?.distance ?? limit) < CLEARANCE_M;
       const now = Math.min(this.#reach, limit);
       free = inside ? now + (free - now) * (1 - Math.exp(-3 * dt)) : limit;
+    }
+    const { drift = 0 } = view;
+    if (drift !== 0) {
+      // A turn of the hand meets a wall unannounced, but this one is known beforehand, so the wall need not cut it short.
+      swept.copy(back).applyAxisAngle(UP, drift * AHEAD_S);
+      ray.set(over, swept);
+      const hit = collider.raycastFirst(ray, DoubleSide, 0, limit + CLEARANCE_M);
+      const ahead = hit === null ? limit : Math.max(0, hit.distance - CLEARANCE_M);
+      if (ahead < free && !onlyPosts(collider, over, swept, limit)) {
+        const now = Math.min(this.#reach, limit);
+        free = Math.min(free, Math.max(ahead, now - AHEAD_MPS * dt));
+      }
     }
     this.#reach = ease(this.#reach, free, share);
     // Squeezed in, the camera also comes in from the side, or the figure would slide out of the view's edge.

@@ -218,7 +218,9 @@ From Phase 2.5 (measured unless marked):
 - **Open:** the M1 check; a 120 Hz Safari window; one cluster of 110 to 155 ms gaps in a five-minute run, cause unknown.
 
 **Phase 5.2, public alpha (2026-12-25; D-41, D-42).** `npm --prefix web run release:verify` packages the approved bake into `web/dist-release/`, the one folder to upload, and checks that folder in Chrome and WebKit; the steps to put it online and take it back are in [RELEASE](../docs/RELEASE.md). The public page has a title, a pause menu, an arrival card, a message with a retry for each failure, and a page for phones. Its look and flow were redone the same day (D-42): one dark board under the red K of the campus marker, first steps that leave once used, and the character changed from the title or the pause menu. What is drawn, the world and the steps are unchanged; the shaders of glasses now compile with the rest of the character, because the first pair put on used to stop the page. **Nothing is deployed.** The evidence and the LinkedIn draft are in `data/release/5.2/`, which is not in Git; the UI review is in its `ui-review/`. The draft and its pictures show the page before D-42.
-- **Open:** the Cloudflare project (`web/release/site.json` expects `seneca-simulator.pages.dev`), the owner's approval, the M1 check, the three-player test, a person playing it in Safari (so far a script did), and the checks on the live address.
+- **The third-person view follows the player (2026-12-25, D-43).** Packaged again with it: `release:verify` passes, 62 Playwright tests in Chrome and WebKit. The owner played that package by hand in Safari and found no problem.
+- **Waived by the owner for the public alpha only (2026-12-25), not passed:** the M1 check and the three-player test. Both are still needed for `v0.1.0`.
+- **Open:** the Cloudflare project (`web/release/site.json` expects `seneca-simulator.pages.dev`), the owner's approval of the preview and then of production, and the checks on the live address.
 
 ## Next steps, in order
 

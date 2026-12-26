@@ -116,6 +116,29 @@ test("title, play, pause and restart, whatever the address asks for", async ({ p
   );
 });
 
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`the view ${reducedMotion === "reduce" ? "stays where it is" : "turns behind a player who walks to the side"} with motion: ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await begin(page);
+    await expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", LOAD);
+    const lesson = (name: string) => page.locator(`#first-steps [data-lesson="${name}"]`);
+    // The start faces the goal. Walked aside for 3 m, ahead is still that way only if the view has not turned.
+    await page.keyboard.down("d");
+    await expect(lesson("move")).toBeHidden(LOAD);
+    await page.keyboard.up("d");
+    const from = await metres(page);
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("w");
+    await expect(lesson("run")).toBeHidden(LOAD);
+    const nearer = from - (await metres(page));
+    await page.keyboard.up("w");
+    if (reducedMotion === "reduce") expect(nearer).toBeGreaterThanOrEqual(3);
+    else expect(nearer).toBeLessThanOrEqual(2);
+    await expect(lesson("look"), "a view that turns by itself teaches no looking").toBeVisible();
+  });
+
 test("a first step leaves the view once it is used, and Controls can bring them all back", async ({
   page,
 }) => {
@@ -148,16 +171,22 @@ test("a first step leaves the view once it is used, and Controls can bring them 
   await expect(page.locator("#first-steps"), "whoever read Controls needs no hints").toBeHidden();
 });
 
-test("the character can be changed from the title and from the pause menu, and each comes back", async ({
-  page,
-}) => {
+/** The creator's panel, one of its outfits, and the wait until the figure wears what was chosen. */
+function wardrobe(page: Page) {
+  const creator = page.locator("#creator");
+  return {
+    creator,
+    outfit: (name: string) => creator.getByRole("button", { name }),
+    fitted: () => expect(creator).not.toHaveAttribute("data-fitting", "true", LOAD),
+  };
+}
+
+test("the character can be changed from the title, which comes back", async ({ page }) => {
   const seen = record(page);
   await page.goto("/");
   await expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", LOAD);
   const opener = page.locator("#title").getByRole("button", { name: "Character" });
-  const creator = page.locator("#creator");
-  const outfit = (name: string) => creator.getByRole("button", { name });
-  const fitted = () => expect(creator).not.toHaveAttribute("data-fitting", "true", LOAD);
+  const { creator, outfit, fitted } = wardrobe(page);
   const saved = () => page.evaluate(() => localStorage.getItem("seneca.appearance"));
 
   await opener.click();
@@ -178,7 +207,16 @@ test("the character can be changed from the title and from the pause menu, and e
   await creator.getByRole("button", { name: "Done" }).click();
   await expect(opener).toBeFocused();
   expect(await saved()).not.toBeNull();
+  await opener.click();
+  await expect(outfit("Game day")).toHaveAttribute("aria-pressed", "true", LOAD);
+  expect(seen.errors).toEqual([]);
+});
 
+test("the character can be changed from the pause menu, which comes back", async ({ page }) => {
+  const seen = record(page);
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", LOAD);
+  const { outfit, fitted } = wardrobe(page);
   await page.locator("#play").press("Space");
   await expect(page.locator("body")).toHaveAttribute("data-screen", "play");
   await expect(page.locator("#distance")).toHaveText(/\d+ m/, LOAD);
@@ -190,32 +228,28 @@ test("the character can be changed from the title and from the pause menu, and e
   const pause = page.getByRole("dialog", { name: "Paused" });
   const at = await metres(page);
   await pause.getByRole("button", { name: "Character" }).click();
-  await expect(outfit("Game day")).toHaveAttribute("aria-pressed", "true", LOAD);
+  await expect(outfit("Newnham campus")).toHaveAttribute("aria-pressed", "true", LOAD);
   await outfit("Study session").click();
   await fitted();
   await page.evaluate(() => {
-    const own = window as unknown as { draws: number; atClose?: number };
+    const own = window as unknown as { restored: number };
+    const creator = document.getElementById("creator") as HTMLDialogElement;
     const gl = WebGL2RenderingContext.prototype;
     const { drawElements } = gl;
-    own.draws = 0;
+    own.restored = 0;
     gl.drawElements = function (...given) {
-      own.draws++;
+      if (!creator.open && creator.dataset.fitting === undefined) own.restored++;
       drawElements.apply(this, given);
     };
-    document.getElementById("creator")?.addEventListener("close", () => (own.atClose = own.draws));
   });
   await page.keyboard.press("Escape");
   await expect(pause).toBeVisible();
   await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const { draws, atClose = Infinity } = window as unknown as Record<string, number>;
-          return (draws ?? 0) > atClose;
-        }),
-      { ...LOAD, message: "the look that was put back must be drawn behind the menu" },
-    )
-    .toBe(true);
+    .poll(() => page.evaluate(() => (window as unknown as { restored: number }).restored), {
+      ...LOAD,
+      message: "the look that was put back must be drawn behind the menu",
+    })
+    .toBeGreaterThan(0);
   await expect(pause.getByRole("button", { name: "Character" })).toBeFocused();
   await pause.getByRole("button", { name: "Resume" }).click();
   await page.waitForTimeout(600);
@@ -658,7 +692,7 @@ test("every file has its type, a policy, and a cache rule that suits it", async 
   }
   const script = /src="\.\/(assets\/index-[^"]+\.js)"/.exec(await home.text())?.[1];
   const headers = await at(`/${script}`);
-  expect(headers["content-type"]).toContain("text/javascript");
+  expect(headers["content-type"]).toMatch(/^(text|application)\/javascript/);
   expect(headers["cache-control"]).toContain("immutable");
 });
 
