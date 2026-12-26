@@ -6,9 +6,14 @@ import { AA, contrast, tabKey } from "./a11y";
 const loaded = (page: Page) =>
   expect(page.locator("body")).toHaveAttribute("data-state", "playing", { timeout: 30_000 });
 
-/** Until the character is there and has settled, the view is not still. */
-const arrived = (page: Page) =>
-  expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", { timeout: 30_000 });
+/** The character never arrives: halfway through a test it would change the view, and slow every frame drawn in software. */
+const alone = (page: Page) =>
+  page.addInitScript(() => {
+    window.Worker = class extends EventTarget {
+      postMessage() {}
+      terminate() {}
+    } as unknown as typeof Worker;
+  });
 
 const BUDGET_MS = 5000;
 
@@ -202,9 +207,9 @@ test("a click on the ground walks from there, W walks the view, Escape returns t
     return last;
   };
 
+  await alone(page);
   await page.goto("/");
   await loaded(page);
-  await arrived(page);
   await expect(body).toHaveAttribute("data-mode", "orbit");
   const orbit = await settled();
   await canvas.click();
@@ -229,6 +234,7 @@ test("the plants sway while the walker stands still, unless the visitor prefers 
   const seen = record(page);
   const body = page.locator("body");
   const canvas = page.locator("canvas");
+  await alone(page);
   await page.addInitScript(() => {
     const { drawElements } = WebGL2RenderingContext.prototype;
     WebGL2RenderingContext.prototype.drawElements = function (...args) {
@@ -240,7 +246,6 @@ test("the plants sway while the walker stands still, unless the visitor prefers 
     await page.emulateMedia({ reducedMotion });
     await page.goto("/");
     await loaded(page);
-    await arrived(page);
     await canvas.click();
     await expect(body).toHaveAttribute("data-mode", "walk");
     const drawn = () =>
@@ -249,8 +254,8 @@ test("the plants sway while the walker stands still, unless the visitor prefers 
         for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame);
         return (window.draws ?? 0) - before;
       });
-    // The walker first settles on the ground, which draws too.
-    if (reducedMotion === "reduce") await expect.poll(drawn).toBe(0);
+    // The walker first settles on the ground, which draws too: in software ten such frames can take seconds.
+    if (reducedMotion === "reduce") await expect.poll(drawn, { timeout: 30_000 }).toBe(0);
     else for (let i = 0; i < 5; i++) expect(await drawn()).toBeGreaterThan(0);
   }
   expect(seen.errors).toEqual([]);
