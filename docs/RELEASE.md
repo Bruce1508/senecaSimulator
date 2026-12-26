@@ -32,8 +32,8 @@ Any static host works that serves `404.html` for missing files with status 404 a
 Two things to know first. A project made with Direct Upload cannot be switched to Git integration later; that takes a new project. Preview addresses are public unless the project's **Enable access policy** setting is on.
 
 Before the first upload, the owner:
-1. chooses the project name, which gives the address `https://<project>.pages.dev`;
-2. puts that address in `web/release/site.json`, runs `release:verify` and then `release:preflight`;
+1. chooses the project name, which gives the address `https://<project>.pages.dev`, and may attach a domain of their own to the project;
+2. puts the address to be shared in `web/release/site.json`, runs `release:verify` and then `release:preflight`;
 3. compares the digest printed by `release:check` with the one that was reviewed.
 
 **Preview** (its own approval; anyone with the link can open it):
