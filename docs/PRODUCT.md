@@ -22,7 +22,7 @@
 
 **Success:** a new player reaches K from the lot in under 5 minutes without guidance, at 60 fps on an M1 MacBook Air at 1440×900, with every acceptance check in [TEST_STRATEGY.md](TEST_STRATEGY.md) green.
 
-**After milestone 1, planned narrowly (Phase 6A, 2026-12-30):** optional sign-in with Google that keeps one character per account across devices, with a private nickname ([AUTH.md](AUTH.md)). Built, switched off. Play stays one click for everybody, and nothing is asked of a guest. Not included: school sign-in, passwords, friends, leaderboards, saved positions, new game modes.
+**After milestone 1, planned narrowly (Phase 6A, 2026-12-30):** optional sign-in with Google that keeps one character per account across devices, with a private nickname ([AUTH.md](AUTH.md)). Built and on staging; the live game does not offer it yet. Play stays one click for everybody, and nothing is asked of a guest. Not included: school sign-in, passwords, friends, leaderboards, saved positions, new game modes.
 
 **Later**, each needing its own spec:
 - the full campus;

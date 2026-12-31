@@ -6,7 +6,7 @@ A 3D walk around part of Seneca Polytechnic's Newnham Campus in Toronto, in a de
 
 - **The campus** is baked offline from lidar, OpenStreetMap and City of Toronto open data. Some façades and plants are estimated.
 - **The player** walks, runs, jumps, vaults, climbs and crouches at a fixed 60 Hz step, in first or third person, as a character you can change.
-- **In the browser:** TypeScript and three.js, with no analytics. The public alpha has no accounts; optional sign-in to sync a character is built and switched off ([docs/AUTH.md](docs/AUTH.md)).
+- **In the browser:** TypeScript and three.js, with no analytics. The public alpha has no accounts; optional sign-in to sync a character is built and not offered yet ([docs/AUTH.md](docs/AUTH.md)).
 
 **Status:** the public alpha is live at https://playseneca.online (desktop browsers). [docs/RELEASE.md](docs/RELEASE.md) says how it is released, and [research/HANDOFF.md](research/HANDOFF.md) has the current state and the next action.
 
@@ -26,7 +26,7 @@ npm --prefix web run release:verify   # package that bake into web/dist-release/
 | Path | Contents |
 |---|---|
 | `web/` | Browser runtime: TypeScript, Vite, Vitest, Playwright |
-| `api/` | Optional account server: TypeScript, Express, MongoDB; not deployed |
+| `api/` | Optional account server: TypeScript, Express, MongoDB; the live game does not use it yet |
 | `pipeline/` | Offline world bake: Python, uv, pytest, Ruff |
 | `research/` | Phase 1–3 research reports and evidence |
 | `docs/` | Product, architecture, pipeline, contracts, budgets, tests, plan, decisions |

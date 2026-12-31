@@ -7,8 +7,13 @@ const API = "https://api.campus.example";
 const read = (file: string) => readFileSync(join(import.meta.dirname, file), "utf8");
 const OFF = { api: "", entry: false };
 
-test("accounts are off until the owner names a server, and the committed setting is off", () => {
-  expect(accounts(undefined, undefined)).toEqual(OFF);
+test("no sign-in is offered until the owner switches it on, and the committed setting does not offer it", () => {
+  expect(accounts(undefined, undefined)).toEqual({
+    api: "https://api.playseneca.online",
+    entry: false,
+  });
+  expect(undecided()).toEqual([]);
+  expect(accounts({ api: null, entry: false }, undefined)).toEqual(OFF);
   expect(accounts({ api: API, entry: false }, undefined)).toEqual({ api: API, entry: false });
   expect(accounts({ api: API, entry: true }, undefined)).toEqual({ api: API, entry: true });
   expect(accounts({ api: null, entry: false }, API)).toEqual({ api: API, entry: true });
@@ -44,6 +49,14 @@ test("the privacy page says what is not decided, and a page with accounts does n
     "the privacy page needs accounts.backups in release/site.json",
   ]);
   expect(undecided({ ...facts, api: null })).toEqual([]);
+});
+
+test("only the privacy page says what is kept in backups, in the owner's words", () => {
+  expect(read("privacy/index.html")).toContain("%BACKUPS%");
+  expect(
+    read("../src/account/signin.ts"),
+    "the page after a deletion repeats a fact that only site.json holds, and can contradict it",
+  ).not.toMatch(/backup/i);
 });
 
 test("the server is the only other address that scripts may call", () => {

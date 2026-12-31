@@ -13,7 +13,7 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 | Path | Owns |
 |---|---|
 | `web/` | Browser runtime: TypeScript strict, Vite, Vitest, Playwright, Biome |
-| `api/` | The optional account server: TypeScript, Express, MongoDB, `node --test` ([AUTH](docs/AUTH.md)). Off in production |
+| `api/` | The optional account server: TypeScript, Express, MongoDB, `node --test` ([AUTH](docs/AUTH.md)). Runs in production; the live game does not offer sign-in yet |
 | `pipeline/` | Offline bake: Python 3.13, uv, pytest, Ruff. Fetch, frame, OSM geometry, conflicts, cross-validation, navcheck. |
 | `research/` | Phase 1–3 reports and evidence (`validation/results/`). Read-only: correct facts only; never refactor or restyle it. |
 | `docs/` | Engineering docs. Update the doc whose claim your change alters. |

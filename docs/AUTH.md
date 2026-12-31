@@ -1,6 +1,6 @@
 # Accounts
 
-Optional sign-in with Google that keeps one character per account (Phase 6A, D-44 to D-47). A guest needs none of this: the game never waits for it, and without a server named in `web/release/site.json` the page has no trace of it. **It is off, and nothing here has been deployed.**
+Optional sign-in with Google that keeps one character per account (Phase 6A, D-44 to D-47). A guest needs none of this: the game never waits for it, and without a server named in `web/release/site.json` the page has no trace of it. **The live game does not offer it yet.** The account server runs in staging and, since 2026-12-31, in production at `https://api.playseneca.online`; `site.json` names it with `entry` off, and the page with that setting is not deployed yet.
 
 ## Parts
 
@@ -18,8 +18,8 @@ Optional sign-in with Google that keeps one character per account (Phase 6A, D-4
 
 | `api` | `entry` | The page |
 |---|---|---|
-| `null` | `false` | No accounts. **Now.** |
-| `"https://api.playseneca.online"` | `false` | The game offers no sign-in, but `/signin/` lets people sign out and delete. This is the first step of a rollback |
+| `null` | `false` | No accounts. **What is live**, deployed 2026-12-26 |
+| `"https://api.playseneca.online"` | `false` | The game offers no sign-in, but `/signin/` lets people sign out and delete, and sign in if they open it themselves. This is the first step of going live and of a rollback. **The committed setting** |
 | the same | `true` | Accounts |
 
 `contact`, `hosting` and `backups` are the sentences the privacy page needs and only the owner can write. While one is `null` the page says "Not decided yet." and `release:preflight` refuses it. `ACCOUNTS_API` in the environment turns accounts on for tests; `release:build` drops it, so it cannot reach a package.
@@ -32,7 +32,14 @@ Names and shapes are in [`api/.env.example`](../api/.env.example). The values be
 
 The host's own access log, if it has one, must not record query strings: the redirect from Google carries a code in it, which works once.
 
-`TRUST_PROXY_HOPS` is the number of proxies between the internet and the server. Too low and the session cookie is not set; too high and a visitor can choose the address the rate limit counts.
+`TRUST_PROXY_HOPS` is the number of proxies between the internet and the server. Too low and the session cookie is not set; too high and a visitor can choose the address the rate limit counts. It is not the same for two services at one host: measured on 2026-12-31 at Render, staging needs 3 and production 2. A plain request cannot show a number that is too high, so measure with a forged header too. `pk` in the answer's `RateLimit-Policy` is made from the address that was counted, and must be the same for both:
+
+```bash
+curl -sI https://api.playseneca.online/healthz | grep -i ratelimit-policy
+curl -sI -H 'X-Forwarded-For: 203.0.113.7' https://api.playseneca.online/healthz | grep -i ratelimit-policy
+```
+
+If every request gives another `pk`, the number is too low.
 
 ## A session's life
 
@@ -107,6 +114,8 @@ Each step needs the owner, and each deployment its own approval. Staging has its
 4. Google Cloud: a consent screen with only `openid` and `email`, the home and privacy pages, the verified domain, and a web client with the one redirect address `https://api.<domain>/v1/auth/google/callback`.
 5. Set `accounts.api`, then `accounts.entry`, run `release:verify` and `release:preflight`, and deploy the page as in [RELEASE.md](RELEASE.md).
 6. Try it with a disposable Google account in ordinary Safari and Chrome and on a second computer: sign in, cancel, save, change on the other one, conflict, blocked tab, sign out, delete, sign in again. Look at the server's output: no address, no code, no name.
+
+**Where this stands (2026-12-31).** Staging went through all six steps, with these parts of step 6 not proven: a conflict between two places, a blocked tab, a second computer, and Google's own Cancel button. The owner chose to go on without them. In production steps 1 to 4 are done, except that Google's consent screen is still in testing: it needs the live `/privacy/` page first. No real account has signed in there.
 
 ## Taking it back
 
