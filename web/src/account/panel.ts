@@ -498,6 +498,9 @@ function render(): void {
 
 /** The Account dialog. */
 export function show(): void {
+  // On a slow network this arrives after the click, when the player may have gone on.
+  const there = onTitle() || byId("pause", HTMLDialogElement).open;
+  if (!there || document.querySelector("dialog[open]:not(#pause, #account)") !== null) return;
   asking = undefined;
   account.notice = undefined;
   // A browser that stores nothing cannot say whether somebody has signed in: the server is asked.

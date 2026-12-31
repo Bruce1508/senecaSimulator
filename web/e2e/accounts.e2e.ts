@@ -260,6 +260,32 @@ test("signing in from the pause menu opens another tab, and the run waits where 
   await expect(page.locator("canvas")).toHaveCount(1);
 });
 
+test("a dialog that downloads slowly does not open over a player who has gone on", async ({
+  one,
+}) => {
+  const { page } = one;
+  let arrive = () => {};
+  const late = new Promise<void>((done) => {
+    arrive = done;
+  });
+  await page.route("**/panel-*.js", async (route) => {
+    await late;
+    await route.continue();
+  });
+  await one.open();
+  await one.line().open.click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.locator("#distance")).toHaveText(/\d+ m/, LOAD);
+  const loaded = page.waitForResponse("**/panel-*.js");
+  arrive();
+  await (await loaded).finished();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
+  await expect(one.dialog).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await one.line("#pause").open.click();
+  await expect(one.dialog.getByRole("heading")).toHaveText("Keep your character");
+});
+
 test("the next account in a browser sees nothing of the last, and the guest's look comes back", async ({
   one,
 }) => {
