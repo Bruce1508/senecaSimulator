@@ -52,7 +52,7 @@ export interface Before {
 
 export class Account {
   readonly #server: Server;
-  readonly #hint: { read(): Hint; write(hint: "in" | "leaving" | "out"): void };
+  readonly #hint: { read(): Hint; write(hint: Exclude<Hint, "unknown">): void };
   readonly #changed: () => void;
   phase: Phase = "guest";
   profile: Profile | undefined;
@@ -67,6 +67,8 @@ export class Account {
   /** The guest changed the look while it was not known whether an account has one, or where nothing could store it. */
   #edited = false;
   #unsaved = false;
+  /** The account's look the player has last worn or, as null, that it had none. Undefined: neither yet. */
+  #seen: string | null | undefined;
   /** A look to put on when the game next stands still. */
   #next: string | undefined;
   /** The account's look has not been compared with the one worn. */
@@ -80,7 +82,7 @@ export class Account {
 
   constructor(
     server: Server,
-    hint: { read(): Hint; write(hint: "in" | "leaving" | "out"): void },
+    hint: { read(): Hint; write(hint: Exclude<Hint, "unknown">): void },
     changed: () => void,
   ) {
     this.#server = server;
@@ -128,8 +130,10 @@ export class Account {
   rest(): void {
     if (this.#undecided) this.#decide();
     if (this.#next !== undefined && this.#wardrobe !== undefined)
-      if (this.#wardrobe.worn() === this.#next || this.#wardrobe.wear(this.#next))
+      if (this.#wardrobe.worn() === this.#next || this.#wardrobe.wear(this.#next)) {
+        if (this.#next === this.profile?.appearanceCode) this.#seen = this.#next;
         this.#next = undefined;
+      }
     this.#changed();
   }
 
@@ -137,21 +141,20 @@ export class Account {
   keep(code: string): "account" | "browser" | "memory" {
     const { phase, profile } = this;
     const edit = this.#edit;
-    const seen = !this.#undecided && this.#next === undefined;
     if (phase === "expired" && edit !== undefined) {
       edit.code = code;
       this.#changed();
       return "account";
     }
-    // An account that another version of the game wrote is not written over: the look is the guest's then.
+    // Until the account's look has been worn, the one being changed is the guest's.
     if (
       phase === "in" &&
       profile !== undefined &&
-      seen &&
-      (edit !== undefined || this.sync !== "newer")
+      (edit !== undefined || this.#seen !== undefined)
     ) {
       if (edit !== undefined) edit.code = code;
-      else this.#begin(code, profile.appearanceCode);
+      else this.#begin(code, this.#seen);
+      this.#next = undefined;
       void this.#flush();
       return "account";
     }
@@ -192,8 +195,8 @@ export class Account {
     if (this.phase === "expired") return void this.#changed();
     const had = this.profile !== undefined;
     // Only an explicit sign-out, here or in another tab, takes the hint away before the session is gone.
-    const ended = hint === "in" || hint === "unknown";
-    this.#hint.write("out");
+    const ended = hint !== "out" && hint !== "leaving";
+    this.#hint.write(ended ? "expired" : "out");
     if (ended && this.#edit !== undefined) {
       this.#epoch++;
       this.#writing = false;
@@ -230,6 +233,7 @@ export class Account {
     const known = this.profile;
     if (known !== undefined && profile.revision < known.revision) return;
     this.profile = profile;
+    if (profile.appearanceCode !== null) this.offer = undefined;
     const edit = this.#edit;
     if (edit === undefined) {
       if (known?.appearanceCode !== profile.appearanceCode) this.#undecided = true;
@@ -253,6 +257,7 @@ export class Account {
     const { appearanceCode } = profile;
     if (appearanceCode === null) {
       this.sync = "none";
+      this.#seen = null;
       const guest = wardrobe.read();
       if (this.#unsaved) this.offer = this.#guest;
       else if (fresh && guest.kind === "saved") this.offer = guest.code;
@@ -283,6 +288,7 @@ export class Account {
       const { appearanceCode } = profile;
       if (appearanceCode === edit.code && edit.over !== profile.revision) {
         this.#edit = undefined;
+        this.#seen = appearanceCode;
         this.sync = "saved";
         this.#unsaved = false;
         break;
@@ -412,10 +418,13 @@ export class Account {
   hinted(fresh: boolean): void {
     const hint = this.#hint.read();
     if (hint === "in") return void this.check(fresh);
-    if (this.phase !== "in" && this.phase !== "expired" && this.phase !== "checking") return;
+    if (this.phase === "guest" || this.phase === "unreachable") return;
+    // Whether the session has ended is the server's to say, and an edit made in it stays.
+    if (hint === "expired") return void this.check();
+    this.#leaving = hint === "leaving" ? this.profile?.csrf : undefined;
     this.#drop();
-    this.phase = "guest";
-    this.notice = "signed-out";
+    this.phase = hint === "leaving" ? "leaving" : "guest";
+    this.notice = hint === "leaving" ? undefined : "signed-out";
     this.rest();
   }
 
@@ -446,7 +455,7 @@ export class Account {
     this.#writing = false;
     this.profile = undefined;
     this.#edit = undefined;
-    this.offer = undefined;
+    this.offer = this.#seen = undefined;
     this.#undecided = this.#fresh = false;
     this.sync = "none";
   }

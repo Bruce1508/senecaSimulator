@@ -209,10 +209,17 @@ test("two devices: the second edit over a look it has not seen waits for a choic
   await two.button("Keep my edit").click();
   await expect(two.dialog.getByRole("heading")).toHaveText("Replace your account's character?");
   expect((await two.account()).appearanceCode, "replacing asks once more").toBe(theirs);
-  await two.button("Replace it").click();
-  await expect.poll(async () => (await two.account()).appearanceCode).not.toBe(theirs);
-
+  const goes = two.dialog.getByRole("figure").first();
+  const shown = (await goes.textContent()) ?? "";
   await one.dress(LOOK.summer);
+  await expect(one.line().state).toHaveText("Saved to account");
+  const newest = (await one.account()).appearanceCode;
+  await two.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(goes, "the question is about the look the account has now").not.toHaveText(shown);
+  await two.button("Replace it").click();
+  await expect.poll(async () => (await two.account()).appearanceCode).not.toBe(newest);
+
+  await one.dress(LOOK.game);
   await one.button("Use account version").click();
   await expect(one.dialog.getByRole("status").first()).toHaveText("Saved to account");
   await one.button("Close").click();
@@ -323,6 +330,25 @@ test("a session that ends keeps the change, and saves it after signing in again"
   await one.page.keyboard.press("Escape");
   await expect(one.line().state).toHaveText("Saved to account");
   expect((await one.account()).appearanceCode).not.toBeNull();
+});
+
+test("a session that another tab finds ended leaves this tab its change", async ({ one }) => {
+  await one.open();
+  await one.signIn(somebody("ada"));
+  await one.page.route(`${API}/**`, (route) => route.abort());
+  await one.dress(LOOK.game);
+  await expect(one.line().state).toHaveText("Unsynced changes on this tab");
+  await one.context.clearCookies();
+  const other = await one.context.newPage();
+  await other.goto("/signin/");
+  await expect(other.getByRole("heading")).toHaveText("You are not signed in");
+  await other.close();
+  await one.page.unroute(`${API}/**`);
+  await one.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(one.line().open).toHaveText("Sign in again");
+  await one.line().open.click();
+  await expect(one.dialog.getByRole("figure")).toContainText("Not saved yet");
+  await one.button("Discard this change").click();
 });
 
 test("without a network a change stays on the page, warns before it is lost, and is saved after", async ({

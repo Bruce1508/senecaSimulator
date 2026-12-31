@@ -210,7 +210,7 @@ function screen(): Screen {
     const theirs = profile.appearanceCode;
     return asking === "replace"
       ? {
-          key: "replace",
+          key: `replace ${theirs} ${edit}`,
           title: "Replace your account's character?",
           build: () => [
             look("Goes", theirs),
@@ -292,7 +292,7 @@ function screen(): Screen {
   if (asking === "bring" && here !== undefined && profile.appearanceCode !== null) {
     const theirs = profile.appearanceCode;
     return {
-      key: "bring",
+      key: `bring ${theirs} ${here}`,
       title: "Replace your account's character?",
       build: () => [
         look("Goes", theirs),

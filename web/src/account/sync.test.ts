@@ -361,6 +361,67 @@ test("a sign-out in another tab takes the account from this one, edit and all", 
   expect([one.account.phase, one.worn, one.account.loses]).toEqual(["guest", "red", false]);
 });
 
+test("a look made over the account's is the account's, though another device changed it meanwhile", async () => {
+  for (const theirs of ["pink", "new:cape"]) {
+    const { cloud, one } = await signedIn("blue", "red");
+    one.play(true);
+    cloud.put("ada", theirs);
+    await one.account.check();
+    expect(one.done("green"), "the guest's own save is not the place for it").toBe("account");
+    one.play(false);
+    await settle();
+    expect([one.guest, one.worn, one.account.edit]).toEqual(["red", "green", "green"]);
+    expect([cloud.user("ada").code, one.account.sync]).toEqual([
+      theirs,
+      theirs === "pink" ? "conflict" : "newer",
+    ]);
+  }
+});
+
+test("an offer ends when another device gives the account a character", async () => {
+  const { cloud, one } = await signedIn(null, "red");
+  expect(one.account.offer).toBe("red");
+  cloud.put("ada", "blue");
+  await one.account.check();
+  expect([one.account.offer, one.worn, one.guest]).toEqual([undefined, "blue", "red"]);
+});
+
+test("a session another tab found ended keeps this tab's edit", async () => {
+  const { cloud, one } = await signedIn("blue", "red");
+  one.faults(() => "lost-request");
+  one.done("green");
+  await settle();
+  cloud.sessions.clear();
+  one.setHint("expired");
+  one.account.hinted(false);
+  await settle();
+  expect([one.account.phase, one.account.edit], "not reached: nothing is known yet").toEqual([
+    "in",
+    "green",
+  ]);
+  one.faults(() => "ok");
+  one.account.hinted(false);
+  await settle();
+  expect([one.account.phase, one.account.edit, one.worn]).toEqual(["expired", "green", "green"]);
+});
+
+test("a sign-out another tab began is not called done before it is", async () => {
+  const { cloud, one } = await signedIn("blue", "red");
+  one.setHint("leaving");
+  one.account.hinted(false);
+  expect([one.account.phase, one.account.notice, one.account.profile, one.worn]).toEqual([
+    "leaving",
+    undefined,
+    undefined,
+    "red",
+  ]);
+  one.setHint("out");
+  one.account.hinted(false);
+  expect([one.account.phase, one.account.notice]).toEqual(["guest", "signed-out"]);
+  await one.signIn("lin");
+  expect([one.account.phase, cloud.sessions.size]).toEqual(["in", 1]);
+});
+
 test("a character of a newer game is not worn, not replaced, and leaves the guest's own editable", async () => {
   const { cloud, one } = await signedIn("new:cape", "red");
   expect([one.account.sync, one.worn]).toEqual(["newer", "red"]);
@@ -431,6 +492,8 @@ test("any order of edits, faults, sign-ins and sign-outs on two devices loses an
     /** The looks each device has worn, sent or been shown: only these may it replace unasked. */
     const seen = devices.map(() => new Set<string | null>([null]));
     const guests: (string | undefined)[] = [undefined, undefined];
+    /** Whose look each device has put on since it signed in. */
+    const shownTo: (string | undefined)[] = [undefined, undefined];
     for (const device of devices) {
       device.lend();
       device.faults(
@@ -449,7 +512,10 @@ test("any order of edits, faults, sign-ins and sign-outs on two devices loses an
         case 1:
         case 2: {
           const signed = account.profile?.account;
+          const theirs = account.phase === "in" && shownTo[i] !== undefined;
           const where = device.done(look);
+          if (theirs)
+            expect(where, `seed ${seed}: an account's look became the guest's`).toBe("account");
           if (where === "browser") guests[i] = look;
           if (where === "account" && account.phase === "in") expect(signed).toBeDefined();
           break;
@@ -477,6 +543,10 @@ test("any order of edits, faults, sign-ins and sign-outs on two devices loses an
       if (pick(2) === 0) await settle();
       if (account.profile !== undefined && device.worn === account.profile.appearanceCode)
         seen[i]?.add(device.worn);
+      const whose = account.phase === "in" ? account.profile?.account : undefined;
+      if (whose === undefined || (shownTo[i] !== undefined && shownTo[i] !== whose))
+        shownTo[i] = undefined;
+      else if (device.worn === account.profile?.appearanceCode) shownTo[i] = whose;
       for (const { by, code, over } of cloud.writes.slice(before)) {
         const known = seen[by === "one" ? 0 : 1];
         expect(

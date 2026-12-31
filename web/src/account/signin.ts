@@ -1,7 +1,7 @@
 import { byId, element } from "../dom";
 import { type Context, leaveFor, type Profile, type Refusal, remove, server } from "./api";
 import googleG from "./google-g.png?inline";
-import { writeHint } from "./hint";
+import { readHint, writeHint } from "./hint";
 
 /**
  * The page a sign-in leaves from and comes back to (`/signin/`), and where an account can be managed and deleted without
@@ -165,7 +165,8 @@ async function current(): Promise<Profile | undefined> {
       ),
     );
   else {
-    writeHint("out");
+    // Nobody signed out here: a game in another tab may hold a change for the session that ended.
+    writeHint(["in", "expired"].includes(readHint()) ? "expired" : "out");
     show(
       "You are not signed in",
       paragraph("Sign in to manage or delete your PlaySeneca account."),
@@ -278,3 +279,7 @@ function read(): void {
 }
 
 read();
+// A page that Back brings to life again may show an account that has been left since.
+window.addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) void manage();
+});
