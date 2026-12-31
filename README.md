@@ -6,7 +6,7 @@ A 3D walk around part of Seneca Polytechnic's Newnham Campus in Toronto, in a de
 
 - **The campus** is baked offline from lidar, OpenStreetMap and City of Toronto open data. Some façades and plants are estimated.
 - **The player** walks, runs, jumps, vaults, climbs and crouches at a fixed 60 Hz step, in first or third person, as a character you can change.
-- **In the browser:** TypeScript and three.js, with no analytics. The public alpha has no accounts; optional sign-in to sync a character is built and not offered yet ([docs/AUTH.md](docs/AUTH.md)).
+- **In the browser:** TypeScript and three.js, with no analytics. Nobody needs an account; signing in with Google is optional and keeps a character across devices ([docs/AUTH.md](docs/AUTH.md)).
 
 **Status:** the public alpha is live at https://playseneca.online (desktop browsers). [docs/RELEASE.md](docs/RELEASE.md) says how it is released, and [research/HANDOFF.md](research/HANDOFF.md) has the current state and the next action.
 

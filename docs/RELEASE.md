@@ -23,7 +23,7 @@ To look at the package: `node release/serve.ts dist-release 4321` in `web/`, the
 
 **A new world.** After a bake that is meant to ship, review it, then put its `world_version` and the SHA-256 of its `manifest.json` in `web/release/approved.json`. A source id the page has no credit for stops the build: add it to `web/release/credits.ts`.
 
-**Accounts.** `web/release/site.json` holds `accounts`: it names the account server, and `entry` is off, so the game offers no sign-in. With `accounts.api` the package gains `/signin/` and `/privacy/`, the policy allows that one address in `connect-src`, and `release:preflight` also asks for the privacy page's three facts. The account server is deployed first and by itself: [AUTH.md](AUTH.md), "Going live" and "Taking it back".
+**Accounts.** `web/release/site.json` holds `accounts`: it names the account server, and `entry` is on, so the game offers sign-in; off, only `/signin/` and `/privacy/` remain. With `accounts.api` the package gains `/signin/` and `/privacy/`, the policy allows that one address in `connect-src`, and `release:preflight` also asks for the privacy page's three facts. The account server is deployed first and by itself: [AUTH.md](AUTH.md), "Going live" and "Taking it back".
 
 **The address.** The same file holds `origin`, now `https://playseneca.online`, the owner's domain since 2026-12-26, attached to the Cloudflare Pages project `seneca-simulator` (which also answers at `seneca-simulator.pages.dev` and `www.`). If the address changes, set the new one, `https://` and the host with nothing after it, and run `release:verify` again. Only then does the page carry its canonical address and link preview, because a preview image needs an absolute address. This makes a new package with a new digest.
 

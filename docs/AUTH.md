@@ -1,6 +1,6 @@
 # Accounts
 
-Optional sign-in with Google that keeps one character per account (Phase 6A, D-44 to D-47). A guest needs none of this: the game never waits for it, and without a server named in `web/release/site.json` the page has no trace of it. **The live game does not offer it yet.** The account server runs in staging and, since 2026-12-31, in production at `https://api.playseneca.online`; `site.json` names it with `entry` off, and the page with that setting is not deployed yet.
+Optional sign-in with Google that keeps one character per account (Phase 6A, D-44 to D-47). A guest needs none of this: the game never waits for it, and without a server named in `web/release/site.json` the page has no trace of it. The account server runs in staging and, since 2026-12-31, in production at `https://api.playseneca.online`. The first page deployed with it, on 2026-12-31, had `entry` off; `site.json` now has it on.
 
 ## Parts
 
@@ -18,9 +18,9 @@ Optional sign-in with Google that keeps one character per account (Phase 6A, D-4
 
 | `api` | `entry` | The page |
 |---|---|---|
-| `null` | `false` | No accounts. **What is live**, deployed 2026-12-26 |
-| `"https://api.playseneca.online"` | `false` | The game offers no sign-in, but `/signin/` lets people sign out and delete, and sign in if they open it themselves. This is the first step of going live and of a rollback. **The committed setting** |
-| the same | `true` | Accounts |
+| `null` | `false` | No accounts, as in the first public page of 2026-12-26 |
+| `"https://api.playseneca.online"` | `false` | The game offers no sign-in, but `/signin/` lets people sign out and delete, and sign in if they open it themselves. This is the first step of going live and of a rollback |
+| the same | `true` | Accounts. **The committed setting** |
 
 `contact`, `hosting` and `backups` are the sentences the privacy page needs and only the owner can write. While one is `null` the page says "Not decided yet." and `release:preflight` refuses it. `ACCOUNTS_API` in the environment turns accounts on for tests; `release:build` drops it, so it cannot reach a package.
 
@@ -115,7 +115,7 @@ Each step needs the owner, and each deployment its own approval. Staging has its
 5. Set `accounts.api`, then `accounts.entry`, run `release:verify` and `release:preflight`, and deploy the page as in [RELEASE.md](RELEASE.md).
 6. Try it with a disposable Google account in ordinary Safari and Chrome and on a second computer: sign in, cancel, save, change on the other one, conflict, blocked tab, sign out, delete, sign in again. Look at the server's output: no address, no code, no name.
 
-**Where this stands (2026-12-31).** Staging went through all six steps, with these parts of step 6 not proven: a conflict between two places, a blocked tab, a second computer, and Google's own Cancel button. The owner chose to go on without them. In production steps 1 to 4 are done, except that Google's consent screen is still in testing: it needs the live `/privacy/` page first. No real account has signed in there.
+**Where this stands (2026-12-31).** Staging went through all six steps, with these parts of step 6 not proven: a conflict between two places, a blocked tab, a second computer, and Google's own Cancel button. The owner chose to go on without them. In production steps 1 to 4 are done: Google's consent screen is published, with a Google Group as its support address, and a real account signed in at `/signin/` on 2026-12-31. Google shows players `playseneca.online` instead of the game's name until it has verified the branding, which has not been asked for.
 
 ## Taking it back
 
