@@ -1,10 +1,10 @@
 {
   "origin": "https://playseneca.online",
   "accounts": {
-    "api": null,
+    "api": "https://api.playseneca.online",
     "entry": false,
-    "contact": null,
-    "hosting": null,
-    "backups": null
+    "contact": "privacy@playseneca.online",
+    "hosting": "The page is served by Cloudflare's worldwide network. The account server runs at Render in Virginia, USA, which keeps its log for 7 days. The database runs at MongoDB Atlas in Virginia, USA.",
+    "backups": "None are kept."
   }
 }

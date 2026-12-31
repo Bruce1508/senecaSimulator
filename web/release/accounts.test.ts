@@ -7,8 +7,13 @@ const API = "https://api.campus.example";
 const read = (file: string) => readFileSync(join(import.meta.dirname, file), "utf8");
 const OFF = { api: "", entry: false };
 
-test("accounts are off until the owner names a server, and the committed setting is off", () => {
-  expect(accounts(undefined, undefined)).toEqual(OFF);
+test("no sign-in is offered until the owner switches it on, and the committed setting does not offer it", () => {
+  expect(accounts(undefined, undefined)).toEqual({
+    api: "https://api.playseneca.online",
+    entry: false,
+  });
+  expect(undecided()).toEqual([]);
+  expect(accounts({ api: null, entry: false }, undefined)).toEqual(OFF);
   expect(accounts({ api: API, entry: false }, undefined)).toEqual({ api: API, entry: false });
   expect(accounts({ api: API, entry: true }, undefined)).toEqual({ api: API, entry: true });
   expect(accounts({ api: null, entry: false }, API)).toEqual({ api: API, entry: true });
