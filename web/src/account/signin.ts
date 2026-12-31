@@ -124,7 +124,6 @@ async function erase(profile: Profile): Promise<void> {
       paragraph(
         "Your PlaySeneca profile and its character are gone, and every device is signed out. The character saved in this browser is still here, and your Google account is unchanged.",
       ),
-      paragraph("Backups are kept for a limited time. The privacy page says how long.", "small"),
       menu(element("a", { className: "button primary", href: "/" }, "Play as guest")),
     );
   }

@@ -51,6 +51,14 @@ test("the privacy page says what is not decided, and a page with accounts does n
   expect(undecided({ ...facts, api: null })).toEqual([]);
 });
 
+test("only the privacy page says what is kept in backups, in the owner's words", () => {
+  expect(read("privacy/index.html")).toContain("%BACKUPS%");
+  expect(
+    read("../src/account/signin.ts"),
+    "the page after a deletion repeats a fact that only site.json holds, and can contradict it",
+  ).not.toMatch(/backup/i);
+});
+
 test("the server is the only other address that scripts may call", () => {
   const rules = read("public/_headers");
   expect(headers(rules, OFF)).toBe(rules);

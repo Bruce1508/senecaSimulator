@@ -19,7 +19,7 @@ Optional sign-in with Google that keeps one character per account (Phase 6A, D-4
 | `api` | `entry` | The page |
 |---|---|---|
 | `null` | `false` | No accounts. **What is live**, deployed 2026-12-26 |
-| `"https://api.playseneca.online"` | `false` | The game offers no sign-in, but `/signin/` lets people sign out and delete. This is the first step of going live and of a rollback. **The committed setting** |
+| `"https://api.playseneca.online"` | `false` | The game offers no sign-in, but `/signin/` lets people sign out and delete, and sign in if they open it themselves. This is the first step of going live and of a rollback. **The committed setting** |
 | the same | `true` | Accounts |
 
 `contact`, `hosting` and `backups` are the sentences the privacy page needs and only the owner can write. While one is `null` the page says "Not decided yet." and `release:preflight` refuses it. `ACCOUNTS_API` in the environment turns accounts on for tests; `release:build` drops it, so it cannot reach a package.
