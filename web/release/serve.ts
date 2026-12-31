@@ -35,7 +35,7 @@ export function headersFor(rules: string, path: string): Record<string, string> 
   return headers;
 }
 
-/** The path a request names; one that cannot be read names no file, and is answered as such. */
+/** The path of the file a request names; one that cannot be read names no file, and is answered as such. */
 function pathOf(url: string): string {
   try {
     return decodeURIComponent(new URL(url, "http://local").pathname);
@@ -45,7 +45,7 @@ function pathOf(url: string): string {
 }
 
 function read(dir: string, path: string): Buffer | undefined {
-  const file = join(dir, normalize(path === "/" ? "/index.html" : path));
+  const file = join(dir, normalize(path));
   // The host reads this file itself and never serves it.
   if (path === "/_headers" || path === "") return undefined;
   try {
@@ -60,14 +60,14 @@ export function serve(dir: () => string, port: number): Promise<Server> {
   const server = createServer((request, response) => {
     const path = pathOf(request.url ?? "/");
     const root = resolve(dir());
-    const found = read(root, path);
+    const file = path.endsWith("/") ? `${path}index.html` : path;
+    const found = read(root, file);
     const body = found ?? read(root, "/404.html") ?? Buffer.from("Not found");
     const etag = `"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"`;
     const headers = {
       "cache-control": "public, max-age=0, must-revalidate",
       "content-type":
-        TYPES[found === undefined || path === "/" ? ".html" : extname(path)] ??
-        "application/octet-stream",
+        TYPES[found === undefined ? ".html" : extname(file)] ?? "application/octet-stream",
       etag,
       ...headersFor(read(root, "/./_headers")?.toString("utf8") ?? "", path),
     };

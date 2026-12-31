@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { overBudget } from "./budget.ts";
+import { accounts, PAGES } from "./release/accounts.ts";
 import { publicPage } from "./release/page.ts";
 
 // The page loads the world in publicDir: the committed synthetic fixture, with --mode bake the pipeline's K/CITE bake,
@@ -28,24 +29,49 @@ function downloadBudget(): Plugin {
 }
 
 const root = import.meta.dirname;
+const SHARED =
+  /modulepreload-polyfill|\/src\/(shell|dom|report|lessons|account\/(entry|hint)|avatar\/appearance)\.ts$/;
 
 // --mode release builds the public page (docs/RELEASE.md): release/index.html around the same game, with the K/CITE
 // bake's manifest and the assets it lists, or those of the bake in RELEASE_WORLD (its tests).
-export default defineConfig(({ mode }) =>
-  mode === "release"
+export default defineConfig(({ mode }) => {
+  const offered = mode === "release" ? accounts() : { api: "", entry: false };
+  const define = {
+    __PUBLIC__: mode === "release",
+    __ACCOUNTS__: JSON.stringify(offered.api),
+    __ACCOUNTS_ENTRY__: offered.entry,
+    __PROVIDER__: JSON.stringify(
+      process.env.ACCOUNTS_API === undefined ? "https://accounts.google.com" : "",
+    ),
+  };
+  return mode === "release"
     ? {
         root: resolve(root, "release"),
         base: "./",
         publicDir: resolve(root, "release/public"),
-        define: { __PUBLIC__: true },
+        define,
+        ...(offered.api === ""
+          ? {}
+          : {
+              build: {
+                rolldownOptions: {
+                  input: ["index.html", ...PAGES].map((page) => resolve(root, "release", page)),
+                  // What the title and the account's pages share is one file, or a guest would ask for six more.
+                  output: { codeSplitting: { groups: [{ name: "shell", test: SHARED }] } },
+                },
+              },
+            }),
         plugins: [
-          publicPage(resolve(root, process.env.RELEASE_WORLD ?? "../data/processed/k_cite")),
+          publicPage(
+            resolve(root, process.env.RELEASE_WORLD ?? "../data/processed/k_cite"),
+            offered,
+          ),
           downloadBudget(),
         ],
       }
     : {
         publicDir: WORLDS[mode] ?? "../contracts/fixtures/synthetic",
-        define: { __PUBLIC__: false },
+        define,
         plugins: [downloadBudget()],
-      },
-);
+      };
+});

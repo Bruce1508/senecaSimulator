@@ -6,13 +6,14 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 1. [research/HANDOFF.md](research/HANDOFF.md): current status and the next action.
 2. [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md): milestones M0–M12 and the open scheduled fixes N-01–N-04.
 3. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DECISIONS.md](docs/DECISIONS.md): read these before changing structure.
-4. The doc for the area you touch: [DATA_PIPELINE](docs/DATA_PIPELINE.md), [ASSET_CONTRACTS](docs/ASSET_CONTRACTS.md), [TEST_STRATEGY](docs/TEST_STRATEGY.md), [PERFORMANCE_BUDGET](docs/PERFORMANCE_BUDGET.md).
+4. The doc for the area you touch: [AUTH](docs/AUTH.md), [DATA_PIPELINE](docs/DATA_PIPELINE.md), [ASSET_CONTRACTS](docs/ASSET_CONTRACTS.md), [TEST_STRATEGY](docs/TEST_STRATEGY.md), [PERFORMANCE_BUDGET](docs/PERFORMANCE_BUDGET.md).
 5. Before editing under `web/` or `pipeline/`, read that directory's `AGENTS.md`.
 
 ## Layout
 | Path | Owns |
 |---|---|
 | `web/` | Browser runtime: TypeScript strict, Vite, Vitest, Playwright, Biome |
+| `api/` | The optional account server: TypeScript, Express, MongoDB, `node --test` ([AUTH](docs/AUTH.md)). Off in production |
 | `pipeline/` | Offline bake: Python 3.13, uv, pytest, Ruff. Fetch, frame, OSM geometry, conflicts, cross-validation, navcheck. |
 | `research/` | Phase 1–3 reports and evidence (`validation/results/`). Read-only: correct facts only; never refactor or restyle it. |
 | `docs/` | Engineering docs. Update the doc whose claim your change alters. |
@@ -21,10 +22,12 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 ## Commands (from the repo root)
 | Command | Does |
 |---|---|
-| `make install` | `npm ci` in web, Playwright Chromium, `uv sync --locked` in pipeline |
-| `make verify` | **The completion gate.** Runs `verify-web` and then `verify-py`. CI runs the same targets. |
+| `make install` | `npm ci` in web and api, Playwright Chromium, `uv sync --locked` in pipeline |
+| `make verify` | **The completion gate.** Runs `verify-web`, `verify-api` and `verify-py`. CI runs the same targets. |
 | `make verify-web` | `make slice`, then typecheck, Biome lint and format check, Vitest, production build, Playwright (synthetic world and the route test) |
 | `make slice` | Bakes the committed navslice fixture into `data/slice/` (6 s, no download): the world the route tests walk (M9) |
+| `make verify-api` | Type check, Biome and the account server's tests against a real MongoDB (downloaded once) and a pretend provider |
+| `npm --prefix web run e2e:accounts` | The page with accounts on, against that server over local HTTPS, in Chromium and WebKit; then the guest tests on the same build |
 | `make verify-py` | Ruff lint and format check, then pytest, in `pipeline/` (no GIS downloads) |
 | `npm --prefix web run release:verify` | Packages the public page into `web/dist-release/` and checks it; needs the real bake, publishes nothing ([RELEASE](docs/RELEASE.md)) |
 | `npm --prefix web run dev` | Dev server with an orbit view of the real bake in `data/processed/k_cite/` (after `make -C pipeline … navcheck`); the build and E2E use the synthetic world in `contracts/fixtures/synthetic/` |
@@ -32,7 +35,8 @@ Canonical instructions for every coding agent (Claude Code loads them through `C
 
 ## Boundaries
 - `web/` never runs GIS code and never imports from `pipeline/`. `pipeline/` never imports browser code. They meet only through versioned files: `manifest.json` + GLBs ([ASSET_CONTRACTS](docs/ASSET_CONTRACTS.md)), and `agent.json`. This holds for type-only imports too.
-- Out of scope until planned: multiplayer, backend, database, auth, ECS, physics engine, runtime navmesh (see DECISIONS).
+- `web/` and `api/` import nothing from each other: they meet over HTTP and in `contracts/avatar/codec.v1.json`. A guest's game never waits for `api/`, and secrets exist only there.
+- Out of scope until planned: multiplayer, any backend beyond the accounts of D-44, passwords, ECS, physics engine, runtime navmesh (see DECISIONS).
 - Dependencies use exact versions and committed lockfiles (`web/package-lock.json`, `pipeline/uv.lock`). A new dependency needs a reason in the PR; an architectural one also needs a DECISIONS entry.
 
 ## Coordinates, units, simulation

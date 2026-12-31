@@ -3,6 +3,7 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, extname, join, posix } from "node:path";
 import { overBudget } from "../budget.ts";
 import { isManifest, type Manifest } from "../src/contracts.ts";
+import { accounts, PAGES } from "./accounts.ts";
 import approved from "./approved.json" with { type: "json" };
 
 /** The world the owner approved for release (release/approved.json): its bake, and what it must hold. */
@@ -108,13 +109,16 @@ export function worldProblems(dir: string, want: Approved = approved): string[] 
   return problems;
 }
 
-/** The names a page, style or script gives to other files of the build: `./assets/x.js`, `"worker-abc.js"`. */
+/** The names a page, style or script gives to other files of the build: `./assets/x.js`, `/privacy/`, `"worker-abc.js"`. */
 function references(path: string, text: string): string[] {
   if (path.endsWith(".js"))
     return [...text.matchAll(/["'`]([^"'`\s]*?)([\w-]+-[\w-]{8}\.(?:js|css))["'`]/g)].map((m) =>
       posix.join(dirname(path), m[2] ?? ""),
     );
-  return [...text.matchAll(/(?:src|href|srcset)="(\.\/|\/)([^"?#]+)"/g)].map((m) => m[2] ?? "");
+  return [...text.matchAll(/(?:src|href|srcset)="((?:\.{1,2}\/|\/)[^"?#]*)[^"]*"/g)].map((m) => {
+    const file = posix.join("/", m[1]?.startsWith("/") ? "" : dirname(path), m[1] ?? "").slice(1);
+    return file === "" || file.endsWith("/") ? `${file}index.html` : file;
+  });
 }
 
 const SECRET =
@@ -122,7 +126,11 @@ const SECRET =
 const TEXT = new Set([".html", ".js", ".css", ".txt", ".json", ".svg", ""]);
 
 /** What is wrong with the packaged folder `dir`: one message each, none for a folder that is safe to upload. */
-export function releaseProblems(dir: string, want: Approved = approved): string[] {
+export function releaseProblems(
+  dir: string,
+  want: Approved = approved,
+  { api } = accounts(),
+): string[] {
   if (lstatSync(dir, { throwIfNoEntry: false }) === undefined) return [`${dir} does not exist`];
   const found = entries(dir);
   const links = found.filter(({ link }) => link).map(({ path }) => `${path} is a symbolic link`);
@@ -130,7 +138,8 @@ export function releaseProblems(dir: string, want: Approved = approved): string[
   const paths = new Set(found.map(({ path }) => path));
   const problems = worldProblems(dir, want);
 
-  const wanted = new Set(["index.html", "licences.txt", "manifest.json", ...PUBLIC]);
+  const pages = ["index.html", ...(api === "" ? [] : PAGES)];
+  const wanted = new Set([...pages, "licences.txt", "manifest.json", ...PUBLIC]);
   if (paths.has("manifest.json") && !problems.some((p) => p.startsWith("manifest.json is")))
     for (const { uri } of (JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as Manifest)
       .assets)
@@ -139,12 +148,11 @@ export function releaseProblems(dir: string, want: Approved = approved): string[
     if (!paths.has(file) && !problems.includes(`${file} is missing`))
       problems.push(`${file} is missing`);
 
-  const reached = new Set(["index.html", "404.html"]);
+  const reached = new Set([...pages, "404.html"]);
   let whole = true;
   for (const path of reached) {
     if (!paths.has(path)) continue;
     for (const next of references(path, readFileSync(join(dir, path), "utf8"))) {
-      if (next === "") continue;
       if (!paths.has(next)) {
         problems.push(`${path} asks for ${next}, which is missing`);
         whole = false;
@@ -169,11 +177,17 @@ export function releaseProblems(dir: string, want: Approved = approved): string[
     if (leak !== null) problems.push(`${path} contains "${leak[0]}"`);
   }
   if (found.length > HOST.files) problems.push("more files than the host accepts");
-  if (
-    paths.has("index.html") &&
-    /%BUILD%|<!--(share|credits)-->/.test(readFileSync(join(dir, "index.html"), "utf8"))
-  )
-    problems.push("index.html still has a placeholder");
+  for (const page of pages)
+    if (
+      paths.has(page) &&
+      /%[A-Z]+%|<!--(share|credits|if|end)/.test(readFileSync(join(dir, page), "utf8"))
+    )
+      problems.push(`${page} still has a placeholder`);
+  if (paths.has("_headers")) {
+    const asked = /connect-src ([^;]*)/.exec(readFileSync(join(dir, "_headers"), "utf8"))?.[1];
+    const right = ["'self'", ...(api === "" ? [] : [api]), "data:", "blob:"].join(" ");
+    if (asked !== right) problems.push(`_headers lets scripts call ${asked}, not ${right}`);
+  }
   if (problems.length === 0) problems.push(...overBudget(dir));
   return problems;
 }

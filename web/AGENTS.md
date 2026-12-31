@@ -14,6 +14,7 @@ Read the root [AGENTS.md](../AGENTS.md) first. This file adds only the rules spe
 | `SLICE_WORLD=../data/processed/k_cite npx vitest run src/route.test.ts` and `… npx playwright test --project slice` | The route tests on the real bake instead of the fixture bake |
 | `npm run e2e:webkit` | The same E2E in WebKit, before a release; once per machine `npx playwright install webkit`. Not in CI |
 | `npm run release:verify` | Packages the public page around the approved bake into `dist-release/` and checks that exact folder in Chrome and WebKit; publishes nothing ([RELEASE](../docs/RELEASE.md)). `npm run build:public` alone builds it into `dist-public/`, for the `public` E2E project on port 4320 |
+| `npm run e2e:accounts` | Builds the public page with accounts into `dist-accounts/` and tests it against `../api/` over local HTTPS ([AUTH](../docs/AUTH.md)); needs `npm --prefix ../api ci` and `make slice` |
 | `npm run perf` | The perf replay ([PERFORMANCE_BUDGET](../docs/PERFORMANCE_BUDGET.md)): builds the real bake into `dist-bake/`, serves it on port 4319, replays the route 3 times at 1440×900, DPR 2, and writes `perf_report.json` with the device it ran on. Local only; never in `npm run e2e` |
 
 Add dependencies with `npm install --save-exact <pkg>@<version>` and commit `package-lock.json`.
@@ -25,7 +26,8 @@ Add dependencies with `npm install --save-exact <pkg>@<version>` and commit `pac
 - World data enters only through `manifest.json` ([ASSET_CONTRACTS](../docs/ASSET_CONTRACTS.md)), loaded by `loadWorld` (`src/world.ts`): it refuses what `isManifest` (`src/contracts.ts`) rejects, an unknown major `schema` included, and an asset (GLB, `trees.bin` or `shrubs.bin`) whose size or sha256 is not the manifest's, with a visible error.
 - Geometry arrives already in the world frame. The browser never reprojects coordinates and never runs GIS code.
 - The simulation `step()` is pure: no DOM, `Date`, `performance.now`, `Math.random` or `requestAnimationFrame` inside it. Only the loop module owns the frame callback.
-- Every Playwright test fails on any `pageerror` or console error. Never filter an error out to make a test pass; fix its cause.
+- Every Playwright test fails on any `pageerror` or console error. Never filter an error out to make a test pass; fix its cause. One exception, in `accounts.e2e.ts`: the browser itself logs every refused or cut-off request to the account server, which those tests cause on purpose.
 - `main.ts` serves both pages. What only one of them does goes behind `__PUBLIC__`; the public page takes no option from its address.
+- Accounts live in `src/account/`, behind `__ACCOUNTS_ENTRY__`. The game calls four functions of `entry.ts` and never waits for one; `sync.ts` has no DOM. A build without accounts must hold no trace of them.
 - File naming: unit tests are `src/**/*.test.ts` (Vitest), and browser tests are `e2e/*.e2e.ts` (Playwright).
 - Performance numbers are targets until measured. Report measured ones with device, browser and command.

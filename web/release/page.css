@@ -1,0 +1,74 @@
+/* The pages around the game: signing in, and privacy. */
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--edge);
+  overflow: visible;
+}
+.page a[href="/"] {
+  padding: 0 16px;
+  text-decoration: none;
+}
+.page h1 {
+  margin: 40px 0 16px;
+  font-size: 40px;
+  line-height: 1.04;
+  text-wrap: balance;
+  outline: 0;
+}
+.page h2 {
+  margin: 32px 0 6px;
+  font-size: 22px;
+}
+.page p + p {
+  margin-top: 12px;
+}
+.page .menu {
+  display: grid;
+  gap: 6px;
+  max-width: 400px;
+  margin-top: 24px;
+}
+.page .menu .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-weight: 600;
+}
+.page footer {
+  margin-top: 48px;
+}
+.page footer a[href="/"] {
+  padding: 0;
+  text-decoration: underline;
+}
+.page table + p {
+  margin-top: 24px;
+}
+.page thead th {
+  color: var(--quiet);
+  font-weight: 500;
+}
+.page :is(th, td) {
+  width: auto;
+  padding: 10px 16px 10px 0;
+}
+
+/* Too narrow for three columns: each thing stored is a paragraph of its own. */
+@media (max-width: 560px) {
+  .page :is(table, tbody, tr, tbody th, td) {
+    display: block;
+  }
+  .page thead {
+    display: none;
+  }
+  .page tr {
+    padding: 10px 0;
+  }
+  .page :is(tbody th, td) {
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+}

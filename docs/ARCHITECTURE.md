@@ -7,6 +7,8 @@ pipeline/ (Python + uv, offline) ──► world/<version>/*.glb, manifest.json 
          sources.json, data/raw (not in Git)       content-hashed, schema v1          Vite + three.js
 ```
 
+Beside them, and not needed by either, stands `api/`, the optional account server (§14, D-44).
+
 The browser never runs GIS code. The pipeline never imports browser code. The only shared file is [`agent.json`](../pipeline/agent.json), which holds player and navmesh dimensions. It is copied into the manifest at bake time, so runtime and pipeline cannot disagree.
 
 ## 1. Offline pipeline
@@ -117,6 +119,19 @@ See [TEST_STRATEGY.md](TEST_STRATEGY.md). The rule: every measured claim and eve
 - Distance-based loading arrives only when one load exceeds the budget, at about 3× the slice (I).
 - The navmesh becomes tiled Recast when AI arrives.
 - The HWC opens when its footprint is published or surveyed.
+
+## 14. Accounts (optional, off)
+[AUTH.md](AUTH.md) has the flows, the settings and what is kept.
+
+```
+playseneca.online (static) ── fetch, cookie ──► api.playseneca.online (Express) ──► MongoDB
+        └── /signin/ ── leaves for ──► Google ── redirect with a code ──┘
+```
+
+- **The game does not know of accounts.** `main.ts` hands a finished look to `keep`, lends the wardrobe once the character is there, and says when the player rests; with accounts off these are the old local save and nothing. No account code runs in a frame or in `step`.
+- `web/src/account/sync.ts` holds the rules as a class without DOM or network of its own; `panel.ts` draws it. The server is asked only after a click, when a browser that was signed in opens the page, or on return to such a page.
+- **One owner of each fact.** The server derives the account from the session alone; the page never names one. Each write is one atomic update filtered on account and revision.
+- Sign-in from the title leaves in the same tab when the guest's look is safely stored; from the pause menu, or with a look only in memory, it opens a second tab, and the game asks the server once on return.
 
 ## Critical review
 What was removed or deferred, and why:

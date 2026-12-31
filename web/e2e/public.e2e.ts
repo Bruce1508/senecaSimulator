@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
+import { FOLLOW } from "../src/follow";
 import { AA, contrast } from "./a11y";
 import node from "./route.node.json" with { type: "json" };
 
@@ -126,6 +127,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     await begin(page);
     await expect(page.locator("body")).toHaveAttribute("data-avatar", "ready", LOAD);
     const lesson = (name: string) => page.locator(`#first-steps [data-lesson="${name}"]`);
+    // The mouse that pressed Play holds the view for this long; a walk aside that is over sooner turns nothing.
+    await page.waitForTimeout((FOLLOW.rest_s + FOLLOW.resume_s) * 1000);
     // The start faces the goal. Walked aside for 3 m, ahead is still that way only if the view has not turned.
     await page.keyboard.down("d");
     await expect(lesson("move")).toBeHidden(LOAD);

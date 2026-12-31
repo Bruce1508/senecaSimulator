@@ -51,6 +51,9 @@
           <button type="button" data-opens="help">Controls</button>
           <button class="link" type="button" data-opens="credits">About &amp; Credits</button>
         </nav>
+        <!--if entry-->
+        <p class="account" data-account="line"><button class="link" type="button" data-account="open">Sign in to sync your look</button> <span role="status" data-account="state"></span> <button class="link" type="button" data-account="again" hidden></button></p>
+        <!--end-->
         <p id="title-note" class="small" role="status"></p>
         <p class="small">Public Alpha. An independent student project, not an official Seneca Polytechnic product.</p>
       </div>
@@ -82,6 +85,9 @@
         <button type="button" data-opens="credits">About &amp; Credits</button>
         <button id="restart" type="button" aria-describedby="restart-note">Restart route</button>
       </div>
+      <!--if entry-->
+      <p class="account" data-account="line"><button class="link" type="button" data-account="open">Sign in to sync your look</button> <span role="status" data-account="state"></span> <button class="link" type="button" data-account="again" hidden></button></p>
+      <!--end-->
       <p id="restart-note" class="small">The timer is stopped. Restart route goes back to the start and sets it to zero.</p>
     </dialog>
 
@@ -97,6 +103,9 @@
       <p class="more"><button class="link" type="button" data-opens="credits">About &amp; Credits</button> <button class="link" type="button" data-copies="report">Copy bug report</button></p>
     </dialog>
 
+    <!--if entry-->
+    <dialog id="account" aria-labelledby="account-title"></dialog>
+    <!--end-->
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">Controls</h2>
       <table>
@@ -123,7 +132,12 @@
       <p>Seneca Simulator is an independent student project. It is not an official Seneca Polytechnic product, and nothing here speaks for Seneca.</p>
       <p>This alpha covers the outside of the CITE building, called K on campus, and the grounds between it and the start. You cannot go inside. The campus is a reconstruction: some façades and plants are estimated, so please do not use it for wayfinding or safety.</p>
       <h3>Your data</h3>
+      <!--if accounts-->
+      <p>Without an account your character is saved in this browser only. If you sign in with Google, the account server keeps your character and an optional nickname until you delete your account; the <a href="/privacy/">privacy page</a> says what else and for how long. The game adds no analytics. Like any website, its host receives ordinary requests, which include your IP address.</p>
+      <!--end-->
+      <!--if guests-->
       <p>Your character is saved in this browser only. The game has no accounts and adds no analytics. Like any website, its host receives ordinary requests, which include your IP address.</p>
+      <!--end-->
       <h3>Campus data</h3>
       <ul id="credits-list"><!--credits--></ul>
       <h3>Models and software</h3>

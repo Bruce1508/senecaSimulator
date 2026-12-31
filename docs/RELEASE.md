@@ -23,6 +23,8 @@ To look at the package: `node release/serve.ts dist-release 4321` in `web/`, the
 
 **A new world.** After a bake that is meant to ship, review it, then put its `world_version` and the SHA-256 of its `manifest.json` in `web/release/approved.json`. A source id the page has no credit for stops the build: add it to `web/release/credits.ts`.
 
+**Accounts.** The same file holds `accounts`, all of it off. With `accounts.api` the package gains `/signin/` and `/privacy/`, the policy allows that one address in `connect-src`, and `release:preflight` also asks for the privacy page's three facts. The account server is deployed first and by itself: [AUTH.md](AUTH.md), "Going live" and "Taking it back".
+
 **The address.** `web/release/site.json` holds `origin`, now `https://playseneca.online`, the owner's domain since 2026-12-26, attached to the Cloudflare Pages project `seneca-simulator` (which also answers at `seneca-simulator.pages.dev` and `www.`). If the address changes, set the new one, `https://` and the host with nothing after it, and run `release:verify` again. Only then does the page carry its canonical address and link preview, because a preview image needs an absolute address. This makes a new package with a new digest.
 
 ## Hosting proposal: Cloudflare Pages, Direct Upload
@@ -54,7 +56,7 @@ Wrangler is not a dependency of this repo; `npx` downloads it and asks for a Clo
 Only `/assets/*`, whose names hold a hash of their content, is kept for good. The page, `manifest.json` and the world files are checked with the host on every visit and answer 304 when unchanged. So a deployment or a rollback reaches the next visit, and an old tab that asks for a file that has changed is told to reload: the manifest's hashes refuse a mixed world.
 
 ### Headers
-`web/release/public/_headers` allows only what the game uses: its own scripts, styles and workers, WebAssembly for the mesh decoder (`'wasm-unsafe-eval'`), and `data:`/`blob:` images and requests that the model loader makes for embedded textures. No other site is contacted. The game needs no `SharedArrayBuffer`, so there are no COOP or COEP headers.
+`web/release/public/_headers` allows only what the game uses: its own scripts, styles and workers, WebAssembly for the mesh decoder (`'wasm-unsafe-eval'`), and `data:`/`blob:` images and requests that the model loader makes for embedded textures. No other site is contacted; with accounts on, scripts may also call the account server, and nothing else. The game needs no `SharedArrayBuffer`, so there are no COOP or COEP headers.
 
 ## Live checks
 

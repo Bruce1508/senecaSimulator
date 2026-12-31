@@ -12,7 +12,9 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { load } from "./avatar/appearance";
+import * as accounts from "./account/entry";
+import { wardrobe } from "./account/wardrobe";
+import { type Appearance, encode, load, save } from "./avatar/appearance";
 import { type Avatar, createAvatar, workerBuilder } from "./avatar/build";
 import { Creator } from "./avatar/creator";
 import { Figure } from "./avatar/figure";
@@ -296,6 +298,7 @@ async function view(
     input.clear();
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     shell.paused();
+    if (__ACCOUNTS_ENTRY__) accounts.rest();
   };
   const resume = () => {
     // The creator that a failure closes would otherwise start the game again behind the message.
@@ -501,6 +504,7 @@ async function view(
       if (__PUBLIC__ && held) {
         settle();
         shell.dressed();
+        if (__ACCOUNTS_ENTRY__) accounts.rest();
       } else if (__PUBLIC__) resume();
       else canvas.focus();
     };
@@ -508,8 +512,33 @@ async function view(
     const worn = () => {
       if (__PUBLIC__ && held && !creator?.open) settle();
     };
-    creator = new Creator(byId("creator", HTMLDialogElement), figure, canvas, closed, worn);
+    const keep = (look: Appearance): string => {
+      if (__ACCOUNTS_ENTRY__) return accounts.keep(encode(look));
+      return save(look)
+        ? ""
+        : "This browser does not store your character: it lasts until you close the page.";
+    };
+    const made = new Creator(
+      byId("creator", HTMLDialogElement),
+      figure,
+      canvas,
+      closed,
+      worn,
+      keep,
+    );
+    creator = made;
     if (__PUBLIC__) shell.characterReady();
+    if (__ACCOUNTS_ENTRY__)
+      accounts.lend(
+        wardrobe(
+          () => made.look,
+          (look) => {
+            if (!held || made.open) return false;
+            made.dress(look);
+            return true;
+          },
+        ),
+      );
   };
   if (avatar instanceof Promise)
     avatar.then(

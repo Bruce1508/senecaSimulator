@@ -1,3 +1,10 @@
 {
-  "origin": "https://playseneca.online"
+  "origin": "https://playseneca.online",
+  "accounts": {
+    "api": null,
+    "entry": false,
+    "contact": null,
+    "hosting": null,
+    "backups": null
+  }
 }

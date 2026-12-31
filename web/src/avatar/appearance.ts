@@ -306,15 +306,27 @@ export function decode(code: string): Appearance | undefined {
 
 const KEY = "seneca.appearance";
 
-/** The saved appearance, or the default when there is none or it does not parse. */
-export function load(storage?: Pick<Storage, "getItem">): Appearance {
+/** What this browser has saved, with the reasons there may be nothing kept apart. */
+export type Saved =
+  | { readonly kind: "saved"; readonly look: Appearance }
+  | { readonly kind: "absent" | "unreadable" | "unavailable" };
+
+export function read(storage?: Pick<Storage, "getItem">): Saved {
   try {
     const saved = (storage ?? localStorage).getItem(KEY);
-    return (saved === null ? undefined : decode(saved)) ?? DEFAULT;
+    if (saved === null) return { kind: "absent" };
+    const look = decode(saved);
+    return look === undefined ? { kind: "unreadable" } : { kind: "saved", look };
   } catch {
-    // Storage can be disabled (private mode, blocked cookies), and then reading `localStorage` itself throws: the default still plays.
-    return DEFAULT;
+    // Storage can be disabled (private mode, blocked cookies), and then reading `localStorage` itself throws.
+    return { kind: "unavailable" };
   }
+}
+
+/** The saved appearance, or the default when there is none or it does not parse: the default still plays. */
+export function load(storage?: Pick<Storage, "getItem">): Appearance {
+  const saved = read(storage);
+  return saved.kind === "saved" ? saved.look : DEFAULT;
 }
 
 /** Saves the appearance; false when the browser refuses storage. */

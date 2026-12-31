@@ -1,6 +1,7 @@
 import { type PerspectiveCamera, Vector3 } from "three";
 import type { MeshBVH } from "three-mesh-bvh";
 import { clearance } from "../camera";
+import { element } from "../dom";
 import { SUN } from "../sun";
 import {
   type Appearance,
@@ -11,7 +12,6 @@ import {
   label,
   OUTFITS,
   parse,
-  save,
   shuffle,
   swatch,
 } from "./appearance";
@@ -50,22 +50,12 @@ const YAW = Math.atan2(-SUN.direction.x, -SUN.direction.z) + 0.6;
 const START_TURN = 0.4;
 const BEHIND_TURN = Math.PI - 0.6;
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> = {},
-  ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-
 const named = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
 /**
  * The character creator: a panel of choices beside the live figure, which turns under a drag or the panel's slider and
- * is framed by the section in use. Every choice shows at once; Done saves it in this browser, Cancel and Escape put
- * the old look back.
+ * is framed by the section in use. Every choice shows at once; Done has it kept, Cancel and Escape put the old look
+ * back.
  */
 export class Creator {
   readonly #dialog: HTMLDialogElement;
@@ -77,6 +67,7 @@ export class Creator {
   readonly #outfits = new Map<HTMLButtonElement, Partial<Appearance>>();
   readonly #closed: (note: string) => void;
   readonly #worn: () => void;
+  readonly #keep: (look: Appearance) => string;
   /** The look chosen last, which the figure wears once it is made. */
   #look: Appearance;
   #before: Appearance;
@@ -91,7 +82,7 @@ export class Creator {
 
   /**
    * `closed` runs when the panel closes, whichever way, with a note for the visitor or an empty string. `worn` runs when
-   * the figure has the look chosen last, which can be after that.
+   * the figure has the look chosen last, which can be after that. `keep` saves the look of Done, and returns the note.
    */
   constructor(
     dialog: HTMLDialogElement,
@@ -99,11 +90,13 @@ export class Creator {
     canvas: HTMLCanvasElement,
     closed: (note: string) => void,
     worn: () => void,
+    keep: (look: Appearance) => string,
   ) {
     this.#dialog = dialog;
     this.#figure = figure;
     this.#closed = closed;
     this.#worn = worn;
+    this.#keep = keep;
     this.#look = this.#before = figure.avatar.look;
     this.#busy.setAttribute("role", "status");
     this.#fill();
@@ -123,6 +116,16 @@ export class Creator {
 
   get open(): boolean {
     return this.#dialog.open;
+  }
+
+  /** The look chosen last. */
+  get look(): Appearance {
+    return this.#look;
+  }
+
+  /** Puts `look` on the figure while the panel is closed. */
+  dress(look: Appearance): void {
+    void this.#wear(look);
   }
 
   /** Opens beside the figure standing at `feet`. */
@@ -293,12 +296,6 @@ export class Creator {
       });
       return element("label", { className: "option" }, input, element("span", {}, named(pose)));
     });
-    const done = () =>
-      this.#close(
-        save(this.#look)
-          ? ""
-          : "This browser does not store your character: it lasts until you close the page.",
-      );
     this.#dialog.append(
       element("h2", { id: "creator-title" }, "Your character"),
       element(
@@ -326,7 +323,7 @@ export class Creator {
         action("Surprise me", () => void this.#wear(shuffle())),
         action("Reset", () => void this.#wear(DEFAULT)),
         action("Cancel", () => this.cancel()),
-        action("Done", done, "primary"),
+        action("Done", () => this.#close(this.#keep(this.#look)), "primary"),
       ),
     );
   }

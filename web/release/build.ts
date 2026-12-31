@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { accounts } from "./accounts.ts";
 import approved from "./approved.json" with { type: "json" };
 import { inventory, releaseProblems, worldProblems } from "./check.ts";
 import { origin, sourceDigest } from "./page.ts";
@@ -16,6 +17,10 @@ const WEB = resolve(import.meta.dirname, "..");
 const WORLD = join(WEB, "../data/processed/k_cite");
 const at = (name: string) => join(WEB, name);
 
+// The tests' own world and account server never reach a package.
+delete process.env.RELEASE_WORLD;
+delete process.env.ACCOUNTS_API;
+
 function refuse(what: string, problems: readonly string[]): void {
   if (problems.length === 0) return;
   console.error(`${what} refused:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
@@ -28,11 +33,10 @@ const run = (command: string, args: readonly string[]) =>
 function build(name: string): string {
   const dir = at(name);
   rmSync(dir, { recursive: true, force: true });
-  const { RELEASE_WORLD: _, ...env } = process.env;
   execFileSync(
     "npx",
     ["vite", "build", "--mode", "release", "--outDir", dir, "--emptyOutDir", "--logLevel", "warn"],
-    { cwd: WEB, env, stdio: ["ignore", "ignore", "inherit"] },
+    { cwd: WEB, stdio: ["ignore", "ignore", "inherit"] },
   );
   return dir;
 }
@@ -60,6 +64,7 @@ const record = {
   world_version: approved.world_version,
   manifest_sha256: approved.manifest_sha256,
   origin: origin() ?? "local only",
+  accounts: accounts(),
   tools: {
     node: process.version,
     npm: run("npm", ["--version"]),

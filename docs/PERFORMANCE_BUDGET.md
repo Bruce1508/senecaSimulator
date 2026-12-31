@@ -302,6 +302,18 @@ The second Phase 5.1 run had 21 such gaps in 20 s while the page itself never wo
 
 The game's picture is the same: the eight stops and 14 views of the walk differ from the package before it by no more than two captures of that package differ from each other. The 117 ms frame came once, at Play, and in none of the 8 starts after it. Behind the title one more frame is drawn when the character arrives: the longest there went from 20 to 42 ms in Safari (medians), under a still picture.
 
+**Optional accounts (Phase 6A)**, measured 2026-12-30 on an Apple M4 Pro (macOS 26.6.2), Chrome 159 headless with Metal, 1440×900 at DPR 1.5, the real bake, `ff175e1` against the working tree with accounts off and on, the three in turn. Five first visits, two walks of six seconds; medians, in ms. Not measured in Safari itself or on the M1:
+
+| | Before | Accounts off | On, guest |
+|---|---|---|---|
+| Playable | 740 | 742 | 736 |
+| Character there | 2,124 | 2,130 | 2,124 |
+| Frame p95 / longest | 16.8 / 16.8 | 16.7 / 16.8 | 16.8 / 16.8 |
+| Requests / to another host | 23 / 0 | 23 / 0 | 23 / 0 |
+| JS of a first visit, gzipped bytes | 426,433 | 426,498 | 427,345 |
+
+Signing in adds about 15 kB once: the dialog (6,223 B), Google's mark (6,566 B) and, on its own page, 2,287 B. On later visits over HTTPS with kept files, a player who is signed in can play after 761 ms against a guest's 757, with the character after 885 against 876, and one request to the account server that nothing waits for.
+
 ## Profiling
 - `?profile=1` on an ordinary visit: every frame's parts, uploads, shadow redraws and new programs, the ten longest gaps with what is known of them, saved as a file (D-40).
 - Debug overlay (`?debug`): FPS, step time, draw calls, triangles, BVH queries per frame.
