@@ -146,6 +146,6 @@ What was removed or deferred, and why:
 Unsupported assumptions to watch:
 - Passage clearance is 3.0 m (E): lidar can't see under roofs.
 - Flat roofs at lidar p90: pitched roofs are approximated.
-- 60 fps on an M1 Air is not measured yet; it is measured in M10.
+- 60 fps on an M1 Air has never been measured; the owner waived the check for `v0.1.0`.
 - The HWC fence follows the OSM construction polygon, not the real hoarding line (survey).
 - Entrance accessibility (ramps, doors) is untagged in OSM. The step-free route equals the walking route (223.07 m) only because no steps lie on it.

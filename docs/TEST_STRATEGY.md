@@ -21,7 +21,11 @@ The rule: a measured claim or a fixed bug leaves an automated check. Each failur
 WebKit differs from Chromium in two places the tests allow for: macOS WebKit moves focus to buttons with Option+Tab (as Safari does), and only Chromium can throttle the network, so the WebKit load time is unthrottled and says nothing about the 50 Mbit/s budget. Playwright's WebKit is not Safari itself.
 
 ## Release checks only a person can do (M12)
-Both are **open**. Do not tag `v0.1.0` until both pass, unless the owner says so.
+For `v0.1.0` (2026-12-31):
+- **Performance: waived by the owner, not passed.** It has never been run on the reference M1.
+- **Playtest: passed, as reported by the owner.** Three people reached CITE on their own in under 5 minutes. No times, browsers or notes for each person were recorded.
+
+The steps, for the next release:
 
 Prepare, on the Mac that will be used: `make install`, then `make -C pipeline fetch process bake navcheck`.
 
