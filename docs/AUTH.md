@@ -1,6 +1,6 @@
 # Accounts
 
-Optional sign-in with Google that keeps one character per account (Phase 6A, D-44 to D-47). A guest needs none of this: the game never waits for it, and without a server named in `web/release/site.json` the page has no trace of it. The account server runs in staging and, since 2026-12-31, in production at `https://api.playseneca.online`. The first page deployed with it, on 2026-12-31, had `entry` off; `site.json` now has it on.
+Optional sign-in with Google that keeps one character per account (Phase 6A, D-44 to D-47). A guest needs none of this: the game never waits for it, and without a server named in `web/release/site.json` the page has no trace of it. The account server runs in staging and, since 2026-12-31, in production at `https://api.playseneca.online`. The live game has offered sign-in since the same day.
 
 ## Parts
 
