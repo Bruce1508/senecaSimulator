@@ -26,7 +26,7 @@ npm --prefix web run release:verify   # package that bake into web/dist-release/
 | Path | Contents |
 |---|---|
 | `web/` | Browser runtime: TypeScript, Vite, Vitest, Playwright |
-| `api/` | Optional account server: TypeScript, Express, MongoDB; the live game does not use it yet |
+| `api/` | Optional account server: TypeScript, Express, MongoDB; the live game offers sign-in with it |
 | `pipeline/` | Offline world bake: Python, uv, pytest, Ruff |
 | `research/` | Phase 1–3 research reports and evidence |
 | `docs/` | Product, architecture, pipeline, contracts, budgets, tests, plan, decisions |
