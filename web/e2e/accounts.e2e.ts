@@ -5,6 +5,7 @@ import {
   expect,
   type Locator,
   type Page,
+  request,
 } from "@playwright/test";
 import { AA, contrast, tabKey } from "./a11y";
 
@@ -15,6 +16,8 @@ import { AA, contrast, tabKey } from "./a11y";
 
 const LOAD = { timeout: 45_000 };
 const API = "https://api.playseneca.test";
+/** The same server without the proxy, through which Playwright's own requests now and then hang up on themselves. */
+const DIRECT = "https://127.0.0.1:8444";
 const LOOK = {
   campus: "Newnham campus",
   game: "Game day",
@@ -102,7 +105,14 @@ class Device {
   }
   /** The account as the server has it, asked with this browser's own cookie. */
   async account(): Promise<{ signedIn: boolean; appearanceCode?: string | null }> {
-    return (await this.context.request.get(`${API}/v1/session`)).json();
+    const cookies = await this.context.cookies(API);
+    const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
+    const asked = await request.newContext({ ignoreHTTPSErrors: true, proxy: undefined });
+    try {
+      return await (await asked.get(`${DIRECT}/v1/session`, { headers: { cookie } })).json();
+    } finally {
+      await asked.dispose();
+    }
   }
   guest(): Promise<string | null> {
     return this.page.evaluate(() => localStorage.getItem("seneca.appearance"));

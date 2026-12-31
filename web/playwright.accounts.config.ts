@@ -21,7 +21,8 @@ export default defineConfig({
   fullyParallel: true,
   ...(process.env.CI ? { workers: 1 } : { workers: 4 }),
   reporter: "list",
-  timeout: 90_000,
+  // A CI runner draws in software and takes 15 s to open a page, and some tests open six; each wait has its own limit.
+  timeout: 240_000,
   use: {
     actionTimeout: 45_000,
     contextOptions: { reducedMotion: "reduce" },
