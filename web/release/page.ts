@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import type { Manifest } from "../src/contracts.ts";
+import { type Accounts, accounts, assemble, headers } from "./accounts.ts";
 import { credits } from "./credits.ts";
 import site from "./site.json" with { type: "json" };
 
@@ -25,7 +26,7 @@ const PACKAGES = ["three", "three-mesh-bvh"] as const;
 
 const sha256 = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
-/** A digest of the path and content of every file the public page is built from, except its world. */
+/** A digest of the path and content of every file the public page is built from, and its settings, but not its world. */
 export function sourceDigest(): string {
   const listed = execFileSync(
     "git",
@@ -37,10 +38,10 @@ export function sourceDigest(): string {
     (f) => f !== "" && !NOT_SHIPPED.test(f) && existsSync(join(WEB, f)),
   );
   return sha256(
-    files
-      .sort()
-      .map((f) => `${f} ${sha256(readFileSync(join(WEB, f)))}`)
-      .join("\n"),
+    [
+      ...files.sort().map((f) => `${f} ${sha256(readFileSync(join(WEB, f)))}`),
+      JSON.stringify(accounts()),
+    ].join("\n"),
   );
 }
 
@@ -102,11 +103,15 @@ function licences(): string {
  * Builds the public page around the world baked in `world`: the page's credits, version and preview tags, the licences
  * of its code, and of the world only `manifest.json` and the assets it lists.
  */
-export function publicPage(world: string): Plugin {
+export function publicPage(world: string, offered: Accounts): Plugin[] {
   const manifest = readFileSync(join(world, "manifest.json"));
   const { assets, sources, world_version }: Manifest = JSON.parse(manifest.toString("utf8"));
   const build = `alpha ${sourceDigest().slice(0, 8)} · world ${world_version.slice(0, 8)}`;
-  return {
+  const parts: Plugin = {
+    name: "public-page-parts",
+    transformIndexHtml: { order: "pre", handler: (html) => assemble(html, offered) },
+  };
+  const page: Plugin = {
     name: "public-page",
     apply: "build",
     generateBundle() {
@@ -115,6 +120,12 @@ export function publicPage(world: string): Plugin {
       emit("manifest.json", manifest);
       for (const { uri } of assets) emit(uri, readFileSync(join(world, uri)));
       emit("licences.txt", licences());
+      // Written over the copy that the build makes of release/public.
+      if (offered.api !== "")
+        emit(
+          "_headers",
+          headers(readFileSync(join(WEB, "release/public/_headers"), "utf8"), offered),
+        );
     },
     transformIndexHtml: {
       order: "post",
@@ -132,4 +143,5 @@ export function publicPage(world: string): Plugin {
       },
     },
   };
+  return [parts, page];
 }

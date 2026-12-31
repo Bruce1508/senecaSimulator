@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import codec from "../../../contracts/avatar/codec.v1.json" with { type: "json" };
 import {
   CATEGORIES,
   choices,
@@ -8,6 +9,7 @@ import {
   load,
   OUTFITS,
   parse,
+  read,
   save,
   shuffle,
 } from "./appearance";
@@ -24,6 +26,27 @@ test("every choice survives its code, so a saved look comes back as it was", () 
       if (look === undefined) throw new Error(`${category}.${id} does not parse`);
       expect(decode(encode(look))).toEqual(look);
     }
+});
+
+test("the account server's list of choices is the catalogue: a look one keeps, the other wears", () => {
+  expect(
+    codec,
+    "a choice changed: write contracts/avatar/codec.v1.json again, and deploy the server before the page",
+  ).toEqual({
+    version: encode(DEFAULT).split(".")[0],
+    categories: CATEGORIES.map((id) => ({ id, choices: choices(id) })),
+  });
+});
+
+test("a save that is missing, broken or out of reach is told apart from a look", () => {
+  const holding = (saved: string | null) => ({ getItem: () => saved });
+  expect(read(holding(null))).toEqual({ kind: "absent" });
+  expect(read(holding("1.zzz"))).toEqual({ kind: "unreadable" });
+  expect(read(holding(encode(DEFAULT)))).toEqual({ kind: "saved", look: DEFAULT });
+  const getItem = () => {
+    throw new Error("SecurityError");
+  };
+  expect(read({ getItem })).toEqual({ kind: "unavailable" });
 });
 
 test("anything but a whole appearance of known ids is refused", () => {

@@ -16,6 +16,7 @@
     "test": "vitest run --passWithNoTests",
     "e2e": "playwright test --project chromium --project slice --project light --project avatar --project public",
     "e2e:webkit": "playwright test --project webkit --project webkit-slice",
+    "e2e:accounts": "playwright test -c playwright.accounts.config.ts",
     "perf": "playwright test -c playwright.perf.config.ts",
     "build:public": "vite build --mode release --outDir ../dist-public --emptyOutDir --logLevel warn",
     "release:build": "node release/build.ts",

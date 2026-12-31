@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import example from "../../contracts/fixtures/manifest.example.json" with { type: "json" };
+import { headers } from "./accounts";
 import { type Approved, releaseProblems, worldProblems } from "./check";
 
 const sha256 = (data: string) => createHash("sha256").update(data).digest("hex");
@@ -20,6 +21,8 @@ const SYNTHETIC = join(import.meta.dirname, "../../contracts/fixtures/synthetic"
 const root = mkdtempSync(join(tmpdir(), "release-check-"));
 const good = join(root, "good");
 let want: Approved;
+const NONE = { api: "", entry: false };
+const API = { api: "https://api.campus.example", entry: true };
 
 /** A small package shaped like the real one: every kind of file, with a world of three short assets. */
 beforeAll(() => {
@@ -50,11 +53,11 @@ afterAll(() => rmSync(root, { recursive: true }));
 
 let copies = 0;
 /** The problems of a copy of the good package after `spoil` changed it. */
-function after(spoil: (dir: string) => void): string[] {
+function after(spoil: (dir: string) => void, offered = NONE): string[] {
   const dir = join(root, `copy-${copies++}`);
   cpSync(good, dir, { recursive: true });
   spoil(dir);
-  return releaseProblems(dir, want);
+  return releaseProblems(dir, want, offered);
 }
 
 test("the unchanged package passes", () => {
@@ -119,6 +122,34 @@ for (const [name, spoil, problem] of spoiled)
   test(`refuses a package ${name}`, () => {
     expect(after(spoil)).toEqual([problem]);
   });
+
+/** Makes the good package one with accounts. */
+function withAccounts(dir: string): void {
+  for (const page of ["privacy", "signin"]) {
+    mkdirSync(join(dir, page));
+    writeFileSync(join(dir, page, "index.html"), '<a href="/">Back</a><a href="/privacy/#x">P</a>');
+  }
+  writeFileSync(join(dir, "signin/index.html"), '<script src="../assets/signin-ffffffff.js">');
+  writeFileSync(join(dir, "assets/signin-ffffffff.js"), "1");
+  const rules = join(dir, "_headers");
+  writeFileSync(rules, headers(readFileSync(rules, "utf8"), API));
+}
+
+test("the pages and the address of accounts belong only in a package that has them", () => {
+  expect(after(withAccounts, API)).toEqual([]);
+  expect(after(() => {}, API)).toEqual([
+    "privacy/index.html is missing",
+    "signin/index.html is missing",
+    `_headers lets scripts call 'self' data: blob:, not 'self' ${API.api} data: blob:`,
+  ]);
+  expect(after(withAccounts)).toContain("privacy/index.html does not belong in the release");
+  expect(after(withAccounts)).toContainEqual(expect.stringMatching(/^_headers lets scripts call/));
+  const forgotten = (dir: string) => {
+    withAccounts(dir);
+    writeFileSync(join(dir, "privacy/index.html"), "Contact: %CONTACT%");
+  };
+  expect(after(forgotten, API)).toEqual(["privacy/index.html still has a placeholder"]);
+});
 
 test("refuses a package with a symbolic link", () => {
   expect(after((dir) => symlinkSync("/etc/hosts", join(dir, "hosts")))).toEqual([

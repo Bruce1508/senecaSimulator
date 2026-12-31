@@ -1,0 +1,178 @@
+{
+  "version": "1",
+  "categories": [
+    {
+      "id": "frame",
+      "choices": [
+        "masc",
+        "fem",
+        "even"
+      ]
+    },
+    {
+      "id": "build",
+      "choices": [
+        "slim",
+        "average",
+        "sturdy"
+      ]
+    },
+    {
+      "id": "skin",
+      "choices": [
+        "porcelain",
+        "light",
+        "warm",
+        "olive",
+        "tan",
+        "brown",
+        "deep",
+        "ebony"
+      ]
+    },
+    {
+      "id": "face",
+      "choices": [
+        "soft",
+        "defined",
+        "round"
+      ]
+    },
+    {
+      "id": "eyes",
+      "choices": [
+        "brown",
+        "hazel",
+        "green",
+        "blue",
+        "grey"
+      ]
+    },
+    {
+      "id": "hair",
+      "choices": [
+        "crop",
+        "bob",
+        "ponytail",
+        "curls",
+        "buzz"
+      ]
+    },
+    {
+      "id": "hairColour",
+      "choices": [
+        "black",
+        "espresso",
+        "chestnut",
+        "auburn",
+        "honey",
+        "platinum",
+        "rose",
+        "indigo"
+      ]
+    },
+    {
+      "id": "top",
+      "choices": [
+        "hoodie",
+        "tee",
+        "varsity",
+        "sweater"
+      ]
+    },
+    {
+      "id": "topColour",
+      "choices": [
+        "campus",
+        "navy",
+        "forest",
+        "charcoal",
+        "heather",
+        "cream",
+        "mustard",
+        "lilac"
+      ]
+    },
+    {
+      "id": "bottom",
+      "choices": [
+        "jeans",
+        "joggers",
+        "shorts"
+      ]
+    },
+    {
+      "id": "bottomColour",
+      "choices": [
+        "indigo",
+        "washed",
+        "black",
+        "grey",
+        "khaki",
+        "olive"
+      ]
+    },
+    {
+      "id": "shoes",
+      "choices": [
+        "sneakers",
+        "hightops",
+        "boots"
+      ]
+    },
+    {
+      "id": "shoeColour",
+      "choices": [
+        "white",
+        "black",
+        "red",
+        "blue",
+        "tan"
+      ]
+    },
+    {
+      "id": "bag",
+      "choices": [
+        "none",
+        "daypack",
+        "rolltop"
+      ]
+    },
+    {
+      "id": "bagColour",
+      "choices": [
+        "black",
+        "navy",
+        "campus",
+        "sage",
+        "sand"
+      ]
+    },
+    {
+      "id": "glasses",
+      "choices": [
+        "none",
+        "round",
+        "square"
+      ]
+    },
+    {
+      "id": "hat",
+      "choices": [
+        "none",
+        "beanie",
+        "cap"
+      ]
+    },
+    {
+      "id": "hatColour",
+      "choices": [
+        "charcoal",
+        "campus",
+        "cream",
+        "forest",
+        "mustard"
+      ]
+    }
+  ]
+}

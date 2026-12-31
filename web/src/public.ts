@@ -1,3 +1,4 @@
+import * as accounts from "./account/entry";
 import { failed, forPhone, loading, open } from "./shell";
 
 /** The public page's entry: small, so that a phone is offered the page for a computer before the game is downloaded. */
@@ -15,3 +16,4 @@ const { width, height } = window.screen;
 if (forPhone(fine, navigator.maxTouchPoints, Math.min(width, height)))
   document.body.dataset.handoff = "true";
 else start();
+if (__ACCOUNTS_ENTRY__) accounts.open();

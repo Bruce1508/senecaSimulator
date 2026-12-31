@@ -25,10 +25,12 @@ test("the local server applies every matching rule of a _headers file, in order"
 test("an address the local server cannot read is a 404, not the end of the server", async () => {
   const server = await serve(() => import.meta.dirname, 0);
   const { port } = server.address() as AddressInfo;
-  for (const path of ["/%", "//", "/page.ts"]) {
+  for (const path of ["/%", "//", "/page.ts", "/privacy/", "/public/"]) {
     const [response] = await once(request({ host: "127.0.0.1", port, path }).end(), "response");
     response.resume();
-    expect(response.statusCode, path).toBe(path === "/page.ts" ? 200 : 404);
+    expect(response.statusCode, path).toBe(["/page.ts", "/privacy/"].includes(path) ? 200 : 404);
+    if (path === "/privacy/")
+      expect(response.headers["content-type"]).toBe("text/html; charset=utf-8");
   }
   server.close();
 });

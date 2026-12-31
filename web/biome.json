@@ -8,6 +8,7 @@
       "!dist-bake",
       "!dist-release*",
       "!dist-public",
+      "!dist-accounts",
       "!release-inventory.json",
       "!perf_report.json",
       "!e2e/route.json",

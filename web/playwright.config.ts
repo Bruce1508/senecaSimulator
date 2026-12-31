@@ -7,6 +7,15 @@ const released = "http://127.0.0.1:4320";
 
 // The synthetic fixture world (npm run build) for the world tests; the navslice fixture bake of `make slice`, or the
 // bake in SLICE_WORLD, built here with --mode slice, for the route test (M9).
+/** The tests with a project, a page or a server of their own; `accounts.e2e.ts` runs from playwright.accounts.config.ts. */
+const OTHERS = [
+  "route.e2e.ts",
+  "light.e2e.ts",
+  "avatar.e2e.ts",
+  "public.e2e.ts",
+  "accounts.e2e.ts",
+];
+
 export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.ts",
@@ -20,7 +29,7 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: ["route.e2e.ts", "light.e2e.ts", "avatar.e2e.ts", "public.e2e.ts"],
+      testIgnore: OTHERS,
       use: { ...devices["Desktop Chrome"], baseURL: url },
     },
     {
@@ -65,7 +74,7 @@ export default defineConfig({
     // WebKit runs locally before a release (`npm run e2e:webkit`), not in CI (docs/TEST_STRATEGY.md).
     {
       name: "webkit",
-      testIgnore: ["route.e2e.ts", "light.e2e.ts", "avatar.e2e.ts", "public.e2e.ts"],
+      testIgnore: OTHERS,
       use: { ...devices["Desktop Safari"], baseURL: url },
     },
     {

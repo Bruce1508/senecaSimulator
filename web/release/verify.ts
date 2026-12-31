@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { undecided } from "./accounts.ts";
 import { inventory, releaseProblems } from "./check.ts";
 import { ownerProblems, staleProblems } from "./gate.ts";
 import { origin, sourceDigest } from "./page.ts";
@@ -24,7 +25,7 @@ if (problems.length === 0) {
 if (process.argv.includes("--production")) {
   const file = join(WEB, "../data/release/5.2/review/gates.json");
   const evidence = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
-  problems.push(...ownerProblems(origin(), evidence, digest));
+  problems.push(...ownerProblems(origin(), evidence, digest), ...undecided());
 }
 if (problems.length > 0) {
   console.error(`dist-release refused:\n${problems.map((p) => `  - ${p}`).join("\n")}`);

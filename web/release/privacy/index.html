@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy · Seneca Simulator</title>
+    <meta name="description" content="What Seneca Simulator stores when you play as a guest and when you sign in, for how long, and how to delete it." />
+    <meta name="theme-color" content="#11191b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../page.css" />
+  </head>
+  <body class="page">
+    <header class="cap"><span class="k" aria-hidden="true">K</span> <a href="/">Seneca Simulator</a></header>
+    <main>
+      <h1>Privacy</h1>
+      <p>Seneca Simulator, at playseneca.online, is an independent student project. It is not an official Seneca Polytechnic product, and signing in does not show or prove any connection to Seneca.</p>
+
+      <h2>Playing as a guest</h2>
+      <p>You never need an account to play. As a guest, your character is saved in this browser only, and the account server is not contacted. The game adds no analytics and no advertising.</p>
+
+      <h2>Signing in</h2>
+      <p>Signing in with Google is optional. Its one purpose is to keep your character and an optional nickname so that you can use them on another device.</p>
+      <table>
+        <thead>
+          <tr><th scope="col">What</th><th scope="col">Why</th><th scope="col">How long</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">An account number from Google</th><td>To find your profile when you sign in again</td><td>Until you delete your account</td></tr>
+          <tr><th scope="row">Your character</th><td>To show it on your devices</td><td>Until you delete your account</td></tr>
+          <tr><th scope="row">A nickname, if you enter one</th><td>Shown to you only</td><td>Until you remove it or delete your account</td></tr>
+          <tr><th scope="row">When your profile was made and last changed</th><td>To run the service</td><td>Until you delete your account</td></tr>
+          <tr><th scope="row">Your email address, masked, such as p•••@example.com</th><td>So that you can see which account you are using</td><td>With your sign-in, and up to a day after it ends</td></tr>
+          <tr><th scope="row">Two cookies from the account server</th><td>To keep you signed in, and to finish a sign-in safely</td><td>Until your browser closes, and 10 minutes</td></tr>
+        </tbody>
+      </table>
+      <p>Google sends the full email address during sign-in. The server masks it at once and does not store it. It does not ask Google for your name, your photo or your contacts, and it keeps no Google tokens. It does not store where you walk in the game.</p>
+      <p>A sign-in ends after 24 hours without use, after 7 days in any case, or when you sign out. Some browsers bring back the last session when they start again, so on a shared computer always sign out.</p>
+
+      <h2>In this browser</h2>
+      <p>The game stores your guest character and, once you have signed in, a note that says only that somebody did. You can clear both in your browser's settings for this site.</p>
+
+      <h2>Deleting your account</h2>
+      <p>Open <a href="/signin/#delete">Delete PlaySeneca account</a>. You choose your account at Google once more, then confirm. Your profile and character are removed and every device is signed out. The character saved in your browser and your Google account stay as they are.</p>
+      <p>For ten minutes after that the server keeps a scrambled form of the account number, so that a sign-in still open in another tab cannot bring the profile back.</p>
+      <p>Backups of the database: %BACKUPS%</p>
+
+      <h2>Who handles it</h2>
+      <p>Where the page, the account server and the database are hosted: %HOSTING%</p>
+      <p>Like any website, the hosts receive ordinary requests, which include your IP address. The account server uses it for a few minutes to limit repeated requests, and does not write it to its log. Google handles your sign-in under <a href="https://policies.google.com/privacy" rel="noreferrer">its own privacy policy</a>.</p>
+
+      <h2>Questions</h2>
+      <p>Contact: %CONTACT%</p>
+    </main>
+    <footer class="small"><a href="/">Back to the game</a></footer>
+  </body>
+</html>

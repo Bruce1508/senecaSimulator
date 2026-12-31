@@ -41,6 +41,37 @@ jobs:
           name: playwright-results
           path: web/test-results/
 
+  # The account server against a real MongoDB, then the page with accounts against that server, over local HTTPS
+  # (docs/AUTH.md). No secrets: the identity provider is a pretend one on the runner.
+  accounts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            api/package-lock.json
+            web/package-lock.json
+            pipeline/experiments/package-lock.json
+      - run: npm ci --prefix api --no-audit --no-fund
+      - run: make verify-api
+      - run: npm ci --prefix web --no-audit --no-fund
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: web
+      - run: make slice
+      - run: npm --prefix web run e2e:accounts -- --project accounts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: playwright-accounts-results
+          path: web/test-results/
+
   python:
     runs-on: ubuntu-latest
     timeout-minutes: 15

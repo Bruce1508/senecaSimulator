@@ -6,7 +6,7 @@ A 3D walk around part of Seneca Polytechnic's Newnham Campus in Toronto, in a de
 
 - **The campus** is baked offline from lidar, OpenStreetMap and City of Toronto open data. Some façades and plants are estimated.
 - **The player** walks, runs, jumps, vaults, climbs and crouches at a fixed 60 Hz step, in first or third person, as a character you can change.
-- **In the browser:** TypeScript and three.js, with no backend, no accounts and no analytics.
+- **In the browser:** TypeScript and three.js, with no analytics. The public alpha has no accounts; optional sign-in to sync a character is built and switched off ([docs/AUTH.md](docs/AUTH.md)).
 
 **Status:** the public alpha is live at https://playseneca.online (desktop browsers). [docs/RELEASE.md](docs/RELEASE.md) says how it is released, and [research/HANDOFF.md](research/HANDOFF.md) has the current state and the next action.
 
@@ -15,7 +15,7 @@ A 3D walk around part of Seneca Polytechnic's Newnham Campus in Toronto, in a de
 Requires Node 24+, [uv](https://docs.astral.sh/uv/) and make.
 
 ```bash
-make install                 # npm ci, Playwright Chromium, uv sync (all from lockfiles)
+make install                 # npm ci (web, api), Playwright Chromium, uv sync (all from lockfiles)
 make verify                  # every check CI runs
 npm --prefix web run dev     # the bake in data/processed/k_cite/ (make -C pipeline fetch process bake navcheck)
 npm --prefix web run release:verify   # package that bake into web/dist-release/ and check it; publishes nothing
@@ -26,6 +26,7 @@ npm --prefix web run release:verify   # package that bake into web/dist-release/
 | Path | Contents |
 |---|---|
 | `web/` | Browser runtime: TypeScript, Vite, Vitest, Playwright |
+| `api/` | Optional account server: TypeScript, Express, MongoDB; not deployed |
 | `pipeline/` | Offline world bake: Python, uv, pytest, Ruff |
 | `research/` | Phase 1–3 research reports and evidence |
 | `docs/` | Product, architecture, pipeline, contracts, budgets, tests, plan, decisions |
@@ -39,6 +40,7 @@ npm --prefix web run release:verify   # package that bake into web/dist-release/
 - [Decisions](docs/DECISIONS.md)
 - [Test strategy](docs/TEST_STRATEGY.md)
 - [Release and rollback](docs/RELEASE.md)
+- [Accounts](docs/AUTH.md)
 - [Contributing](CONTRIBUTING.md)
 - Agent instructions: [AGENTS.md](AGENTS.md)
 
