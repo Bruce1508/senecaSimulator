@@ -120,7 +120,7 @@ See [TEST_STRATEGY.md](TEST_STRATEGY.md). The rule: every measured claim and eve
 - The navmesh becomes tiled Recast when AI arrives.
 - The HWC opens when its footprint is published or surveyed.
 
-## 14. Accounts (optional, off)
+## 14. Accounts (optional)
 [AUTH.md](AUTH.md) has the flows, the settings and what is kept.
 
 ```
