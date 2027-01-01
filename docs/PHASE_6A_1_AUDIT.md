@@ -1,8 +1,8 @@
 # Phase 6A.1: authentication, data integrity and reliability audit
 
-2026-12-31, on `main` at `9a4c9b6` plus the change this report came with. Until that is deployed, **the live page has every defect below.**
+2026-12-31, on `main` at `9a4c9b6` plus the change this report came with, live since 2027-01-01.
 
-**Recommendation: NO-GO for the next phase until this change is live and checked there. GO for releasing it.**
+**Recommendation: NO-GO for the next phase until the owner has tried the live page with a real account (the first step at the end). Everything that can be checked without one passes.**
 
 ## Findings
 
@@ -47,12 +47,12 @@ No defect was found in the server's handling of concurrent saves, sessions, dele
 | `e2e:accounts`, Chromium and WebKit | 67 | 95 |
 | `e2e:webkit` | not run (the copy had no build) | 21 |
 | `release:verify` (build, check, smoke in Chrome and WebKit) | not run | passes, 64 |
-| The 64 smoke tests on the live page, read only | 64 | not deployed |
-| `release:preflight` | not run | **Refuses**, as it should |
+| The 64 smoke tests on the live page, read only | 64 | 64 |
+| `release:preflight` | not run | passes, with two gates waived by the owner |
 
-- `make verify` was run as its three parts. All of these passed on the final source, apart from `release:preflight`.
-- `release:preflight` refuses because `gates.json` records results for the live package `d3b7c204…`. The package of this change is `44df989b…`. The gates were not edited.
-- The release commands ran in a throwaway copy, so `web/dist-release/` is still the live package.
+- `make verify` was run as its three parts.
+- `release:preflight` refused until the gates were gone through again for the new package, `44df989b…`, built from `b8ae377`.
+- CI runs the account tests in two parts, since 32 tests no longer fit one job's 30 minutes.
 - New tests include 600 random histories with the creator open while people sign in and out.
 - Independent reviews found 7, 8, 9 and 11, three faults in this change, one weak test and two guards without a test. All were corrected. The last corrections (the keyboard in 11, the `www` question after a failed download, and the tests) were tested but not reviewed again.
 - In the last review 16 faults were put into `sync.ts` on purpose. The tests caught 14, one changed nothing a player could see, and one showed a missing test, which is there now.
@@ -74,9 +74,15 @@ Measured 2026-12-31 on an Apple M4 Pro, Chrome 159 headless with Metal, 1440×90
 
 With five visits, 10 to 12 ms is not evidence of a slowdown or of none. Not measured in Safari or on the M1. No graphics, movement or physics code changed.
 
+## Live since 2027-01-01
+
+Merged as #51 (`b8ae377`) and deployed with the owner's approval: package `44df989b…`, Pages deployment `6ace818c`. To go back, use `cf37b908`. The owner waived gates D (M1) and F (three players) for this deployment; neither was met.
+
+Checked on `https://playseneca.online` as a guest, in Chrome and Playwright's WebKit: all 31 files are the package's, 64 of 64 smoke tests pass, `http` goes to `https`, and the page asks the account server nothing. At `www.`, a visitor without a save is taken to the game's own address; with one, the game stays there, the account line leads across, and the look is used only after a yes.
+
 ## Not verified
 
-- Anything of this change on the live domain, `www.` included.
+- Anything that needs a real account on the live page: no one has signed in there since the deployment.
 - Apple's Safari, and a second physical computer. WebKit in Playwright and separate browser contexts stood in for them.
 - Saving a character or deleting an account in production. The live database was not touched.
 - The redirect addresses listed in Google's console.
@@ -84,13 +90,9 @@ With five visits, 10 to 12 ms is not evidence of a slowdown or of none. Not meas
 
 ## What the owner has to do
 
-1. Approve the pull request.
-2. After the merge, build the package, go through the gates for it and record them in `gates.json`, until `release:preflight` passes.
-3. Approve the deployment of the page. The server needs none: only its tests and its local stack changed. To go back, use Pages deployment `cf37b908`.
-4. On the live page: run `SMOKE_URL=https://playseneca.online npm run release:smoke` in `web/`. Then, with a test account in Safari and on a second computer, save a character, switch accounts with the creator open, and save a nickname with Vietnamese accents.
-5. Open `https://www.playseneca.online` once with a saved character and once in a private window, and follow the account line.
-6. In Google's console, check that the only redirect address is `https://api.playseneca.online/v1/auth/google/callback`.
-7. Keep Cloudflare's Web Analytics and Email Obfuscation off, and add no redirect from `www.`: it would cut players off from the characters saved there.
-8. Finish Google's check of the branding.
+1. On the live page, with a test account, in Safari and on a second computer: save a character, switch accounts with the creator open, and save a nickname with Vietnamese accents.
+2. In Google's console, check that the only redirect address is `https://api.playseneca.online/v1/auth/google/callback`.
+3. Keep Cloudflare's Web Analytics and Email Obfuscation off, and add no redirect from `www.`: it would cut players off from the characters saved there.
+4. Finish Google's check of the branding.
 
-The next phase can start when 1 to 5 are done without a new finding.
+The next phase can start when 1 is done without a new finding.
