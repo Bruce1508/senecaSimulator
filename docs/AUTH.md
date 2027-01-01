@@ -79,7 +79,10 @@ The full address, the name and the picture are never stored. In the browser, an 
 - The guest's character in this browser is never changed by an account, and comes back at sign-out.
 - Nothing is sent before Done in the creator, or **Save to account**.
 - Every change carries the revision it was made on, and the server changes the account only if that is still its revision. Otherwise the player chooses, and replacing the account's look asks once more.
-- An answer that comes late, or for another account, is dropped. An edit belongs to the account it was made in and is never sent for another.
+- An answer that comes late, or for another account, is dropped.
+- An edit belongs to whoever the character was when the creator opened: the guest, or one account. It is never kept anywhere else. If another account signs in or somebody signs out meanwhile, the creator closes, nothing is kept, and the account line says so. If the session only ended, the edit waits for the same account.
+- A nickname is written as the server keeps it (`contracts/account/nickname.v1.json`, tested on both sides) and saved once for each press of Save. One that another device has changed since is asked about first.
+- At `www.` the account server answers nobody, on purpose. A visitor with nothing saved there is sent to the game's own address. One with a character keeps playing there, and the account line leads to the game's own address with the look's code after the `#`, which asks before using it. The save at `www.` stays. Do not add a redirect from `www.` at Cloudflare: it would cut players off from that save.
 - A look arrives from the account only in the title or the pause menu.
 - A code from a newer game is kept, on both sides.
 - Offline, the edit waits in memory with **Retry**, and leaving the page warns.

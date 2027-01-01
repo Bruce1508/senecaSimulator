@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
+import names from "../../../contracts/account/nickname.v1.json" with { type: "json" };
 import type { Change, Changed, Profile, Server } from "./api";
 import type { Hint } from "./hint";
-import { Account, type Guest } from "./sync";
+import { Account, canonical, type Guest } from "./sync";
 
 /** One account server in memory with the rules of api/src/app.ts, and any number of browsers of it. */
 class Cloud {
@@ -13,6 +14,8 @@ class Cloud {
   readonly sessions = new Map<string, string>();
   /** Every look written, with whose browser wrote it over what. */
   readonly writes: { by: string; account: string; code: string; over: string | null }[] = [];
+  /** Every nickname written, as it was sent. */
+  readonly renames: (string | null)[] = [];
   user(id: string) {
     const found = this.users.get(id) ?? { nickname: null, code: null, revision: 1 };
     this.users.set(id, found);
@@ -36,14 +39,20 @@ function browser(cloud: Cloud, name = "one", stores = true) {
   let guest: Guest = { kind: "absent" };
   let worn = "default";
   let still = true;
+  /** What the creator puts back on Cancel, while it is open. */
+  let before: string | undefined;
   let fault = (): Fault => "ok";
   let gate = Promise.resolve();
+  let late = Promise.resolve();
+  let full = false;
   const over = async <T>(answer: () => T): Promise<T | "unreachable"> => {
     const kind = fault();
     await gate;
     if (kind === "lost-request") return "unreachable";
     const found = answer();
-    await Promise.resolve();
+    const wait = late;
+    late = Promise.resolve();
+    await wait;
     return kind === "lost-answer" ? "unreachable" : found;
   };
   const mine = (csrf: string) => cloud.sessions.get(name) === csrf;
@@ -61,8 +70,10 @@ function browser(cloud: Cloud, name = "one", stores = true) {
         const user = cloud.user(id);
         if (user.revision !== from.revision)
           return { kind: "conflict", profile: cloud.profile(id) };
-        if ("nickname" in change) user.nickname = change.nickname;
-        else {
+        if ("nickname" in change) {
+          user.nickname = canonical(change.nickname);
+          cloud.renames.push(change.nickname);
+        } else {
           cloud.writes.push({
             by: name,
             account: id,
@@ -100,20 +111,41 @@ function browser(cloud: Cloud, name = "one", stores = true) {
       account.lend({
         worn: () => worn,
         wear: (code) => {
-          if (still) worn = code;
-          return still;
+          if (!still || before !== undefined) return false;
+          worn = code;
+          return true;
         },
         knows: (code) => !code.startsWith("new:"),
         read: () => (stores ? guest : { kind: "unavailable" }),
         save: (code) => {
-          if (stores) guest = { kind: "saved", code };
-          return stores;
+          if (full || !stores) return false;
+          guest = { kind: "saved", code };
+          return true;
         },
       }),
-    /** Done in the creator. */
+    /** Done in the creator, opened and closed in one go. */
     done(code: string) {
       worn = code;
       return account.keep(code);
+    },
+    /** Opens the creator, as main.ts does: what waited is put on first. */
+    open() {
+      const was = still;
+      still = true;
+      account.rest();
+      still = was;
+      before = worn;
+    },
+    preview(code: string) {
+      worn = code;
+    },
+    /** Done on what the open creator shows, or Cancel. */
+    close(how: "done" | "cancel") {
+      const where = how === "done" ? account.keep(worn) : undefined;
+      if (how === "cancel") worn = before ?? worn;
+      before = undefined;
+      if (still) account.rest();
+      return where;
     },
     signIn: async (id: string) => {
       cloud.sessions.set(name, id);
@@ -129,6 +161,18 @@ function browser(cloud: Cloud, name = "one", stores = true) {
         open = () => done();
       });
       return open;
+    },
+    /** The server does what it is asked next, and its answer waits until this is called. */
+    delay() {
+      let arrive = () => {};
+      late = new Promise((done) => {
+        arrive = () => done();
+      });
+      return arrive;
+    },
+    /** The browser still reads what it has, and stores nothing more. */
+    fill() {
+      full = true;
     },
     play(playing: boolean) {
       still = !playing;
@@ -287,6 +331,17 @@ test("an edit taken back while its request may still arrive is sent again", asyn
   one.done("blue");
   await settle();
   expect(cloud.writes.map(({ code }) => code)).toEqual(["blue"]);
+});
+
+test("a look of this browser on its way to the account is the account's to change", async () => {
+  const { one } = await signedIn("blue", "red");
+  one.faults(() => "lost-request");
+  one.account.bring("red");
+  await settle();
+  one.open();
+  one.preview("green");
+  expect(one.close("done")).toBe("account");
+  expect(one.guest, "the guest's save is not what was changed").toBe("red");
 });
 
 test("a session that ended keeps the edit, and gives it only to the same account", async () => {
@@ -475,6 +530,292 @@ test("a nickname: saved, refused, and not written over another device's unseen",
   expect(await one.account.rename("Ada")).toBe("failed");
 });
 
+/** Ada wears blue over a guest's red and changes it in the creator, which is still open. */
+async function editing(lin: string | null, guest = "red") {
+  const { cloud, one } = await signedIn("blue", guest);
+  if (lin !== null) cloud.put("lin", lin);
+  one.open();
+  one.preview("green");
+  return { cloud, one, ada: () => cloud.user("ada").code, lin: () => cloud.user("lin").code };
+}
+
+for (const look of [null, "gold"])
+  for (const how of ["done", "cancel"] as const)
+    test(`the creator was open for Ada when Lin (${look ?? "no character"}) signed in: ${how} leaves all three alone`, async () => {
+      const { cloud, one, ada, lin } = await editing(look);
+      await one.signIn("lin");
+      expect(one.account.stray, "the page closes the creator on this").toBe(true);
+      expect(one.close(how)).toBe(how === "done" ? "dropped" : undefined);
+      await settle();
+      expect([ada(), lin(), one.guest, cloud.writes]).toEqual(["blue", look, "red", []]);
+      expect([one.worn, one.account.loses, one.account.stray]).toEqual([
+        look ?? "red",
+        false,
+        false,
+      ]);
+      expect(one.account.notice).toBe(how === "done" ? "dropped" : "other-account");
+
+      one.open();
+      one.preview("pink");
+      expect(one.close("done"), "a creator opened for Lin is Lin's").toBe("account");
+      expect(one.account.notice, "the line is free to say that it was saved").toBeUndefined();
+      await settle();
+      expect([ada(), lin(), one.guest]).toEqual(["blue", "pink", "red"]);
+    });
+
+test("the creator was open when another tab signed out: the edit goes nowhere", async () => {
+  for (const steps of [["out"], ["leaving", "out"]] as const) {
+    const { cloud, one, ada } = await editing(null);
+    cloud.sessions.clear();
+    for (const hint of steps) {
+      one.setHint(hint);
+      one.account.hinted(false);
+    }
+    expect(one.account.stray).toBe(true);
+    expect(one.close("done")).toBe("dropped");
+    await settle();
+    expect([ada(), one.guest, one.worn, one.account.notice]).toEqual([
+      "blue",
+      "red",
+      "red",
+      "unkept",
+    ]);
+  }
+});
+
+test("the session ended while the creator was open: the edit waits for its own account only", async () => {
+  for (const [who, how] of [
+    ["ada", "after"],
+    ["lin", "after"],
+    ["ada", "before"],
+    ["lin", "before"],
+  ] as const) {
+    const { cloud, one, ada, lin } = await editing(null);
+    cloud.sessions.clear();
+    await one.account.check();
+    expect([one.account.stray, one.guest]).toEqual([false, "red"]);
+    const back = async () => one.signIn(who);
+    if (how === "before") await back();
+    const where = one.close("done");
+    expect(where).toBe(who === "lin" && how === "before" ? "dropped" : "account");
+    if (how === "after") {
+      expect([one.account.phase, one.account.edit, one.worn]).toEqual([
+        "expired",
+        "green",
+        "green",
+      ]);
+      expect(cloud.writes).toEqual([]);
+      await back();
+    }
+    await settle();
+    expect([who, ada(), lin(), one.guest]).toEqual([
+      who,
+      who === "ada" ? "green" : "blue",
+      null,
+      "red",
+    ]);
+    expect(one.worn).toBe(who === "ada" ? "green" : "red");
+  }
+});
+
+test("Cancel after the session ended puts the guest's look back", async () => {
+  const { cloud, one } = await editing(null);
+  cloud.sessions.clear();
+  await one.account.check();
+  one.close("cancel");
+  expect([one.worn, one.account.phase, one.account.loses]).toEqual(["red", "guest", false]);
+});
+
+test("a creator a guest opened stays the guest's, whoever signs in meanwhile", async () => {
+  for (const theirs of [null, "blue"]) {
+    const cloud = new Cloud();
+    if (theirs !== null) cloud.put("ada", theirs);
+    const one = browser(cloud);
+    one.lend();
+    one.done("red");
+    one.open();
+    one.preview("green");
+    cloud.sessions.set("one", "ada");
+    await one.account.check();
+    expect(one.close("done")).toBe("browser");
+    await settle();
+    expect([cloud.user("ada").code, one.guest, cloud.writes]).toEqual([theirs, "green", []]);
+    if (theirs === null) expect(one.account.offer, "and is offered to it").toBe("green");
+    else expect(one.account.sync).toBe("conflict");
+  }
+});
+
+test("a sign-out answered late does not end the sign-in that came after it", async () => {
+  const { cloud, one } = await signedIn("blue", "red");
+  cloud.put("lin", "gold");
+  const arrive = one.delay();
+  void one.account.signOut();
+  await settle();
+  await one.signIn("lin");
+  arrive();
+  await settle();
+  expect([one.account.phase, one.hint, one.account.profile?.account]).toEqual(["in", "in", "lin"]);
+  expect(one.done("pink")).toBe("account");
+  await settle();
+  expect([cloud.user("lin").code, cloud.user("ada").code, one.guest]).toEqual([
+    "pink",
+    "blue",
+    "red",
+  ]);
+});
+
+test("the guest's look saved to the account over an edit still on its way is no conflict", async () => {
+  const { cloud, one } = await signedIn(null, "red");
+  const release = one.hold();
+  expect(one.done("green")).toBe("account");
+  one.account.bring("red");
+  release();
+  await settle();
+  expect([one.account.sync, cloud.user("ada").code, one.worn]).toEqual(["saved", "red", "red"]);
+});
+
+test("a guest's look that no longer fits into the browser still comes back after an account", async () => {
+  const { one } = await signedIn("blue", "red");
+  await one.account.signOut();
+  one.fill();
+  expect(one.done("green")).toBe("memory");
+  await one.signIn("ada");
+  expect(one.account.sync, "not chosen between yet").toBe("conflict");
+  await one.account.signOut();
+  expect([one.worn, one.guest]).toEqual(["green", "red"]);
+});
+
+test("what became of a dropped edit stays said when the other tab's sign-out is confirmed", async () => {
+  const { one } = await editing(null);
+  one.setHint("leaving");
+  one.account.hinted(false);
+  one.close("done");
+  expect(one.account.notice).toBe("unkept");
+  one.setHint("out");
+  one.account.hinted(false);
+  expect(one.account.notice).toBe("unkept");
+});
+
+test("a guest's Done is not undone by an account that came and went while the creator was open", async () => {
+  const { cloud, one } = await signedIn("blue", "red");
+  await one.account.signOut();
+  one.open();
+  one.preview("green");
+  await one.signIn("ada");
+  cloud.sessions.clear();
+  one.setHint("out");
+  one.account.hinted(false);
+  expect(one.close("done")).toBe("browser");
+  expect([one.worn, one.guest]).toEqual(["green", "green"]);
+});
+
+test("a creator opened in the middle of play shows the look of whoever is signed in by then", async () => {
+  const { cloud, one } = await signedIn("blue", "red");
+  one.play(true);
+  await one.signIn("lin");
+  expect(one.worn, "not before the player's eyes").toBe("blue");
+  one.open();
+  expect(one.worn).toBe("red");
+  one.preview("pink");
+  expect(one.close("done")).toBe("account");
+  await settle();
+  expect([cloud.user("ada").code, cloud.user("lin").code, one.guest]).toEqual([
+    "blue",
+    "pink",
+    "red",
+  ]);
+});
+
+test("a nickname is saved as it is written, in one request, and never asked about as another's", async () => {
+  for (const [typed, kept] of names.kept as [string, string | null][]) {
+    expect(canonical(typed), JSON.stringify(typed)).toBe(kept);
+    const { cloud, one } = await signedIn("blue");
+    expect(await one.account.rename(typed)).toBe("saved");
+    expect(one.account.profile?.nickname).toBe(kept);
+    expect(await one.account.rename(typed), "again").toBe("saved");
+    expect(cloud.renames).toEqual([kept, kept]);
+  }
+});
+
+test("a nickname whose answer was lost is known as the player's own on the next try", async () => {
+  const { cloud, one } = await signedIn("blue");
+  one.faults(() => "lost-answer");
+  expect(await one.account.rename("Bruce  Vo")).toBe("failed");
+  one.faults(() => "ok");
+  expect(await one.account.rename("Bruce  Vo")).toBe("saved");
+  expect(cloud.renames).toEqual(["Bruce Vo"]);
+});
+
+test("a nickname typed beside an old one is not written over a newer one", async () => {
+  const { cloud, one } = await signedIn("blue");
+  await one.account.rename("Ada");
+  cloud.user("ada").nickname = "Countess";
+  cloud.user("ada").revision++;
+  await one.account.check();
+  expect(await one.account.rename("Ada L", "Ada"), "the form still shows Ada").toBe("changed");
+  expect(cloud.user("ada").nickname).toBe("Countess");
+  expect(await one.account.rename("Ada L", "Countess")).toBe("saved");
+});
+
+test("a nickname against a server that is always ahead gives up", async () => {
+  const { cloud, one } = await signedIn("blue");
+  let asked = 0;
+  one.faults(() => {
+    asked++;
+    cloud.user("ada").revision++;
+    return "ok";
+  });
+  expect(await one.account.rename("Ada")).toBe("failed");
+  expect(asked).toBeLessThanOrEqual(5);
+  expect(cloud.renames).toEqual([]);
+});
+
+test("a look from the game's other address is worn and kept only on yes", async () => {
+  const cloud = new Cloud();
+  const one = browser(cloud);
+  one.lend();
+  one.done("red");
+  for (const code of ["red", "new:cape"]) {
+    one.account.receive(code);
+    expect(one.account.brought, code).toBeUndefined();
+  }
+  one.account.receive("green");
+  expect([one.account.brought, one.worn, one.guest]).toEqual(["green", "red", "red"]);
+  one.account.take(false);
+  expect([one.account.brought, one.worn, one.guest]).toEqual([undefined, "red", "red"]);
+  one.account.receive("green");
+  one.account.take(true);
+  expect([one.account.brought, one.worn, one.guest]).toEqual([undefined, "green", "green"]);
+});
+
+test("a look from the other address is asked about only once there is a character to wear it", () => {
+  const one = browser(new Cloud());
+  one.done("red");
+  one.account.receive("green");
+  expect(one.account.brought, "a yes could not be kept yet").toBeUndefined();
+  one.lend();
+  expect([one.account.brought, one.worn]).toEqual(["green", "red"]);
+  one.account.take(true);
+  expect([one.worn, one.guest]).toEqual(["green", "green"]);
+});
+
+test("a look from the other address never changes an account unasked", async () => {
+  for (const theirs of [null, "blue"]) {
+    const { cloud, one } = await signedIn(theirs, "red");
+    one.account.skip();
+    one.account.receive("green");
+    one.account.take(true);
+    await settle();
+    expect([cloud.user("ada").code, one.guest, one.worn]).toEqual([
+      theirs,
+      "green",
+      theirs ?? "green",
+    ]);
+    expect(one.account.offer).toBe(theirs === null ? "green" : undefined);
+    expect(one.account.here).toBe("green");
+  }
+});
+
 /** A small generator with a seed, so that a failure can be run again. */
 function random(seed: number) {
   let state = seed;
@@ -573,6 +914,73 @@ test("any order of edits, faults, sign-ins and sign-outs on two devices loses an
       const code = cloud.user(account.profile?.account ?? "").code;
       if (code !== null) expect([seed, device.worn, account.sync]).toEqual([seed, code, "saved"]);
       expect(account.loses, `seed ${seed}: an edit was left behind`).toBe(false);
+    }
+  }
+});
+
+test("whoever opened the creator is the only one its Done can change, whatever happens meanwhile", async () => {
+  const people = ["ada", "lin", "sam"];
+  for (let seed = 1; seed <= 600; seed++) {
+    const pick = random(seed);
+    const cloud = new Cloud();
+    cloud.put("ada", "ada-look");
+    cloud.put("lin", "lin-look");
+    const one = browser(cloud);
+    one.lend();
+    one.done("guest-look");
+    one.faults(() => (pick(6) === 0 ? "lost-answer" : pick(6) === 0 ? "lost-request" : "ok"));
+    let guest = "guest-look";
+    /** Each look made in the creator, with whose it was when the creator opened: undefined for the guest. */
+    const made = new Map<string, string | undefined>();
+    let owner: string | undefined;
+    let open = false;
+    for (let step = 0; step < 40; step++) {
+      const { account } = one;
+      const code = `look-${seed}-${step}`;
+      switch (pick(9)) {
+        case 0:
+        case 1:
+          if (open) break;
+          one.open();
+          open = true;
+          owner = account.owner;
+          break;
+        case 2:
+        case 3: {
+          if (!open) break;
+          one.preview(code);
+          made.set(code, owner);
+          open = false;
+          const where = one.close("done");
+          if (owner === undefined) guest = code;
+          expect(where === "browser", `seed ${seed}: ${owner ?? "guest"} went to ${where}`).toBe(
+            owner === undefined,
+          );
+          break;
+        }
+        case 4:
+          if (open) one.close("cancel");
+          open = false;
+          break;
+        case 5:
+          await one.signIn(people[pick(3)] ?? "ada");
+          break;
+        case 6:
+          cloud.sessions.clear();
+          one.setHint((["out", "expired"] as const)[pick(2)] ?? "out");
+          account.hinted(false);
+          break;
+        case 7:
+          cloud.sessions.clear();
+          void account.check();
+          break;
+        default:
+          one.play(pick(2) === 0);
+      }
+      if (pick(2) === 0) await settle();
+      expect(one.guest, `seed ${seed}: the guest's save`).toBe(guest);
+      for (const write of cloud.writes)
+        expect([seed, write.code, write.account]).toEqual([seed, write.code, made.get(write.code)]);
     }
   }
 });

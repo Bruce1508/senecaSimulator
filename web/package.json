@@ -22,7 +22,7 @@
     "release:build": "node release/build.ts",
     "release:check": "node release/verify.ts",
     "release:smoke": "playwright test -c playwright.release.config.ts",
-    "release:verify": "npm run release:build && npm run release:check && npm run release:smoke",
+    "release:verify": "npm run release:build && npm run release:check && SMOKE_URL= npm run release:smoke",
     "release:preflight": "node release/verify.ts --production",
     "verify": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e"
   },

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import names from "../../contracts/account/nickname.v1.json" with { type: "json" };
 import codec from "../../contracts/avatar/codec.v1.json" with { type: "json" };
 import { isAppearance, nickname } from "../src/codec.ts";
 import { readConfig } from "../src/config.ts";
@@ -105,6 +106,13 @@ test("a nickname is short plain text", () => {
     "x".repeat(10_000),
   ])
     assert.equal(nickname(wrong), undefined, JSON.stringify(wrong)?.slice(0, 40));
+});
+
+test("a nickname is kept as the page expects it to be (contracts/account)", () => {
+  for (const [typed, kept] of names.kept)
+    assert.equal(nickname(typed), kept, JSON.stringify(typed));
+  for (const wrong of names.refused)
+    assert.equal(nickname(wrong), undefined, JSON.stringify(wrong));
 });
 
 test("an address is only ever shown masked, and only when verified", () => {

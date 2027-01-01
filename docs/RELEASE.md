@@ -16,7 +16,7 @@ It publishes nothing and stops at the first failure. It runs, in order:
 |---|---|
 | `npm run release:build` | Refuses any world but the one in `release/approved.json`; builds twice and refuses if the two differ; checks the result; only then replaces `dist-release/` and writes `release-inventory.json` beside it: every file's size and SHA-256, the digest of that list, the source digest, the commit, the world and the tools |
 | `npm run release:check` | Refuses a folder with a missing, extra, empty, altered, linked or HTML-in-place-of-an-asset file, a local path or address, a source map, a missing worker or layer, or a size over budget; and one that is not the package of the inventory, or not built from the files here now |
-| `npm run release:smoke` | Serves that exact folder on port 4321 with its own headers and runs `e2e/public.e2e.ts` in Chrome and WebKit, without building |
+| `npm run release:smoke` | Serves that exact folder on port 4321 with its own headers and runs `e2e/public.e2e.ts` in Chrome and WebKit, without building. `SMOKE_URL=https://playseneca.online` reads the live page instead, and changes nothing |
 | `npm run release:preflight` | The check, plus what only the owner can give. Exits 1 and lists every blocker until there is an address and `data/release/5.2/review/gates.json` names this package as its `candidate` and has a result for each of the gates A to I that is PASS, N/A, or PENDING DEPLOYMENT. Not part of `release:verify` |
 
 To look at the package: `node release/serve.ts dist-release 4321` in `web/`, then open http://127.0.0.1:4321/. Opening `index.html` as a file does not work.
@@ -64,7 +64,7 @@ These can only be done on the live address, so all of them are **PENDING DEPLOYM
 
 1. The address opens over HTTPS, and `http://` redirects to it.
 2. `curl -sI` on `/`, `/manifest.json`, `/collision.glb` and one `/assets/*.js` shows the type, the cache rule and the policy of `_headers`; `/no-such-file.glb` answers 404. Look at the cache rule of `/assets/no-such-file.js` too: the rule of `/assets/*` may be put on a 404 as well, as the local server does. If it is, a visitor who asked for a script while another version was live keeps that 404 after a rollback, until they clear the site's data.
-3. In Safari and Chrome, in a private window: Play, walk, pause, resume, change the character, reach the entrance, restart. No error in the console.
+3. In Safari and Chrome, in a private window: Play, walk, pause, resume, change the character, reach the entrance, restart. No error in the console. Then `SMOKE_URL=https://playseneca.online npm run release:smoke` in `web/` passes in full. Cloudflare's Web Analytics and Email Obfuscation must stay off: each puts a script of its own into the page, which the policy blocks. Until Web Analytics was turned off on 2026-12-31, 12 of the 64 tests failed on its script.
 4. On a phone on mobile data: the page for a computer appears, **Copy link** works, and no `.glb` is requested.
 5. The first visit is playable within 5 s on a 50 Mbit/s connection.
 6. The footer of About & Credits shows the version of the reviewed package.

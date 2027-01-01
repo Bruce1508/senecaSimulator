@@ -10,10 +10,11 @@ const start = () => {
 };
 
 document.documentElement.dataset.started = "true";
+const leaving = __ACCOUNTS_ENTRY__ && accounts.moved();
 open(start);
 const fine = window.matchMedia("(any-pointer: fine)").matches;
 const { width, height } = window.screen;
 if (forPhone(fine, navigator.maxTouchPoints, Math.min(width, height)))
   document.body.dataset.handoff = "true";
-else start();
+else if (!leaving) start();
 if (__ACCOUNTS_ENTRY__) accounts.open();
