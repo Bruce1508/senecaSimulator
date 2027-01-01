@@ -20,7 +20,7 @@
 | 8 | Saving this browser's look while an edit was on its way asked about a conflict with the player's own edit | Low | Confirmed (review), fixed |
 | 9 | With browser storage full, signing out brought back an older guest look | Low | Confirmed (review), fixed |
 | 10 | After an account message, the account line no longer said whether a later edit was saved | Low | Seen in the new browser tests, fixed |
-| 11 | A look saved while a nickname was being typed threw the typing away | Low | Found by reading (review), fixed; not reproduced on the old code |
+| 11 | A look saved while a nickname was being typed threw the typing away and took the keyboard from the field | Low | Found by reading (review), fixed; not reproduced on the old code |
 | 12 | 12 of 64 smoke tests failed on the live page | Medium | No longer fails: 64 of 64. The cause, Cloudflare's injected Web Analytics script against the page's policy, comes from the record of that day and was not provoked again |
 | 13 | The Google redirect address is inconsistent | None | Rejected for the code: one fixed callback, asserted by an API test. Google's console was not opened |
 
@@ -41,26 +41,27 @@ No defect was found in the server's handling of concurrent saves, sessions, dele
 | Suite | Before | After |
 |---|---|---|
 | Supplied `PlaySeneca-6A-checks.mjs`, unmodified | 4 of 11 | **11 of 11** |
-| `make verify-web`: Vitest / Playwright | 424 / not run | 446 / 68 |
+| `make verify-web`: Vitest / Playwright | 424 / not run | 447 / 68 |
 | `make verify-api` | 36 | 37 |
 | `make verify-py` | not run | 242 |
-| `e2e:accounts`, Chromium and WebKit | 67 | 89 |
+| `e2e:accounts`, Chromium and WebKit | 67 | 95 |
 | `e2e:webkit` | not run (the copy had no build) | 21 |
 | `release:verify` (build, check, smoke in Chrome and WebKit) | not run | passes, 64 |
 | The 64 smoke tests on the live page, read only | 64 | not deployed |
 | `release:preflight` | not run | **Refuses**, as it should |
 
 - `make verify` was run as its three parts. All of these passed on the final source, apart from `release:preflight`.
-- `release:preflight` refuses because `gates.json` records results for the live package `d3b7c204…`. The new one is `81a53362…`. The gates were not edited.
+- `release:preflight` refuses because `gates.json` records results for the live package `d3b7c204…`. The package of this change is `44df989b…`. The gates were not edited.
 - The release commands ran in a throwaway copy, so `web/dist-release/` is still the live package.
 - New tests include 600 random histories with the creator open while people sign in and out.
-- An independent review found 7, 8, 9 and 11, two faults in this change and one weak test. All were corrected; the corrections were tested but not reviewed again.
+- Independent reviews found 7, 8, 9 and 11, three faults in this change, one weak test and two guards without a test. All were corrected. The last corrections (the keyboard in 11, the `www` question after a failed download, and the tests) were tested but not reviewed again.
+- In the last review 16 faults were put into `sync.ts` on purpose. The tests caught 14, one changed nothing a player could see, and one showed a missing test, which is there now.
 
 Also covered by the browser tests, in both engines: guest to account, two devices in conflict, Google opened in another tab, a cancelled sign-in, blocked cookies and storage, no network, a server that is slow or never answers, expiry, sign-out, and deletion after signing in again. A lost answer is covered in Vitest only.
 
 ## Performance
 
-Measured 2026-12-31 on an Apple M4 Pro, Chrome 159 headless with Metal, 1440×900 at DPR 1.5, a guest on the real bake. "Before" is built from `9a4c9b6` and has the live package's digest. Medians of five first visits and two six-second walks, in turn.
+Measured 2026-12-31 on an Apple M4 Pro, Chrome 159 headless with Metal, 1440×900 at DPR 1.5, a guest on the real bake. "Before" is built from `9a4c9b6` and has the live package's digest. Medians of five first visits and two six-second walks, in turn. Taken before the last corrections, which add 62 bytes to the package, not gzipped.
 
 | | Before | After |
 |---|---|---|

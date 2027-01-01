@@ -15,6 +15,8 @@ let coming: Promise<Panel> | undefined;
 let wardrobe: Lent | undefined;
 let edited = false;
 let unsaved = false;
+/** A look from `www`, kept until the panel is there: the first try to download it may fail. */
+let carried: string | undefined;
 
 const parts = (name: string) => document.querySelectorAll<HTMLElement>(`[data-account="${name}"]`);
 
@@ -37,6 +39,8 @@ function load(): Promise<Panel> {
     (loaded) => {
       panel = loaded;
       loaded.start({ edited, unsaved }, wardrobe);
+      if (carried !== undefined) loaded.receive(carried);
+      carried = undefined;
       return loaded;
     },
     (error: unknown) => {
@@ -111,9 +115,8 @@ export function open(): void {
       load().then((loaded) => loaded.show(), missing);
     });
   for (const again of parts("again")) again.addEventListener("click", () => panel?.again());
-  const code = arrived();
-  if (code !== undefined) load().then((loaded) => loaded.receive(code), missing);
-  else if (["in", "leaving"].includes(readHint())) load().catch(missing);
+  carried = arrived();
+  if (carried !== undefined || ["in", "leaving"].includes(readHint())) load().catch(missing);
 }
 
 /** The character is there. */

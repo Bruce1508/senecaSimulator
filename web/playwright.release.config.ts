@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const live = process.env.SMOKE_URL;
+const live = process.env.SMOKE_URL || undefined;
 const url = live ?? "http://127.0.0.1:4321";
 
 /**

@@ -536,9 +536,12 @@ function render(): void {
     shown = next.key;
     update = () => {};
     const title = element("h2", { id: "account-title", tabIndex: -1 }, next.title);
-    const focused = box.contains(document.activeElement);
+    const focused = document.activeElement;
+    const within = box.contains(focused);
     box.replaceChildren(title, ...next.build());
-    if (focused) title.focus();
+    // The nickname field outlives the rebuilding, and somebody may be typing in it.
+    if (within)
+      (focused instanceof HTMLInputElement && box.contains(focused) ? focused : title).focus();
   }
   update();
 }

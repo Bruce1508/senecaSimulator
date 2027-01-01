@@ -333,6 +333,17 @@ test("an edit taken back while its request may still arrive is sent again", asyn
   expect(cloud.writes.map(({ code }) => code)).toEqual(["blue"]);
 });
 
+test("a look of this browser on its way to the account is the account's to change", async () => {
+  const { one } = await signedIn("blue", "red");
+  one.faults(() => "lost-request");
+  one.account.bring("red");
+  await settle();
+  one.open();
+  one.preview("green");
+  expect(one.close("done")).toBe("account");
+  expect(one.guest, "the guest's save is not what was changed").toBe("red");
+});
+
 test("a session that ended keeps the edit, and gives it only to the same account", async () => {
   for (const [who, saved] of [
     ["ada", "green"],

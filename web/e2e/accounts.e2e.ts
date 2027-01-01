@@ -32,6 +32,8 @@ const somebody = (name: string) => `${name}${process.pid}x${people++}`;
 class Device {
   readonly errors: string[] = [];
   readonly requests: string[] = [];
+  /** Addresses that a test takes away. */
+  readonly lost = [API];
   constructor(
     readonly context: BrowserContext,
     readonly page: Page,
@@ -45,7 +47,7 @@ class Device {
     page.on("console", (message) => {
       // The browser logs every refusal and lost connection itself; the tests look at what the page made of them.
       const refused =
-        message.location().url.startsWith(API) &&
+        this.lost.some((address) => message.location().url.startsWith(address)) &&
         message.text().startsWith("Failed to load resource");
       if (message.type() === "error" && !refused)
         this.errors.push(`console.error: ${message.text()}`);
@@ -416,6 +418,39 @@ for (const screen of ["#title", "walk"])
     await one.wears(LOOK.summer, now);
   });
 
+test("a creator opened in the walk after another tab signed out is the guest's", async ({
+  one,
+}) => {
+  const { page } = one;
+  await one.open();
+  await one.dress(LOOK.summer);
+  await one.signIn(somebody("ada"));
+  await one.button("Skip").click();
+  await one.dress(LOOK.game);
+  await expect(one.line().state).toHaveText("Saved to account");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.locator("#distance")).toHaveText(/\d+ m/, LOAD);
+  const other = await one.context.newPage();
+  await other.goto("/signin/");
+  await other.getByRole("button", { name: "Sign out" }).click();
+  await expect(other.getByRole("heading")).toHaveText("You are signed out");
+  await other.close();
+  await expect(page.locator('#title [data-account="open"]')).toHaveText(
+    "Sign in to sync your look",
+  );
+  await expect(page.locator("body"), "the walk goes on").toHaveAttribute("data-screen", "play");
+  await page.keyboard.press("c");
+  const creator = page.locator("#creator");
+  const wears = (outfit: string) =>
+    expect(creator.getByRole("button", { name: outfit })).toHaveAttribute("aria-pressed", "true");
+  await wears(LOOK.summer);
+  await creator.getByRole("button", { name: LOOK.study }).click();
+  const before = await one.guest();
+  await creator.getByRole("button", { name: "Done" }).click();
+  await expect(creator).toBeHidden();
+  expect(await one.guest(), "Done keeps it for the guest").not.toBe(before);
+});
+
 test("a session that ends under the open creator: Done waits for that account and never goes to the next", async ({
   one,
 }) => {
@@ -497,6 +532,59 @@ test("what is typed as a nickname stays when a look is saved meanwhile", async (
   await expect(field).toHaveValue("Countess");
   await one.button("Save").click();
   await expect(one.dialog.locator("#nickname-note")).toHaveText("Saved.");
+});
+
+test("the nickname field keeps the keyboard when a look is saved while the player types", async ({
+  one,
+}) => {
+  await one.open();
+  await one.signIn(somebody("ada"));
+  await one.context.route(`${API}/**`, (route) => route.abort());
+  await one.dress(LOOK.game);
+  await one.context.unroute(`${API}/**`);
+  let answer = () => {};
+  const answered = new Promise<void>((done) => {
+    answer = done;
+  });
+  await one.context.route(`${API}/**`, async (route) => {
+    await answered;
+    await route.continue();
+  });
+  await one.line().open.click();
+  await one.button("Retry").click();
+  const field = one.dialog.getByLabel("Nickname, optional");
+  await field.click();
+  await one.page.keyboard.type("Count");
+  answer();
+  await expect(one.dialog.getByRole("status").first()).toHaveText("Saved to account");
+  await one.page.keyboard.type("ess");
+  await expect(field).toHaveValue("Countess");
+});
+
+test("a look from the www address is asked about even if accounts load only at the second try", async ({
+  one,
+}) => {
+  const { page } = one;
+  await one.open();
+  await one.dress(LOOK.game);
+  const brought = await one.guest();
+  await one.dress(LOOK.summer);
+  one.lost.push("https://playseneca.test/assets/panel-");
+  await page.route("**/assets/panel-*.js", (route) => route.abort());
+  await page.goto("about:blank");
+  await page.goto(`https://playseneca.test/#from-www=${brought}`);
+  await one.arrived();
+  await expect(one.line().state).toHaveText(
+    "Accounts did not load. Check your connection and try again.",
+  );
+  await page.unroute("**/assets/panel-*.js");
+  await one.line().open.click();
+  await expect(
+    page.getByRole("dialog", { name: "Use your character from the www address?" }),
+  ).toBeVisible(LOAD);
+  await one.button("Use it here").click();
+  await one.wears(LOOK.game);
+  expect(await one.guest()).toBe(brought);
 });
 
 test("the www address leads to the game's own, which asks about the look that comes along", async ({
