@@ -16,7 +16,8 @@ import { startMongod } from "./mongod.ts";
  * `node dev/stack.ts`: everything accounts need, on this machine and gone when it stops (docs/AUTH.md). It puts https in
  * front of the game that `--game` serves over http, at https://localhost:8443, and the account server beside it at
  * https://localhost:8444. With `--proxy <port>` they are https://playseneca.test and https://api.playseneca.test instead,
- * for a browser that uses that port as its proxy: two hosts of one site, as in production.
+ * for a browser that uses that port as its proxy: two hosts of one site, as in production,
+ * and https://www.playseneca.test shows the game too.
  */
 const { game, proxy } = parseArgs({
   options: { game: { type: "string", default: "4340" }, proxy: { type: "string" } },
@@ -35,7 +36,7 @@ function certificate(): { key: Buffer; cert: Buffer } {
       "openssl",
       [
         ..."req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext".split(" "),
-        "subjectAltName=DNS:localhost,DNS:playseneca.test,DNS:api.playseneca.test",
+        "subjectAltName=DNS:localhost,DNS:playseneca.test,DNS:www.playseneca.test,DNS:api.playseneca.test",
         "-keyout",
         key,
         "-out",
@@ -83,6 +84,7 @@ createHttps(tls, (req, res) => {
 if (proxy !== undefined) {
   const ports: Readonly<Record<string, number>> = {
     "playseneca.test:443": WEB_PORT,
+    "www.playseneca.test:443": WEB_PORT,
     "api.playseneca.test:443": API_PORT,
   };
   // The provider's pages are plain http, which a browser asks a proxy for by their whole address.

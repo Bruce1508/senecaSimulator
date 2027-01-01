@@ -1,5 +1,6 @@
+import { decode, encode, read } from "../avatar/appearance";
 import { readHint } from "./hint";
-import type { Wardrobe } from "./sync";
+import type { Lent } from "./wardrobe";
 
 /**
  * What the public page carries of accounts before anyone asks for them: the line on the title and in the pause menu,
@@ -11,7 +12,7 @@ type Panel = typeof import("./panel");
 
 let panel: Panel | undefined;
 let coming: Promise<Panel> | undefined;
-let wardrobe: Wardrobe | undefined;
+let wardrobe: Lent | undefined;
 let edited = false;
 let unsaved = false;
 
@@ -46,15 +47,58 @@ function load(): Promise<Panel> {
   return coming;
 }
 
-/** Whether the server's cookie reaches it from here: the page can also be open at an address that is not the game's own. */
-function reachable(): boolean {
-  const { hostname } = window.location;
+/** Whether the server's cookie reaches it from a page at `hostname`. */
+function reachable(hostname: string): boolean {
   const server = new URL(__ACCOUNTS__).hostname;
   return server === hostname || server.endsWith(`.${hostname}`);
 }
 
+/**
+ * The game's own address, where this page is open at its `www` one. Each keeps a save of its own, and only the first has
+ * accounts: the server answers no other, so that no other page can act for a player.
+ */
+export function home(): string | undefined {
+  const [, hostname] = /^www\.(.+)$/.exec(window.location.hostname) ?? [];
+  return hostname !== undefined && reachable(hostname) ? `https://${hostname}` : undefined;
+}
+
+/** Sends a visitor of `www` who has nothing saved there to the game's own address. Says whether the page is being left. */
+export function moved(): boolean {
+  const to = home();
+  if (to === undefined || !["absent", "unavailable"].includes(read().kind)) return false;
+  const { pathname, search, hash } = window.location;
+  window.location.replace(`${to}${pathname}${search}${hash}`);
+  return true;
+}
+
+const FROM_WWW = "#from-www=";
+
+/** On `www` the account line leads to the game's own address, which asks about the look that goes with the player. */
+function lead(to: string): void {
+  line(SIGN_IN, `Accounts are at ${new URL(to).hostname}.`);
+  for (const opener of parts("open"))
+    opener.addEventListener("click", () => {
+      const saved = read();
+      const url = `${to}/${saved.kind === "saved" ? `${FROM_WWW}${encode(saved.look)}` : ""}`;
+      // A paused game stays open, as it does for a sign-in.
+      if (document.body.dataset.screen === "title") window.location.assign(url);
+      else window.open(url, "_blank", "noopener");
+    });
+}
+
+/** The look a visitor brings from `www`. Read once: a reload must not ask again. */
+function arrived(): string | undefined {
+  const { hash, pathname, search } = window.location;
+  if (!hash.startsWith(FROM_WWW)) return undefined;
+  window.history.replaceState(null, "", `${pathname}${search}`);
+  const code = hash.slice(FROM_WWW.length);
+  return decode(code) === undefined ? undefined : code;
+}
+
 export function open(): void {
-  if (!reachable()) {
+  const to = home();
+  if (to !== undefined) return void lead(to);
+  if (!reachable(window.location.hostname)) {
     for (const element of parts("line")) element.remove();
     return;
   }
@@ -67,11 +111,13 @@ export function open(): void {
       load().then((loaded) => loaded.show(), missing);
     });
   for (const again of parts("again")) again.addEventListener("click", () => panel?.again());
-  if (["in", "leaving"].includes(readHint())) load().catch(missing);
+  const code = arrived();
+  if (code !== undefined) load().then((loaded) => loaded.receive(code), missing);
+  else if (["in", "leaving"].includes(readHint())) load().catch(missing);
 }
 
 /** The character is there. */
-export function lend(lent: Wardrobe): void {
+export function lend(lent: Lent): void {
   wardrobe = lent;
   panel?.lend(lent);
 }

@@ -5,7 +5,8 @@ import { kept, line, SIGN_IN } from "./entry";
 import googleG from "./google-g.png?inline";
 import { HINT_KEY, readHint, writeHint } from "./hint";
 import { picture, words } from "./picture";
-import { Account, type Before, type Notice, type Wardrobe } from "./sync";
+import { Account, type Before, type Notice } from "./sync";
+import type { Lent } from "./wardrobe";
 
 /** The Account dialog over the title or the pause menu, and the account line under their buttons. */
 
@@ -15,8 +16,11 @@ const NOTICES: Readonly<Record<Notice, string>> = {
   "signed-out": "You are signed out.",
   dropped:
     "You are now signed in with another account. A change that the last one had not saved was dropped.",
+  unkept: "You are signed out. The change you were making was not saved.",
 };
 const NAME_MAX = 24;
+/** What the server reads at all: it counts letters as people do, which a field's own limit does not. */
+const NAME_UNITS = NAME_MAX * 8;
 const UNSYNCED = "Unsynced changes on this tab. Pause to retry.";
 /** Set by the sign-in page for the game it returns to in the same tab. */
 const FRESH_KEY = "seneca.account.fresh";
@@ -25,6 +29,9 @@ const account = new Account(server, { read: readHint, write: writeHint }, render
 const box = byId("account", HTMLDialogElement);
 /** The player has gone to another tab to sign in. */
 let awaiting = false;
+let lent: Lent | undefined;
+/** Kept while the dialog is open: a look that is saved meanwhile rebuilds the screen around what is being typed. */
+let naming: { readonly account: string; readonly form: HTMLFormElement } | undefined;
 /** A question inside the current screen: whether to replace the account's character, or to sign out and lose a change. */
 let asking: "replace" | "bring" | "leave" | undefined;
 let shown = "";
@@ -97,7 +104,23 @@ interface Screen {
 }
 
 function screen(): Screen {
-  const { phase, profile, offer, sync, edit } = account;
+  const { phase, profile, offer, sync, edit, brought } = account;
+  if (brought !== undefined)
+    return {
+      key: `brought ${brought} ${account.own}`,
+      title: "Use your character from the www address?",
+      build: () => [
+        paragraph("You made it on this game's other address, where it stays as it is."),
+        look("From the www address", brought),
+        ...(account.own === undefined ? [] : [look("This browser", account.own)]),
+        element(
+          "div",
+          { className: "menu" },
+          button("Use it here", () => answer(true), "primary"),
+          button(account.own === undefined ? "Skip" : "Keep this one", () => answer(false)),
+        ),
+      ],
+    };
   if (phase === "leaving")
     return {
       key: "leaving",
@@ -319,37 +342,9 @@ function screen(): Screen {
     build: () => {
       const said = status();
       const again = button("Retry", () => account.retry());
-      const name = element("input", {
-        id: "nickname",
-        maxLength: NAME_MAX,
-        autocomplete: "off",
-        value: profile.nickname ?? "",
-      });
-      const named = status();
-      named.id = "nickname-note";
-      named.textContent = "Only you see it.";
-      name.setAttribute("aria-describedby", named.id);
-      const form = element(
-        "form",
-        { className: "name" },
-        element("label", { htmlFor: "nickname" }, "Nickname, optional"),
-        name,
-        element("button", { type: "submit" }, "Save"),
-        named,
-      );
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        named.textContent = "Saving…";
-        void account.rename(name.value.trim() || null).then((result) => {
-          named.textContent = {
-            saved: "Saved.",
-            invalid: `Use up to ${NAME_MAX} letters, numbers or symbols.`,
-            changed: `It is ${account.profile?.nickname ?? "empty"} on another device now. Save again to replace that.`,
-            failed: "Not saved. Check your connection and try again.",
-          }[result];
-          if (result === "saved") name.value = account.profile?.nickname ?? "";
-        });
-      });
+      if (naming?.account !== profile.account)
+        naming = { account: profile.account, form: nameForm(profile.nickname) };
+      const { form } = naming;
       update = () => {
         const [text, retry] = state();
         said.textContent = text;
@@ -405,9 +400,56 @@ function screen(): Screen {
   };
 }
 
+/** `beside`: the nickname the player sees in the field, which another device may have changed since. */
+function nameForm(beside: string | null): HTMLFormElement {
+  const name = element("input", {
+    id: "nickname",
+    maxLength: NAME_UNITS,
+    autocomplete: "off",
+    value: beside ?? "",
+  });
+  const named = status();
+  named.id = "nickname-note";
+  named.textContent = "Only you see it.";
+  name.setAttribute("aria-describedby", named.id);
+  const form = element(
+    "form",
+    { className: "name" },
+    element("label", { htmlFor: "nickname" }, "Nickname, optional"),
+    name,
+    element("button", { type: "submit" }, "Save"),
+    named,
+  );
+  let sending = false;
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (sending) return;
+    sending = true;
+    named.textContent = "Saving…";
+    void account.rename(name.value, beside).then((result) => {
+      sending = false;
+      if (result === "saved" || result === "changed") beside = account.profile?.nickname ?? null;
+      named.textContent = {
+        saved: "Saved.",
+        invalid: `Use up to ${NAME_MAX} letters, numbers or symbols.`,
+        changed: `It is ${account.profile?.nickname ?? "empty"} on another device now. Save again to replace that.`,
+        failed: "Not saved. Check your connection and try again.",
+      }[result];
+      if (result === "saved") name.value = beside ?? "";
+    });
+  });
+  return form;
+}
+
 function ask(what: typeof asking): void {
   asking = what;
   render();
+}
+
+function answer(yes: boolean): void {
+  account.take(yes);
+  // The answer can bring up another question, which the dialog then shows.
+  if (account.offer === undefined && account.sync !== "conflict") close();
 }
 
 function leave(): void {
@@ -456,11 +498,13 @@ function writeLine(): void {
 /** Opens the dialog by itself for a question about the character, once, where the player is not playing or reading. */
 function prompt(): void {
   const question =
-    account.offer !== undefined
-      ? `offer ${account.offer}`
-      : account.sync === "conflict"
-        ? `conflict ${account.edit} ${account.profile?.appearanceCode}`
-        : "";
+    account.brought !== undefined
+      ? `brought ${account.brought}`
+      : account.offer !== undefined
+        ? `offer ${account.offer}`
+        : account.sync === "conflict"
+          ? `conflict ${account.edit} ${account.profile?.appearanceCode}`
+          : "";
   if (question === "" || question === prompted) return;
   const still =
     (onTitle() && document.body.dataset.ready === "true") || byId("pause", HTMLDialogElement).open;
@@ -471,6 +515,9 @@ function prompt(): void {
 }
 
 function render(): void {
+  // Before anything of the next player is shown, so that no one goes on changing a character that is not theirs.
+  if (account.stray && lent?.quit())
+    account.notice = account.profile === undefined ? "unkept" : "dropped";
   if (account.phase === "in") awaiting = false;
   writeLine();
   // In play nothing but the game is on the screen; a change that was not saved is said once.
@@ -503,6 +550,7 @@ export function show(): void {
   if (!there || document.querySelector("dialog[open]:not(#pause, #account)") !== null) return;
   asking = undefined;
   account.notice = undefined;
+  naming = undefined;
   // A browser that stores nothing cannot say whether somebody has signed in: the server is asked.
   if (account.phase === "guest" && readHint() === "unknown") void account.check();
   shown = "";
@@ -516,15 +564,19 @@ export function again(): void {
   else account.retry();
 }
 
-export function lend(wardrobe: Wardrobe): void {
+export function lend(wardrobe: Lent): void {
+  lent = wardrobe;
   account.lend(wardrobe);
 }
+
+/** A look that came with the visitor from the `www` address. */
+export const receive = (code: string): void => account.receive(code);
 
 export const rest = (): void => account.rest();
 
 export function keep(code: string): string {
   const where = account.keep(code);
-  if (where === "account") return "";
+  if (where === "account" || where === "dropped") return "";
   account.notice = undefined;
   const note = kept(where === "browser");
   if (account.phase !== "guest") render();
@@ -541,9 +593,9 @@ function fresh(): boolean {
   }
 }
 
-export function start(before: Before, wardrobe: Wardrobe | undefined): void {
+export function start(before: Before, wardrobe: Lent | undefined): void {
   account.before(before);
-  if (wardrobe !== undefined) account.lend(wardrobe);
+  if (wardrobe !== undefined) lend(wardrobe);
   if (readHint() === "in" || readHint() === "leaving") account.resume(fresh());
   window.addEventListener("focus", () => {
     if (awaiting || account.phase === "in") void account.check(awaiting);

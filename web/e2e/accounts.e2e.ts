@@ -325,6 +325,260 @@ test("the next account in a browser sees nothing of the last, and the guest's lo
   expect(await one.guest()).toBe(guest);
 });
 
+const NFD = "Vo\u0303  Thi\u0323 A\u0301nh";
+
+/** Ada wears one look, a guest another, and the creator is open on Ada's with a third chosen. */
+async function editing(one: Device, screen: string) {
+  const { page } = one;
+  await one.open();
+  await one.dress(LOOK.summer);
+  const guest = await one.guest();
+  const who = somebody("ada");
+  await one.signIn(who);
+  await one.button("Skip").click();
+  await one.dress(LOOK.game);
+  await expect(one.line().state).toHaveText("Saved to account");
+  const ada = (await one.account()).appearanceCode;
+  if (screen !== "#title") {
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(page.locator("#distance")).toHaveText(/\d+ m/, LOAD);
+  }
+  if (screen === "#pause") await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  if (screen === "walk") await page.keyboard.press("c");
+  else await page.locator(screen).getByRole("button", { name: "Character" }).click();
+  const creator = page.locator("#creator");
+  await creator.getByRole("button", { name: LOOK.study }).click();
+  return { who, ada, guest, creator };
+}
+
+/** Somebody signs in from another tab, and the player comes back to the game. */
+async function elsewhere(one: Device, who: string): Promise<void> {
+  const other = await one.context.newPage();
+  await other.goto("/signin/#start-pause");
+  await choose(other, who);
+  await expect(other.getByRole("heading")).toHaveText("You are signed in", LOAD);
+  await other.close();
+  await one.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+}
+
+for (const screen of ["#title", "#pause"])
+  for (const theirs of [undefined, LOOK.campus])
+    test(`the creator over ${screen} closes when another account (${theirs ?? "empty"}) signs in, and nothing crosses over`, async ({
+      one,
+      another,
+    }) => {
+      const lin = somebody("lin");
+      let look: string | null | undefined = null;
+      if (theirs !== undefined) {
+        const two = await another();
+        await two.open();
+        await two.signIn(lin);
+        await two.dress(LOOK.game);
+        await two.dress(theirs);
+        await expect(two.line().state).toHaveText("Saved to account");
+        look = (await two.account()).appearanceCode;
+      }
+      const { who, ada, guest, creator } = await editing(one, screen);
+      await elsewhere(one, lin);
+      await expect(creator).toBeHidden(LOAD);
+      await expect(one.line(screen).state).toHaveText(/was dropped\.$/);
+      expect([(await one.account()).appearanceCode, await one.guest()]).toEqual([look, guest]);
+      await one.wears(theirs ?? LOOK.summer, screen);
+
+      await one.dress(LOOK.study, screen);
+      await expect(one.line(screen).state).toHaveText("Saved to account");
+      expect((await one.account()).appearanceCode, "a creator opened since is Lin's").not.toBe(
+        look,
+      );
+      expect(await one.guest()).toBe(guest);
+      await elsewhere(one, who);
+      await expect.poll(async () => (await one.account()).appearanceCode).toBe(ada);
+      await one.wears(LOOK.game, screen);
+    });
+
+for (const screen of ["#title", "walk"])
+  test(`the creator over the ${screen} closes when another tab signs out, and the guest's look is as it was`, async ({
+    one,
+  }) => {
+    const { guest, creator } = await editing(one, screen);
+    // The walk waits, so that the player reads why the creator has gone.
+    const now = screen === "walk" ? "#pause" : screen;
+    const other = await one.context.newPage();
+    await other.goto("/signin/");
+    await other.getByRole("button", { name: "Sign out" }).click();
+    await expect(other.getByRole("heading")).toHaveText("You are signed out");
+    await other.close();
+    await expect(creator).toBeHidden();
+    await expect(one.line(now).state).toHaveText(
+      "You are signed out. The change you were making was not saved.",
+    );
+    expect(await one.guest()).toBe(guest);
+    await one.wears(LOOK.summer, now);
+  });
+
+test("a session that ends under the open creator: Done waits for that account and never goes to the next", async ({
+  one,
+}) => {
+  const { who, ada, guest, creator } = await editing(one, "#title");
+  await one.context.clearCookies();
+  await one.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(one.page.locator('#title [data-account="state"]')).toHaveText(/Your sign-in ended/);
+  await expect(creator, "the player can go on").toBeVisible();
+  await creator.getByRole("button", { name: "Done" }).click();
+  await expect(one.line().open).toHaveText("Sign in again");
+  expect(await one.guest()).toBe(guest);
+  await elsewhere(one, somebody("lin"));
+  await expect(one.line().state).toHaveText(/A change that the last one had not saved was dropped/);
+  expect((await one.account()).appearanceCode).toBeNull();
+  await one.wears(LOOK.summer);
+  await elsewhere(one, who);
+  await expect.poll(async () => (await one.account()).appearanceCode).toBe(ada);
+});
+
+test("a nickname with accents typed in parts or with spare spaces is saved by one request", async ({
+  one,
+  another,
+}) => {
+  const who = somebody("ada");
+  await one.open();
+  await one.signIn(who);
+  let sent = 0;
+  one.context.on("request", (request) => {
+    if (request.method() === "PATCH") sent++;
+  });
+  const note = one.dialog.locator("#nickname-note");
+  const field = one.dialog.getByLabel("Nickname, optional");
+  const save = async (name: string, kept: string) => {
+    sent = 0;
+    await field.fill(name);
+    await one.dialog.locator("form").evaluate((form: HTMLFormElement) => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    await expect(note).toHaveText("Saved.");
+    await expect(field).toHaveValue(kept);
+    expect(sent, name).toBe(1);
+  };
+  await one.line().open.click();
+  await save("Bruce  Vo", "Bruce Vo");
+  await save(NFD, NFD.normalize("NFC").replace("  ", " "));
+  await save("\u{1F98A}".repeat(24), "\u{1F98A}".repeat(24));
+  await field.fill("x".repeat(25));
+  await one.button("Save").click();
+  await expect(note).toHaveText(/Use up to 24/);
+  await save("  ", "");
+
+  const two = await another();
+  await two.open();
+  await two.signIn(who);
+  await save("Ada", "Ada");
+  await two.line().open.click();
+  await two.dialog.getByLabel("Nickname, optional").fill("Countess");
+  await two.button("Save").click();
+  const theirs = two.dialog.locator("#nickname-note");
+  await expect(theirs, "asked before another device's is replaced").toHaveText(
+    "It is Ada on another device now. Save again to replace that.",
+  );
+  await two.button("Save").click();
+  await expect(theirs).toHaveText("Saved.");
+});
+
+test("what is typed as a nickname stays when a look is saved meanwhile", async ({ one }) => {
+  await one.open();
+  await one.signIn(somebody("ada"));
+  await one.context.route(`${API}/**`, (route) => route.abort());
+  await one.dress(LOOK.game);
+  await one.line().open.click();
+  const field = one.dialog.getByLabel("Nickname, optional");
+  await field.fill("Countess");
+  await one.context.unroute(`${API}/**`);
+  await one.button("Retry").click();
+  await expect(one.dialog.getByRole("status").first()).toHaveText("Saved to account");
+  await expect(field).toHaveValue("Countess");
+  await one.button("Save").click();
+  await expect(one.dialog.locator("#nickname-note")).toHaveText("Saved.");
+});
+
+test("the www address leads to the game's own, which asks about the look that comes along", async ({
+  one,
+}) => {
+  const WWW = "https://www.playseneca.test";
+  const { page } = one;
+  await page.goto(`${WWW}/`);
+  await expect(page, "nothing is saved there").toHaveURL("https://playseneca.test/", LOAD);
+  await one.arrived();
+  await one.dress(LOOK.summer);
+  const here = await one.guest();
+  await page.goto(`${WWW}/signin/#cancelled-pause`);
+  await expect(page).toHaveURL("https://playseneca.test/signin/", LOAD);
+  await expect(page.getByRole("heading"), "what the address said comes along").toHaveText(
+    "Nothing was changed",
+  );
+
+  const code = "seneca.appearance";
+  const other = await one.context.newPage();
+  await other.route(`${WWW}/`, (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  await other.goto(`${WWW}/`);
+  await one.open();
+  await one.dress(LOOK.game);
+  const brought = await one.guest();
+  await one.dress(LOOK.summer);
+  await other.evaluate(
+    ([key, value]) => localStorage.setItem(key ?? "", value ?? ""),
+    [code, brought],
+  );
+  await other.close();
+
+  const question = page.getByRole("dialog", { name: "Use your character from the www address?" });
+  for (const [answer, kept] of [
+    ["Keep this one", here],
+    ["Use it here", brought],
+  ] as const) {
+    await page.goto(`${WWW}/`);
+    await one.arrived();
+    expect(new URL(page.url()).origin, "a save there keeps the game there").toBe(WWW);
+    await one.wears(LOOK.game);
+    await expect(one.line().state).toHaveText("Accounts are at playseneca.test.");
+    await one.line().open.click();
+    await expect(page).toHaveURL("https://playseneca.test/", LOAD);
+    await expect(question).toBeVisible(LOAD);
+    expect(await one.guest(), "nothing changes unasked").toBe(here);
+    await one.button(answer).click();
+    await expect(one.dialog).toBeHidden();
+    expect(await one.guest()).toBe(kept);
+  }
+  await one.wears(LOOK.game);
+  await one.signIn(somebody("ada"));
+  await one.button("Save to account").click();
+  await expect(one.dialog.getByRole("status").first()).toHaveText("Saved to account");
+  await page.goto(`${WWW}/`);
+  await one.arrived();
+  expect(await one.guest(), "the save at www stays").toBe(brought);
+});
+
+test("a server that wakes up slowly holds nobody up, and the account comes when it answers", async ({
+  one,
+}) => {
+  await one.open();
+  await one.signIn(somebody("ada"));
+  await one.dress(LOOK.game);
+  await expect(one.line().state).toHaveText("Saved to account");
+  let wake = () => {};
+  const awake = new Promise<void>((done) => {
+    wake = done;
+  });
+  await one.context.route(`${API}/**`, async (route) => {
+    await awake;
+    await route.continue();
+  });
+  await one.page.reload();
+  await one.arrived();
+  await expect(one.line().state).toHaveText("Checking your sign-in…");
+  wake();
+  await expect(one.line().state).toHaveText("Saved to account");
+  await one.wears(LOOK.game);
+});
+
 test("a sign-out that fails hides the account, says so, and is finished at the next visit", async ({
   one,
 }) => {

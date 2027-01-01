@@ -1,5 +1,6 @@
 import { byId, element } from "../dom";
 import { type Context, leaveFor, type Profile, type Refusal, remove, server } from "./api";
+import { home } from "./entry";
 import googleG from "./google-g.png?inline";
 import { readHint, writeHint } from "./hint";
 
@@ -277,8 +278,11 @@ function read(): void {
   }
 }
 
-read();
+// Every way in from `www`, a bookmark among them, goes on where the account server answers.
+const to = home();
+if (to !== undefined) window.location.replace(`${to}/signin/${window.location.hash}`);
+else read();
 // A page that Back brings to life again may show an account that has been left since.
 window.addEventListener("pageshow", ({ persisted }) => {
-  if (persisted) void manage();
+  if (persisted && to === undefined) void manage();
 });

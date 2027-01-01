@@ -355,6 +355,13 @@ async function view(
     },
     { passive: false },
   );
+  /** Puts on the look that waited for the game to stand still, just before the creator opens or the walk goes on. */
+  const redress = () => {
+    const was = held;
+    held = true;
+    accounts.rest();
+    held = was;
+  };
   /** Opens the creator around the player, who first stands on the ground below the view if it was in orbit. */
   const openCreator = () => {
     if (creator === undefined || creator.open) return;
@@ -368,6 +375,8 @@ async function view(
     }
     if (walk === undefined) return;
     const { player } = walk.current;
+    // What is changed in the creator belongs to whoever is signed in, so it opens on their character.
+    if (__ACCOUNTS_ENTRY__) redress();
     creator.show(motion(player).feet);
     input.clear();
     if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -505,8 +514,10 @@ async function view(
         settle();
         shell.dressed();
         if (__ACCOUNTS_ENTRY__) accounts.rest();
-      } else if (__PUBLIC__) resume();
-      else canvas.focus();
+      } else if (__PUBLIC__) {
+        if (__ACCOUNTS_ENTRY__) redress();
+        resume();
+      } else canvas.focus();
     };
     // Behind a menu no frame draws the look that a cancelled one gives way to.
     const worn = () => {
@@ -534,7 +545,14 @@ async function view(
           () => made.look,
           (look) => {
             if (!held || made.open) return false;
-            made.dress(look);
+            if (encode(look) !== encode(made.look)) made.dress(look);
+            return true;
+          },
+          () => {
+            if (!made.open) return false;
+            made.cancel();
+            // One opened in the middle of the walk would leave the player walking on with no word of why it closed.
+            suspend();
             return true;
           },
         ),

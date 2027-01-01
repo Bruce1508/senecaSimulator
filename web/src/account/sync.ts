@@ -6,8 +6,8 @@ import type { Hint } from "./hint";
  * neither the page nor the game. The rules (docs/AUTH.md):
  *
  * - The guest's own save is never changed by an account, and comes back at sign-out.
- * - An edit belongs to the account it was made in. It is sent only there, and only over a look the player has seen;
- *   over any other the player chooses.
+ * - An edit belongs to whoever the character was when the creator opened: the guest, or one account. It is sent only
+ *   there, and only over a look the player has seen; over any other the player chooses.
  * - A look is changed only while the game stands still (`Wardrobe.wear`).
  */
 
@@ -30,7 +30,14 @@ export type Phase = "guest" | "checking" | "unreachable" | "in" | "expired" | "l
 /** `waiting`: the account has a look, and the game has no character yet to put it on. */
 export type Sync = "none" | "waiting" | "saved" | "saving" | "unsynced" | "conflict" | "newer";
 /** What the player should be told once. */
-export type Notice = "expired" | "other-account" | "signed-out" | "dropped";
+export type Notice = "expired" | "other-account" | "signed-out" | "dropped" | "unkept";
+
+/** How often a nickname is sent again after a change elsewhere. */
+const NAME_TRIES = 4;
+
+/** `nickname` as the server keeps it (api/src/codec.ts, contracts/account/nickname.v1.json). */
+export const canonical = (nickname: string | null): string | null =>
+  nickname?.normalize("NFC").trim().replace(/\s+/gu, " ") || null;
 
 interface Edit {
   code: string;
@@ -41,6 +48,11 @@ interface Edit {
   readonly sent: Set<string>;
   /** The revision last sent for. While the account still has it, that request may be on its way. */
   over: number | undefined;
+}
+
+interface Owned {
+  readonly account: string;
+  look: string | null | undefined;
 }
 
 export interface Before {
@@ -60,6 +72,7 @@ export class Account {
   notice: Notice | undefined;
   /** The guest's saved look, to be offered to an account that has none. */
   offer: string | undefined;
+  #brought: string | undefined;
   #edit: Edit | undefined;
   #wardrobe: Wardrobe | undefined;
   /** The look the guest wears without an account. */
@@ -67,8 +80,13 @@ export class Account {
   /** The guest changed the look while it was not known whether an account has one, or where nothing could store it. */
   #edited = false;
   #unsaved = false;
-  /** The account's look the player has last worn or, as null, that it had none. Undefined: neither yet. */
-  #seen: string | null | undefined;
+  /**
+   * Whose the look on the character is, and what that account had when it was put on; undefined for the guest's. It
+   * changes only with the character, so that it still names the owner of an edit after somebody else has signed in.
+   */
+  #seen: Owned | undefined;
+  /** The session ended by itself: what was being changed in it waits for the same account. */
+  #ended = false;
   /** A look to put on when the game next stands still. */
   #next: string | undefined;
   /** The account's look has not been compared with the one worn. */
@@ -101,6 +119,22 @@ export class Account {
     return this.#edit?.code;
   }
 
+  /** A look from the game's `www` address, to be asked about once there is a character that can wear it. */
+  get brought(): string | undefined {
+    return this.#wardrobe === undefined ? undefined : this.#brought;
+  }
+
+  /** The account whose character is worn. */
+  get owner(): string | undefined {
+    return this.#seen?.account;
+  }
+
+  /** Whether the look still worn, and perhaps being changed, is of an account that has been left. */
+  get stray(): boolean {
+    if (this.#seen === undefined) return false;
+    return this.profile === undefined ? !this.#ended : this.profile.account !== this.#seen.account;
+  }
+
   /** Whether closing the page would lose something. */
   get loses(): boolean {
     return this.#edit !== undefined;
@@ -111,64 +145,87 @@ export class Account {
     return !this.#unsaved && this.#edit === undefined;
   }
 
+  /** This browser's own look. */
+  get own(): string | undefined {
+    const guest = this.#wardrobe?.read();
+    return guest?.kind === "saved" ? guest.code : undefined;
+  }
+
   /** This browser's own look, where it differs from the account's. */
   get here(): string | undefined {
-    const guest = this.#wardrobe?.read();
-    return guest?.kind === "saved" && guest.code !== (this.edit ?? this.profile?.appearanceCode)
-      ? guest.code
-      : undefined;
+    const { own } = this;
+    return own === (this.edit ?? this.profile?.appearanceCode) ? undefined : own;
   }
 
   /** The character is there. */
   lend(wardrobe: Wardrobe): void {
     this.#wardrobe = wardrobe;
     this.#guest = wardrobe.worn();
+    if (this.#brought !== undefined) this.receive(this.#brought);
     this.rest();
   }
 
   /** The game stands still: a look that waited is put on. */
   rest(): void {
     if (this.#undecided) this.#decide();
-    if (this.#next !== undefined && this.#wardrobe !== undefined)
-      if (this.#wardrobe.worn() === this.#next || this.#wardrobe.wear(this.#next)) {
-        if (this.#next === this.profile?.appearanceCode) this.#seen = this.#next;
-        this.#next = undefined;
-      }
+    const next = this.#next;
+    if (next !== undefined && this.#wardrobe?.wear(next)) {
+      this.#next = undefined;
+      this.#seen = this.#whose(next);
+    }
     this.#changed();
   }
 
-  /** Done was pressed on `code`. Says where it went: to the account, into this browser, or no further than this page. */
-  keep(code: string): "account" | "browser" | "memory" {
-    const { phase, profile } = this;
+  #whose(code: string): Owned | undefined {
+    const { profile } = this;
     const edit = this.#edit;
-    if (phase === "expired" && edit !== undefined) {
-      edit.code = code;
-      this.#changed();
-      return "account";
-    }
-    // Until the account's look has been worn, the one being changed is the guest's.
-    if (
-      phase === "in" &&
-      profile !== undefined &&
-      (edit !== undefined || this.#seen !== undefined)
-    ) {
-      if (edit !== undefined) edit.code = code;
-      else this.#begin(code, this.#seen);
+    if (edit?.code === code) return { account: edit.account, look: edit.base };
+    if (profile === undefined) return undefined;
+    const { account, appearanceCode: look } = profile;
+    return look === null || look === code ? { account, look } : undefined;
+  }
+
+  /**
+   * Done was pressed on `code`. Says where it went: to the account, into this browser, no further than this page, or
+   * nowhere, because the account it was made in has been left.
+   */
+  keep(code: string): "account" | "browser" | "memory" | "dropped" {
+    const { phase } = this;
+    const seen = this.#seen;
+    // An older message would stand where the player looks for what became of this change.
+    this.notice = undefined;
+    if (seen !== undefined) {
+      if (this.stray) {
+        this.notice = this.profile === undefined ? "unkept" : "dropped";
+        this.#changed();
+        return "dropped";
+      }
+      if (this.#edit !== undefined) this.#edit.code = code;
+      else this.#begin(seen.account, code, seen.look);
       this.#next = undefined;
-      void this.#flush();
+      if (this.profile === undefined) this.#wait();
+      else void this.#flush();
       return "account";
     }
     this.#guest = code;
     const stored = this.#wardrobe?.save(code) ?? false;
     this.#unsaved = !stored;
+    this.#next = undefined;
     if (phase !== "guest" && phase !== "leaving") this.#edited = true;
     if (phase === "in") {
-      this.#next = undefined;
-      this.#undecided = true;
+      this.#edit = undefined;
       this.#decide();
     }
     this.#changed();
     return stored ? "browser" : "memory";
+  }
+
+  /** The session ended before the account had the edit, which waits for it. */
+  #wait(): void {
+    this.phase = "expired";
+    this.sync = "unsynced";
+    this.notice = "expired";
+    this.#changed();
   }
 
   /** Asks the server who is signed in. `fresh`: the player has just been to sign in. */
@@ -197,14 +254,12 @@ export class Account {
     // Only an explicit sign-out, here or in another tab, takes the hint away before the session is gone.
     const ended = hint !== "out" && hint !== "leaving";
     this.#hint.write(ended ? "expired" : "out");
+    this.#ended = ended;
     if (ended && this.#edit !== undefined) {
       this.#epoch++;
       this.#writing = false;
       this.profile = undefined;
-      this.phase = "expired";
-      this.sync = "unsynced";
-      this.notice = "expired";
-      return void this.#changed();
+      return void this.#wait();
     }
     this.#drop();
     this.phase = "guest";
@@ -213,12 +268,15 @@ export class Account {
   }
 
   #enter(profile: Profile, fresh: boolean): void {
-    const before = this.profile?.account ?? this.#edit?.account;
+    const before = this.profile?.account ?? this.#edit?.account ?? this.#seen?.account;
     if (before !== undefined && before !== profile.account) {
       this.notice = this.#edit === undefined ? "other-account" : "dropped";
       this.#drop();
-    } else if (before === undefined) this.notice = undefined;
+    } else if (this.profile === undefined) this.notice = undefined;
     const known = this.profile;
+    // A sign-out still waiting for its answer ended the session before this one.
+    if (known === undefined) this.#epoch++;
+    this.#leaving = undefined;
     this.#hint.write("in");
     this.phase = "in";
     this.#fresh ||= fresh;
@@ -257,13 +315,13 @@ export class Account {
     const { appearanceCode } = profile;
     if (appearanceCode === null) {
       this.sync = "none";
-      this.#seen = null;
+      this.#next ??= wardrobe.worn();
       const guest = wardrobe.read();
       if (this.#unsaved) this.offer = this.#guest;
-      else if (fresh && guest.kind === "saved") this.offer = guest.code;
+      else if ((fresh || edited) && guest.kind === "saved") this.offer = guest.code;
     } else if (!wardrobe.knows(appearanceCode)) this.sync = "newer";
     else if (edited && this.#guest !== undefined && this.#guest !== appearanceCode) {
-      this.#begin(this.#guest, undefined);
+      this.#begin(profile.account, this.#guest, undefined);
       this.sync = "conflict";
     } else {
       this.sync = "saved";
@@ -271,9 +329,9 @@ export class Account {
     }
   }
 
-  #begin(code: string, base: string | null | undefined): void {
-    if (this.profile !== undefined)
-      this.#edit = { code, account: this.profile.account, base, sent: new Set(), over: undefined };
+  #begin(account: string, code: string, base: string | null | undefined): void {
+    const sent = this.#edit?.account === account ? this.#edit.sent : new Set<string>();
+    this.#edit = { code, account, base, sent, over: undefined };
   }
 
   /** Sends the edit until the account has it, one request at a time; an edit made meanwhile goes next. */
@@ -288,7 +346,8 @@ export class Account {
       const { appearanceCode } = profile;
       if (appearanceCode === edit.code && edit.over !== profile.revision) {
         this.#edit = undefined;
-        this.#seen = appearanceCode;
+        if (this.#seen?.account === edit.account) this.#seen.look = appearanceCode;
+        else this.#next = appearanceCode;
         this.sync = "saved";
         this.#unsaved = false;
         break;
@@ -323,7 +382,7 @@ export class Account {
       break;
     }
     this.#writing = false;
-    this.#changed();
+    this.rest();
   }
 
   /** Tries again to save what is unsynced. */
@@ -340,6 +399,7 @@ export class Account {
     if (edit === undefined || code === undefined || code === null) return;
     if (which === "account") return void this.discard();
     edit.base = code;
+    this.#seen = { account: edit.account, look: code };
     void this.#flush();
   }
 
@@ -347,7 +407,7 @@ export class Account {
   bring(code: string): void {
     if (this.profile === undefined) return;
     this.offer = undefined;
-    this.#begin(code, this.profile.appearanceCode);
+    this.#begin(this.profile.account, code, this.profile.appearanceCode);
     this.#next = code;
     void this.#flush();
     this.rest();
@@ -358,12 +418,40 @@ export class Account {
     this.#changed();
   }
 
-  async rename(nickname: string | null): Promise<"saved" | "invalid" | "changed" | "failed"> {
+  /** `code` is this browser's look at the game's `www` address, which keeps a save of its own. */
+  receive(code: string): void {
+    const known = this.#wardrobe?.knows(code) ?? true;
+    this.#brought = known && this.own !== code ? code : undefined;
+    this.#changed();
+  }
+
+  /** Answers `brought`: yes makes it this browser's look, and never an account's unasked. */
+  take(yes: boolean): void {
+    const code = this.brought;
+    this.#brought = undefined;
+    if (yes && code !== undefined) {
+      this.#guest = code;
+      this.#unsaved = !(this.#wardrobe?.save(code) ?? false);
+      if (this.#edit === undefined && (this.profile?.appearanceCode ?? null) === null) {
+        this.#next = code;
+        if (this.profile !== undefined) this.offer = code;
+      }
+    }
+    this.rest();
+  }
+
+  /** `shown`: the nickname the player saw beside the field. One that has changed since is not written over unasked. */
+  async rename(
+    nickname: string | null,
+    shown = this.profile?.nickname ?? null,
+  ): Promise<"saved" | "invalid" | "changed" | "failed"> {
+    const name = canonical(nickname);
     const epoch = this.#epoch;
-    for (;;) {
+    for (let tries = 0; tries < NAME_TRIES; tries++) {
       const { profile } = this;
       if (profile === undefined) return "failed";
-      const answer = await this.#server.change(profile, { nickname });
+      if (profile.nickname !== shown) return profile.nickname === name ? "saved" : "changed";
+      const answer = await this.#server.change(profile, { nickname: name });
       if (epoch !== this.#epoch) return "failed";
       if (answer.kind === "nickname") return "invalid";
       if (answer.kind !== "made" && answer.kind !== "conflict") {
@@ -372,15 +460,16 @@ export class Account {
       }
       this.#adopt(answer.profile);
       this.rest();
-      if (answer.profile.nickname === nickname) return "saved";
-      if (answer.profile.nickname !== profile.nickname) return "changed";
+      if (answer.kind === "made") return "saved";
       if (answer.profile.revision <= profile.revision) return "failed";
     }
+    return "failed";
   }
 
   /** Signs out: what is private goes from the page at once, whatever the server answers. */
   async signOut(): Promise<void> {
     this.#leaving = this.profile?.csrf;
+    this.#ended = false;
     this.#drop();
     this.phase = "leaving";
     this.#hint.write("leaving");
@@ -418,13 +507,15 @@ export class Account {
   hinted(fresh: boolean): void {
     const hint = this.#hint.read();
     if (hint === "in") return void this.check(fresh);
-    if (this.phase === "guest" || this.phase === "unreachable") return;
+    if (hint !== "expired") this.#ended = false;
+    if (this.phase === "guest" || this.phase === "unreachable") return void this.#changed();
     // Whether the session has ended is the server's to say, and an edit made in it stays.
     if (hint === "expired") return void this.check();
+    const told = this.phase === "leaving" && this.notice === "unkept";
     this.#leaving = hint === "leaving" ? this.profile?.csrf : undefined;
     this.#drop();
     this.phase = hint === "leaving" ? "leaving" : "guest";
-    this.notice = hint === "leaving" ? undefined : "signed-out";
+    if (!told) this.notice = hint === "leaving" ? undefined : "signed-out";
     this.rest();
   }
 
@@ -444,8 +535,7 @@ export class Account {
   }
 
   #restore(): void {
-    const guest = this.#wardrobe?.read();
-    this.#next = guest?.kind === "saved" ? guest.code : this.#guest;
+    this.#next = this.#unsaved ? this.#guest : (this.own ?? this.#guest);
   }
 
   /** Forgets the account, and has the guest's own look put back. */
@@ -455,7 +545,7 @@ export class Account {
     this.#writing = false;
     this.profile = undefined;
     this.#edit = undefined;
-    this.offer = this.#seen = undefined;
+    this.offer = undefined;
     this.#undecided = this.#fresh = false;
     this.sync = "none";
   }

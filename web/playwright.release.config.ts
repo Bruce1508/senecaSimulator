@@ -1,8 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const url = "http://127.0.0.1:4321";
+const live = process.env.SMOKE_URL;
+const url = live ?? "http://127.0.0.1:4321";
 
-/** The checks of `npm run release:smoke`: `dist-release/` exactly as packaged, never built here, in both engines. */
+/**
+ * The checks of `npm run release:smoke`: `dist-release/` exactly as packaged, never built here, in both engines. With
+ * SMOKE_URL they read the page that is served there instead, and change nothing.
+ */
 export default defineConfig({
   testDir: "e2e",
   testMatch: "public.e2e.ts",
@@ -22,9 +26,11 @@ export default defineConfig({
     },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
   ],
-  webServer: {
-    command: "node release/serve.ts dist-release 4321",
-    url,
-    reuseExistingServer: false,
-  },
+  ...(live === undefined && {
+    webServer: {
+      command: "node release/serve.ts dist-release 4321",
+      url,
+      reuseExistingServer: false,
+    },
+  }),
 });
