@@ -46,6 +46,11 @@ jobs:
   accounts:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Drawn in software, one test takes a minute, and two at once starve each other.
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,11 +70,11 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
         working-directory: web
       - run: make slice
-      - run: npm --prefix web run e2e:accounts -- --project accounts
+      - run: npm --prefix web run e2e:accounts -- --project accounts --shard ${{ matrix.shard }}/2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: playwright-accounts-results
+          name: playwright-accounts-results-${{ matrix.shard }}
           path: web/test-results/
 
   python:

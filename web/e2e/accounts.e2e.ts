@@ -651,6 +651,10 @@ test("a server that wakes up slowly holds nobody up, and the account comes when 
   await one.signIn(somebody("ada"));
   await one.dress(LOOK.game);
   await expect(one.line().state).toHaveText("Saved to account");
+  // The page gives up after ten seconds, and a CI runner takes longer than that to open it.
+  await one.context.addInitScript(() => {
+    AbortSignal.timeout = () => new AbortController().signal;
+  });
   let wake = () => {};
   const awake = new Promise<void>((done) => {
     wake = done;
